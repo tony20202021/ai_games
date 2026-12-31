@@ -7,6 +7,8 @@ using System.Globalization;
 
 // A training drill. Positions and speeds use the same units as Tracker.
 public sealed class PracticeWorld {
+    const int Left=78, Right=434, Ceiling=14, Radius=5;
+    const int MinX=Left+Radius, MaxX=Right-Radius, MinY=Ceiling+Radius;
     public double X,Y,VX,VY,Paddle;
     public int Hits,Remaining,Removed,Deflections;
     public bool Miss;
@@ -23,7 +25,7 @@ public sealed class PracticeWorld {
             Cells[i]=map[i]=='1'; if(Cells[i]) Remaining++;
         }
         double speed=Math.Sqrt(vx*vx+vy*vy);
-        if(Remaining==0 || !(speed>=50 && speed<=900 && Math.Abs(vy)>0 && x>=83 && x<=429 && y>=19 && y<=347 && paddle>=104 && paddle<=408))
+        if(Remaining==0 || !(speed>=50 && speed<=900 && Math.Abs(vy)>0 && x>=MinX && x<=MaxX && y>=MinY && y<=347 && paddle>=104 && paddle<=408))
             throw new ArgumentException("Invalid start or empty board");
         moving=obstacle;X=x;Y=y;VX=vx;VY=vy;Paddle=paddle;
         if(Contact(x,y)>=0 || (moving && Math.Pow(x-ObjectX,2)+Math.Pow(y-ObjectY,2)<289))
@@ -72,8 +74,8 @@ public sealed class PracticeWorld {
             Paddle=Math.Max(104,Math.Min(408,Paddle+velocity*h));
             if(Paddle==104 || Paddle==408)velocity=0;
             double x=X+VX*h,y=Y+VY*h;
-            if(x<83 || x>429){VX=-VX;x=Math.Max(83,Math.Min(429,x));}
-            if(y<19){VY=Math.Abs(VY);y=19;}
+            if(x<MinX || x>MaxX){VX=-VX;x=Math.Max(MinX,Math.Min(MaxX,x));}
+            if(y<MinY){VY=Math.Abs(VY);y=MinY;}
             int brick=Contact(x,y);
             if(brick>=0){
                 bool side=Contact(x,Y)==brick;
@@ -106,12 +108,20 @@ public sealed class PracticeWorld {
     }
     public void Render(int[] p){
         Array.Clear(p,0,p.Length);
+        // Keep the entire playable area clear of wall pixels. The bottom is open.
+        const int thickness=8, rail=0x405876, edge=0x96bcda;
+        Rect(p,Left-thickness,Ceiling-thickness,Right-Left+2*thickness,thickness,rail);
+        Rect(p,Left-thickness,Ceiling,thickness,400-Ceiling,rail);
+        Rect(p,Right,Ceiling,thickness,400-Ceiling,rail);
+        Rect(p,Left-2,Ceiling-2,Right-Left+4,2,edge);
+        Rect(p,Left-2,Ceiling,2,400-Ceiling,edge);
+        Rect(p,Right,Ceiling,2,400-Ceiling,edge);
         for(int i=0;i<Cells.Length;i++) if(Cells[i])
             Rect(p,82+32*(i%11),18+16*(i/11),30,14,0x228b98+(i/11)*0x050300);
         if(moving) Rect(p,(int)ObjectX-11,263,22,22,0xc43871);
         Rect(p,(int)Paddle-24,352,48,16,0xffffff);
-        int x=(int)Math.Round((X-5)/2)*2,y=(int)Math.Round((Y-5)/2)*2;
-        Rect(p,x,y,10,10,0xf79322);
+        int x=(int)Math.Round((X-Radius)/2)*2,y=(int)Math.Round((Y-Radius)/2)*2;
+        Rect(p,x,y,2*Radius,2*Radius,0xf79322);
 
     }
     public void Save(int[] pixels,string file){
