@@ -46,6 +46,23 @@ public sealed class SquareAgent {
         return Pixel(p,108,150)==0xaa0000 && Pixel(p,520,110)==0xaa0000 &&
                Pixel(p,159,14)==0xaa0000 && Pixel(p,510,390)==0xaa0000;
     }
+    public static bool NewGamePrompt(int[] p){
+        return Pixel(p,195,175)==0xffff55 && Pixel(p,428,227)==0xffff55 &&
+               Pixel(p,196,176)==0x5555ff && Pixel(p,427,226)==0x5555ff;
+    }
+    public static bool RepeatPractice(int[] p){
+        if(Pixel(p,184,160)!=0xffffff || Pixel(p,442,243)!=0xffffff ||
+           Pixel(p,442,200)!=0xffffff || Pixel(p,440,242)!=0)return false;
+        int blue=0;
+        for(int y=207;y<=221;y+=2)for(int x=225;x<=405;x+=2)
+            if(Pixel(p,x,y)==0x5555ff)blue++;
+        return blue>100;
+    }
+    public static bool ContinuePrompt(int[] p){
+        return Pixel(p,108,150)==0xffffff && Pixel(p,252,26)==0xaa0000 &&
+               Pixel(p,274,42)==0xffffaa && Pixel(p,273,300)==0xffffaa &&
+               Pixel(p,325,341)==0xaaaaaa && Pixel(p,465,341)==0xaaaaaa;
+    }
     public static bool Initials(int[] p){
         if(!ScoreBoard(p))return false;
         int n=0;

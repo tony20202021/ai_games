@@ -120,17 +120,39 @@ public static class Runner {
                         Core.Tick(4);
                         Core.Copy(p);
                         if(watch && !view.Present(p))break;
+                        if(level>0 && SquareAgent.RepeatPractice(p)){
+                            trace.Finish("loss");
+                            File.AppendAllText(progress,string.Join(",",Core.Frames-begin,layout,lives.Count,"repeat-practice")+Environment.NewLine);
+                            layout=0;alternate=false;lives=new LifeCounter();agent.Reset();
+                            Core.Tap(115,4);Core.Tick(60);Core.Copy(p);
+                            if(SquareAgent.Ready(p))Core.Tap(Launch?agent.StartKey(p):275);
+                            lastMove=Core.Frames;
+                            continue;
+                        }
+                        if(SquareAgent.ContinuePrompt(p)){
+                            if(Core.Frames-lastMove>120){Core.Tap(99,4);lastMove=Core.Frames;}
+                            continue;
+                        }
                         if(SquareAgent.ScoreBoard(p)){
                             if(layout!=0)File.AppendAllText(progress,string.Join(",",Core.Frames-begin,layout,lives.Count,"game-over")+Environment.NewLine);
+                            if(campaign && layout!=0){
+                                trace.Finish("loss");
+                                Core.Save(Path.Combine(folder,"scores.png"));
+                                break;
+                            }
                             trace.Finish("unknown");
                             layout=0;alternate=false;agent.Reset();
                             bool prompt=SquareAgent.Initials(p);
-                            if(prompt && (!entered || Core.Frames-lastMove>600)){
+                            if(SquareAgent.NewGamePrompt(p)){
+                                if(!watch)Core.Save(Path.Combine(folder,"restart.png"));
+                                Core.Tap(121,4);Core.Tick(14);
+                                entered=false;lastMove=Core.Frames;lives=new LifeCounter();
+                            }else if(prompt && (!entered || Core.Frames-lastMove>600)){
                                 foreach(int key in new[]{98,111,116}){Core.Tap(key,3);Core.Tick(5);}
                                 entered=true;lastMove=Core.Frames;
                             }else if(!prompt && Core.Frames-lastMove>350){
                                 if(!watch)Core.Save(Path.Combine(folder,"scores.png"));
-                                Core.Tap(110);Core.Tick(14);Core.Tap(121);
+                                Core.Tap(110);Core.Tick(14);
                                 lastMove=Core.Frames;
                             }
                             continue;

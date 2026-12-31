@@ -1,0 +1,13 @@
+frame,layout,reserves,event
+4,473536,4,start
+668,473536,3,retry
+1436,473536,2,retry
+2200,473536,1,retry
+3140,473536,1,game-over
+3221,459200,4,start
+3757,459200,3,retry
+4521,459200,2,retry
+5285,459200,1,retry
+6239,459200,1,game-over
+6673,459200,4,start
+7335,459200,3,retry

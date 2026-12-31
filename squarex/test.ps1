@@ -14,7 +14,7 @@ $policy=[Planner]::Load("$PSScriptRoot\results\candidate.csv")
 $current=[Planner]::Load("$PSScriptRoot\results\hunt\candidate.csv")
 $current.AddBonus("$PSScriptRoot\results\extra\bonus.csv")
 $layouts=Get-Content "$PSScriptRoot\results\hunt\candidate.csv"
-foreach($sample in (@(1..7|ForEach-Object {"levels\map$_"})+@('levels\bonus','results\extra\33500','results\extra\38000','levels\initials','levels\restart','results\hunt\blue','results\level1','results\level2-16'))){
+foreach($sample in (@(1..7|ForEach-Object {"levels\map$_"})+@('levels\bonus','results\extra\33500','results\extra\38000','levels\initials','levels\restart','levels\continue','levels\repeat','results\hunt\blue','results\level1','results\level2-16'))){
     $bmp=[Drawing.Bitmap]::FromFile("$PSScriptRoot\$sample.png")
     $pixels=[int[]]::new(640*400)
     try{
@@ -22,6 +22,11 @@ foreach($sample in (@(1..7|ForEach-Object {"levels\map$_"})+@('levels\bonus','re
         try{[Runtime.InteropServices.Marshal]::Copy($data.Scan0,$pixels,0,$pixels.Length)}
         finally{$bmp.UnlockBits($data)}
     }finally{$bmp.Dispose()}
+    if([SquareAgent]::RepeatPractice($pixels) -ne ($sample -like '*repeat')){throw "Repeat practice mismatch $sample"}
+    if($sample -like '*repeat'){continue}
+    if([SquareAgent]::NewGamePrompt($pixels) -ne ($sample -like '*restart')){throw "New game prompt mismatch $sample"}
+    if([SquareAgent]::ContinuePrompt($pixels) -ne ($sample -like '*continue')){throw "Continue mismatch $sample"}
+    if($sample -like '*continue'){continue}
     $agent.Read($pixels)
     if($sample -like '*initials'){
         if(![SquareAgent]::Initials($pixels)){throw 'Missing score prompt'}
