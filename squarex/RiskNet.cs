@@ -75,8 +75,8 @@ public sealed class RiskNet {
         }
         Console.WriteLine("Training moves "+n);
     }
-    static Dataset ReadSet(string root,bool collapse=false){
-        var files=Directory.GetFiles(root,"*.csv");
+    static Dataset ReadSet(string root,bool collapse=false,bool single=false){
+        var files=single?new[]{root}:Directory.GetFiles(root,"*.csv");
         Array.Sort(files,StringComparer.Ordinal);
         var set=new Dataset();
         foreach(string file in files){
@@ -104,8 +104,26 @@ public sealed class RiskNet {
                 set.X.Add(x);set.Y.Add(a[5]=="1");
             }
         }
-        if(set.X.Count==0 || !set.Y.Contains(true) || !set.Y.Contains(false))throw new Exception("Need both safe and risky decisions in "+root);
+        if(set.X.Count==0 || (!single && (!set.Y.Contains(true) || !set.Y.Contains(false))))throw new Exception("Need both safe and risky decisions in "+root);
         return set;
+    }
+    // Evaluate each episode with the checkpoint that existed before it was played.
+    public static string Forecast(string trace,string original,string adapted,string current){
+        var set=ReadSet(trace,true,true);
+        var models=new[]{Load(original),Load(adapted),Load(current)};
+        var parts=new List<string>{set.X.Count.ToString(),set.Y.FindAll(v=>v).Count.ToString()};
+        foreach(var net in models){
+            double squared=0,crossEntropy=0,totalRisk=0;
+            for(int i=0;i<set.X.Count;i++){
+                double p=net.Predict(set.X[i]),target=set.Y[i]?1:0;
+                squared+=(target-p)*(target-p);
+                crossEntropy-=Math.Log(Math.Max(1e-10,set.Y[i]?p:1-p));
+                totalRisk+=p;
+            }
+            foreach(double value in new[]{squared,crossEntropy,totalRisk})
+                parts.Add(value.ToString("R",CultureInfo.InvariantCulture));
+        }
+        return string.Join(",",parts);
     }
     string Evaluate(Dataset set){
         double brier=0,entropy=0;
@@ -118,7 +136,20 @@ public sealed class RiskNet {
         return string.Join(",",n,set.Y.FindAll(x=>x).Count,(brier/n).ToString("F6",CultureInfo.InvariantCulture),(entropy/n).ToString("F6",CultureInfo.InvariantCulture));
     }
     public static void Adapt(string source,string input,string output){
-        var train=ReadSet(Path.Combine(input,"train"),true);
+        Adapt(source,input,output,null,true);
+    }
+    public static void Adapt(string source,string input,string output,Dataset replay,bool collapse){
+        var train=ReadSet(Path.Combine(input,"train"),collapse);
+        if(replay!=null){
+            // Mix one simulated decision per real decision. Keep the four epochs.
+            var rng=new Random(7741);
+            int real=train.X.Count;
+            for(int i=0;i<real;i++){
+                int k=rng.Next(replay.X.Count);
+                train.X.Add(replay.X[k]);
+                train.Y.Add(replay.Y[k]);
+            }
+        }
         var heldout=ReadSet(Path.Combine(input,"test"));
         var model=Load(Path.Combine(source,"risk.txt"));
         string before=model.Evaluate(heldout);

@@ -315,12 +315,18 @@ public static class Levels {
             }
         }
     }
-    public static void Neural(string root,string folder){
+    public static RiskNet.Dataset SimulationData(string root){
         LoadMaps(root);
         var data=new RiskNet.Dataset();
         string source=Path.Combine(root,"results","live.csv");
         var baseline=Planner.Load(source);
         for(int i=0;i<7;i++)Series(baseline,10400000,224,i,true,true,data);
+        return data;
+    }
+    public static void Neural(string root,string folder){
+        var data=SimulationData(root);
+        string source=Path.Combine(root,"results","live.csv");
+        var baseline=Planner.Load(source);
         var net=new RiskNet();
         net.Train(data);
         string path=Path.Combine(folder,"risk.txt");

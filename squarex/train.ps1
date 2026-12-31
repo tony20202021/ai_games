@@ -4,12 +4,17 @@ if($Joint){$Joint=(Resolve-Path $Joint).Path;$Varied=$true}
 if($Perimeter){$Varied=$true}
 if($Varied -and !$Generations){throw 'Use -Varied with -Generations'}
 $dir=New-Item -ItemType Directory -Path $Folder
+if($Adapt){
+    Add-Type -Path "$PSScriptRoot\RiskNet.cs","$PSScriptRoot\Planner.cs"
+    [RiskNet]::Adapt("$PSScriptRoot\results\network",(Resolve-Path $Adapt).Path,$dir.FullName)
+    return
+}
 Add-Type -Path "$PSScriptRoot\..\shared\PolicySearch.cs","$PSScriptRoot\RiskNet.cs","$PSScriptRoot\Planner.cs","$PSScriptRoot\Training.cs","$PSScriptRoot\Levels.cs","$PSScriptRoot\SquareAgent.cs" -ReferencedAssemblies System.Drawing
 if($Benchmark){[Levels]::Benchmark($PSScriptRoot,$dir.FullName,(Resolve-Path $Benchmark).Path)}
 elseif($Prize){[Levels]::Prize($PSScriptRoot,$dir.FullName)}
 elseif($Finish){[Levels]::Finish($PSScriptRoot,$dir.FullName)}
 elseif($Audit){[Levels]::Audit($PSScriptRoot,$dir.FullName)}
-elseif($Adapt){[RiskNet]::Adapt("$PSScriptRoot\results\network",(Resolve-Path $Adapt).Path,$dir.FullName)}
+
 elseif($Extra){[Levels]::Extra($PSScriptRoot,$dir.FullName)}
 elseif($Neural){[Levels]::Neural($PSScriptRoot,$dir.FullName)}
 elseif($Openings){[Levels]::Openings($PSScriptRoot,$dir.FullName)}
