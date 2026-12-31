@@ -1,9 +1,10 @@
 $ErrorActionPreference='Stop'
 $shared=Join-Path $PSScriptRoot '..\shared'
-Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Cat.cs","$PSScriptRoot\Practice.cs","$PSScriptRoot\RoomStudy.cs","$PSScriptRoot\Tank.cs","$PSScriptRoot\Motion.cs","$PSScriptRoot\Bird.cs","$PSScriptRoot\Hearts.cs","$PSScriptRoot\Windows.cs","$PSScriptRoot\Dogs.cs","$PSScriptRoot\Series.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
+Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Cat.cs","$PSScriptRoot\Practice.cs","$PSScriptRoot\RoomStudy.cs","$PSScriptRoot\Tank.cs","$PSScriptRoot\Motion.cs","$PSScriptRoot\Bird.cs","$PSScriptRoot\Hearts.cs","$PSScriptRoot\Windows.cs","$PSScriptRoot\Dogs.cs","$PSScriptRoot\Series.cs","$PSScriptRoot\Shelf.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 $agent=[Cat]::new()
-$frames=@{'upper-heart'='hearts';'dogs\start'='dogs';'dogs\probe-1800'='dogs';'dogs\after-0'='dogs';'dogs\after-1'='dogs';dogs='dogs';dogs2='dogs';jump='street';fall='street';upper='street';ground='street';low='hearts';pair='hearts';shelf='shelf';'flight-15'='bird';'flight-45'='bird';released='bird';bird='bird';'tank\magenta'='aquarium';'tank\blue'='aquarium';street='street';climb='street';fishbowl='fishbowl';aquarium='aquarium';cheese='cheese';'first\sample-12100'='hearts';'first\other-13204'='bonus';'first\other-11960'='tally'}
+$frames=@{'dogs\dogs-6666'='dogs';'dogs\dogs-8520'='dogs';climber='shelf';'idle-shelf'='shelf';'upper-heart'='hearts';'dogs\start'='dogs';'dogs\probe-1800'='dogs';'dogs\after-0'='dogs';'dogs\after-1'='dogs';dogs='dogs';dogs2='dogs';jump='street';fall='street';upper='street';ground='street';low='hearts';pair='hearts';shelf='shelf';'flight-15'='bird';'flight-45'='bird';released='bird';bird='bird';'tank\magenta'='aquarium';'tank\blue'='aquarium';street='street';climb='street';fishbowl='fishbowl';aquarium='aquarium';cheese='cheese';'first\sample-12100'='hearts';'first\other-13204'='bonus';'first\other-11960'='tally'}
+$shelfShots=@{}
 foreach($name in $frames.Keys){
     $bmp=[Drawing.Bitmap]::FromFile("$PSScriptRoot\results\$name.png")
     try{
@@ -19,9 +20,12 @@ foreach($name in $frames.Keys){
         $target=if($name -like '*blue'){@(232,282)}else{@(128,270)}
         if([math]::Abs($agent.CatX-$target[0]) -gt 24 -or [math]::Abs($agent.CatY-$target[1]) -gt 16){throw "$name cat missing at $($agent.CatX),$($agent.CatY)"}
     }
+    if($name -eq 'idle-shelf' -or $name -eq 'climber'){$shelfShots[$name]=$pixels}
     if($scene -eq 'dogs'){
         $count=$agent.Bowls()
-        if($name -eq 'dogs\probe-1800'){
+        if($name -eq 'dogs\dogs-8520'){
+            if($count -ne 2){throw 'Expected two bowls in the second layout'}
+        }elseif($name -eq 'dogs\probe-1800'){
             if($count -ne 3){throw 'Wrong late bowl count'}
         }elseif($name -eq 'dogs\after-1'){
             if($count -ge 12){throw 'Did not see empty bowl'}
@@ -82,3 +86,10 @@ if($agent.Match(146,-24) -ne 6 -or $agent.Match(-146,-24) -ne 5){throw 'Upward t
 if($agent.Match(100,34) -ne 8 -or $agent.Match(-100,34) -ne 7){throw 'Downward transfer failed'}
 if($agent.Match(400,170) -ne -1){throw 'Window match outside the training region'}
 'Window table and horizontal reflection passed'
+$agent.BeginClimb()
+$null=$agent.Observe($shelfShots['idle-shelf'])
+if($agent.ClimbHeight() -ne 0){throw 'First frame should initialize the bookcase'}
+$null=$agent.Observe($shelfShots['climber'])
+$climb=$agent.ClimbHeight()
+if([math]::Abs($agent.CatX-433) -gt 12 -or [math]::Abs($climb-76) -gt 12){throw 'Shelf tracking failed'}
+'Shelf background subtraction passed'

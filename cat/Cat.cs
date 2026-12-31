@@ -22,8 +22,14 @@ public partial class Cat {
             if(c==0xaa0000 || c==0x00aa00 || c==0xaaaa00)room++;
         }
         windows=0;x=y=-1;side=0;
-        if(purple>1150 && cyan>50 && Color(260,32)==0 && Color(320,32)==0 &&
-            Color(320,224)==0 && Color(400,224)==0)return "dogs";
+        if(purple>1150 && cyan>50){
+            int wall=0;
+            for(int i=72;i<592;i+=40){
+                if(Color(i,32)==0)wall++;
+                if(Color(i,224)==0)wall++;
+            }
+            if(wall>=19)return "dogs";
+        }
         bool walls=Color(32,120)==0 && Color(606,120)==0 && Color(600,112)==0;
         if(walls && purple>1150 && cyan>50){
             int rows=0;

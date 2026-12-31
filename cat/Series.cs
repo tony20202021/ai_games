@@ -4,6 +4,10 @@ using System.IO;
 public partial class Cat {
     static int[] Mutate(int[] current,Random rng,int round,string scene){
         int[] a=(int[])current.Clone();
+        if(scene=="shelf" && a.Length==9 && round%2==1){
+            a[8]=(a[8]+1+rng.Next(7))%8;
+            return a;
+        }
         if(round%4==0){
             a=Proposal(rng,a,round);
         }else{
@@ -14,8 +18,14 @@ public partial class Cat {
             }else if(field==1)a[1]=rng.Next(1,a[0]/6+1)*6;
             else if(field<4)a[field]=rng.Next(9);
             else if(field<6)a[field]=1-a[field];
+            else if(scene=="shelf")a[field]=field==6?rng.Next(34,43)*10:field==7?rng.Next(49,60)*10:rng.Next(8);
             else if(scene=="hearts")a[field]=field==6?rng.Next(9,15)*10:field==7?rng.Next(6,15)*10:rng.Next(9)*4;
             else a[field]=field==6?rng.Next(6):field==7?rng.Next(-4,6)*10:rng.Next(2);
+        }
+        if(scene=="shelf" && a.Length==9 && (round%4==0 || round%5==2))Array.Resize(ref a,6);
+        if(scene=="shelf" && round%3==1 && a.Length==6 && round%4!=0){
+            Array.Resize(ref a,9);
+            a[6]=rng.Next(34,43)*10;a[7]=rng.Next(49,60)*10;a[8]=rng.Next(8);
         }
         if(scene=="hearts" && round%3==1){
             if(a.Length==9)Array.Resize(ref a,6);

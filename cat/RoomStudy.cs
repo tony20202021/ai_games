@@ -10,9 +10,11 @@ public partial class Cat {
         string path=Path.Combine(Policies,name+".txt");
         if(!File.Exists(path))return;
         var a=Array.ConvertAll(File.ReadAllText(path).Trim().Split(','),int.Parse);
-        if((a.Length!=6 && !((name=="bird" || name=="hearts") && a.Length==9)) || a[0]<30 || a[0]>180 || a[1]<0 || a[1]>a[0] ||
+        if((a.Length!=6 && !((name=="bird" || name=="hearts" || name=="shelf") && a.Length==9)) || a[0]<30 || a[0]>180 || a[1]<0 || a[1]>a[0] ||
             a[2]<0 || a[2]>8 || a[3]<0 || a[3]>8 || a[4]<0 || a[4]>1 || a[5]<0 || a[5]>1)
             throw new InvalidDataException("Invalid "+name+" policy");
+        if(a.Length==9 && name=="shelf" && (a[6]<330 || a[6]>430 || a[7]<480 || a[7]>600 || a[8]<0 || a[8]>7))
+            throw new InvalidDataException("Invalid shelf limits");
         if(a.Length==9 && name=="hearts" && (a[6]<70 || a[6]>142 || a[7]<50 || a[7]>160 || a[8]<0 || a[8]>48))
             throw new InvalidDataException("Invalid approach");
         if(a.Length==9 && name=="bird" && (a[6]<0 || a[6]>6 || a[7]<-50 || a[7]>50 || a[8]<0 || a[8]>1))
@@ -34,11 +36,12 @@ public partial class Cat {
     bool chasing;
     int[] RoomMove(string scene,int t){
         int[] policy;
-        if(scene=="shelf" && t<36)return new[]{Down};
+        if(scene=="shelf" && t<36){BeginClimb();return new[]{Down};}
         if(scene=="shelf" && !policies.ContainsKey(scene))return Command(shelfStart,t);
         if(t==0){priorBirdX=-1;emptyFrames=0;chasing=false;}
         if(t>=36 && policies.TryGetValue(scene,out policy)){
             var cmd=Command(policy,t);
+            if(scene=="shelf" && policy.Length==9){ClimbHeight();return Climb(cmd,policy[6],policy[7],policy[8]);}
             if(scene=="hearts" && policy.Length==9)return Approach(cmd,policy[6],policy[7],policy[8]);
             if(scene=="bird" && policy.Length==9){
                 emptyFrames=EmptyTable()?emptyFrames+1:0;
@@ -72,11 +75,13 @@ public partial class Cat {
         Core.RestoreDecision();
         int catches=0,streak=0,won=0,outside=0,spent=0;
         string goal=scene=="hearts"?"bonus":"tally";
-        int empty=0;
+        int empty=0,height=0;
+        BeginClimb();
         priorBirdX=-1;
         for(int t=0;t<limit;t+=6){
             int[] cmd=Command(a,t+36);
             if(scene=="bird" && catches!=0 && a.Length==9)cmd=Pursue(cmd,a[6],a[7],a[8]);
+            if(scene=="shelf" && a.Length==9)cmd=Climb(cmd,a[6],a[7],a[8]);
             if(scene=="hearts" && a.Length==9 && t>0)cmd=Approach(cmd,a[6],a[7],a[8]);
             Step(6,cmd);
             spent=t+6;
@@ -93,7 +98,8 @@ public partial class Cat {
                 }
             }
             if(current=="shelf" && scene=="shelf"){
-                if(caption=="0" && t%60==0 && t<900)Save("climb-"+t);
+                height=Math.Max(height,ClimbHeight());
+                if((caption=="0" || caption=="candidate") && t%60==0 && t<900 && !File.Exists(Path.Combine(folder,"climb-"+t+".png")))Save("climb-"+t);
                 int left=0;
                 for(int i=400;i<=528;i+=64){
                     int cyan=0;
@@ -131,7 +137,7 @@ public partial class Cat {
             }
             if(outside>=5)break;
         }
-        int value=won!=0?20000-spent:scene=="hearts"?catches:500*catches;
+        int value=won!=0?20000-spent:scene=="hearts"?catches:500*catches+height;
         log.WriteLine(string.Join(",",caption,scene,string.Join("/",a),won,catches,spent,value));
         if(won!=0 && !File.Exists(Path.Combine(folder,"success.png")))Save("success");
         return value;
@@ -177,7 +183,9 @@ public partial class Cat {
                 for(int i=0;rounds==0 || i<rounds;i++){
                     if(File.Exists(Path.Combine(folder,"STOP")))break;
                     var a=i==0?initial:Proposal(rng,best,i);
-                    if(scene=="hearts" && i%4!=0){
+                    if(scene=="shelf" && i%4!=0){
+                        a=new[]{150,120,4,3,1,1,rng.Next(34,43)*10,rng.Next(49,60)*10,rng.Next(8)};
+                    }else if(scene=="hearts" && i%4!=0){
                         a=new[]{90,78,5,8,0,1,rng.Next(9,15)*10,rng.Next(6,15)*10,rng.Next(0,9)*4};
                     }else if(scene=="bird" && i%4!=0){
                         a=new[]{110,110,5,5,0,1,rng.Next(0,6),rng.Next(-4,6)*10,rng.Next(2)};

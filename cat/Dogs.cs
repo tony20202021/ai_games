@@ -20,7 +20,7 @@ public partial class Cat {
         for(int j=60;j<196;j++){
             int n=0;
             for(int i=0;i<320;i++){
-                if(j!=112 && !(j<137 && i>=269 && i<=299) && Color(2*i,2*j)==0)n++;
+                if(j!=112 && !(j<72 && i>=56 && i<88) && !(j<137 && i>=269 && i<=299) && Color(2*i,2*j)==0)n++;
                 int k=j*321+i+1;
                 sums[k+321]=sums[k]+n;
             }

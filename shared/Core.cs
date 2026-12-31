@@ -72,6 +72,7 @@ public static class Core {
     public static void Start(string root,string executable,int cpuCycles=3000){
         if(IntPtr.Size!=8 || LoadLibrary(Path.Combine(LibraryPath,Lib))==IntPtr.Zero) throw new Exception("Need DOSBox Pure x64");
         folder=Marshal.StringToHGlobalAnsi(root);
+        practiceSize=0;
         cycles=Marshal.StringToHGlobalAnsi(cpuCycles.ToString());
         retro_set_environment(env); retro_set_video_refresh(video); retro_set_audio_sample(audio);
         retro_set_audio_sample_batch(batch);retro_set_input_poll(poll);retro_set_input_state(input);
@@ -150,8 +151,10 @@ public static class Core {
         using(var zip=new System.IO.Compression.GZipStream(file,System.IO.Compression.CompressionMode.Compress))
             zip.Write(bytes,0,bytes.Length);
     }
+    static long practiceSize;
     public static void LoadPractice(string path){
-        CaptureDecision();
+        if(practiceSize==0)practiceSize=retro_serialize_size();
+        if(practiceSize<=0 || practiceSize>256*1024*1024)throw new InvalidOperationException("Invalid reference size");
         // DOSBox Pure snapshots vary slightly in size between ticks.
         byte[] bytes;
         using(var file=File.OpenRead(path)){
@@ -160,7 +163,7 @@ public static class Core {
             byte[] footer=new byte[4];
             if(file.Read(footer,0,4)!=4)throw new InvalidDataException("Missing practice footer");
             long sizeOnDisk=BitConverter.ToUInt32(footer,0);
-            if(sizeOnDisk<=0 || Math.Abs(sizeOnDisk-branchSize)>4096 || sizeOnDisk>256*1024*1024)
+            if(sizeOnDisk<=0 || Math.Abs(sizeOnDisk-practiceSize)>4096 || sizeOnDisk>256*1024*1024)
                 throw new InvalidDataException("Incompatible checkpoint size");
             bytes=new byte[sizeOnDisk];
             file.Position=0;
@@ -174,10 +177,11 @@ public static class Core {
                 if(zip.ReadByte()!=-1)throw new InvalidDataException("Unexpected checkpoint size");
             }
         }
-        if(branchSize!=bytes.Length){
-            branch=Marshal.ReAllocHGlobal(branch,new IntPtr(bytes.Length));
+        if(branch==IntPtr.Zero || branchSize!=bytes.Length){
+            branch=branch==IntPtr.Zero?Marshal.AllocHGlobal(bytes.Length):Marshal.ReAllocHGlobal(branch,new IntPtr(bytes.Length));
             branchSize=bytes.Length;
         }
+        branchKeys=new bool[keys.Length];
         Marshal.Copy(bytes,0,branch,bytes.Length);
         RestoreDecision();
     }
