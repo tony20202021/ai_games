@@ -114,6 +114,19 @@ public partial class Digger {
             gold[i]=goldAge[i]>=3;
         }
     }
+    public static bool DetectHobbins;
+    // The single eye has a two-pixel pupil shifted toward the direction of travel.
+    // k is the centre of its top row, six pixels above the body centre.
+    bool SingleEye(int k){
+        if(map[k-1]!=3 || map[k+1]!=3 || map[k-2]!=0 || map[k+2]!=0)return false;
+        if(map[k-3]!=2 || map[k+3]!=2 || map[k+6*320]!=2)return false;
+        int middle=k+2*320;
+        if(map[middle]!=0 || map[middle-2]!=3 || map[middle+2]!=3)return false;
+        if(!((map[middle-1]==0 && map[middle+1]==3) ||
+             (map[middle+1]==0 && map[middle-1]==3)))return false;
+        for(int d=-1;d<=1;d++)if(map[k+4*320+d]!=3)return false;
+        return true;
+    }
     void ReadMap(){
         remaining=0;enemies.Clear();
         for(int id=0;id<150;id++){
@@ -143,6 +156,7 @@ public partial class Digger {
         int best=0,bx=-1,by=-1;
         for(int j=18;j<195;j++)for(int i=5;i<315;i++){
             int k=j*320+i;
+            if(DetectHobbins && map[k]==3 && j<194 && SingleEye(k))enemies.Add(k+6*320);
             if(map[k]==2 && map[k+1]==2 && map[k-3]==0 && map[k+4]==0 &&
                 map[k-1]==3 && map[k+2]==3 && map[k-320]==2 && map[k+320]==2)
                 {

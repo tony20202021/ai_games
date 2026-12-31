@@ -42,6 +42,7 @@ param(
     [switch]$SafeDescent,
     [switch]$LastGemFirst,
     [switch]$RetryProgress,
+    [switch]$DetectHobbins,
     [switch]$LeadSweep,
     [switch]$DipFinish,
     [switch]$PairFinish,
@@ -87,6 +88,7 @@ Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Digger.
 if($Watch -and $Review){throw "Review is for headless runs"}
 [Digger]::LastGemFirst=[bool]$LastGemFirst
 [Digger]::RetryProgress=[bool]$RetryProgress
+[Digger]::DetectHobbins=[bool]$DetectHobbins
 [Digger]::LeadSweep=[bool]$LeadSweep
 [Digger]::DipFinish=[bool]$DipFinish
 [Digger]::PairFinish=[bool]$PairFinish

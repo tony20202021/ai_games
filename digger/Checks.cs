@@ -49,6 +49,18 @@ public partial class Digger {
     }
     public static void Checks(string root){
         CheckScore();
+        var eye=new Digger();
+        int centre=40*320+100;
+        foreach(int sign in new[]{-1,1}){
+            Array.Clear(eye.map,0,eye.map.Length);
+            foreach(int offset in new[]{-1,0,1,638,642,640+sign,1279,1280,1281})eye.map[centre+offset]=3;
+            foreach(int offset in new[]{-3,3,1920})eye.map[centre+offset]=2;
+            DetectHobbins=true;eye.ReadMap();
+            Check(eye.enemies.Count==1 && eye.enemies[0]==centre+1920,"single eye in either direction");
+            eye.map[centre+640]=3;eye.ReadMap();
+            Check(eye.enemies.Count==0,"yellow patch without pupil");
+        }
+        DetectHobbins=false;
         var menu=new Digger();
         menu.Box(80,40,130,9,0xff5555);
         menu.Box(105,70,100,9,0xffff55);

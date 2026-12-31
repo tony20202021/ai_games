@@ -29,6 +29,8 @@ param(
     [switch]$SafeCandidate,
     [switch]$LastCandidate,
     [switch]$RetryCandidate,
+    [switch]$BothHobbins,
+    [switch]$HobbinCandidate,
     [switch]$SweepCandidate,
     [switch]$DipCandidate,
     [switch]$PairCandidate,
@@ -110,6 +112,7 @@ for($i=0;$i -lt $delays.Count;$i++){
         if($BagVetoCandidate -and $name -eq "candidate"){$options+="-BagVeto"}
         if($LastCandidate -and $name -eq "candidate"){$options+="-LastGemFirst"}
         if($RetryCandidate -and $name -eq "candidate"){$options+="-RetryProgress"}
+        if($BothHobbins -or ($HobbinCandidate -and $name -eq "candidate")){$options+="-DetectHobbins"}
         if($SweepCandidate -and $name -eq "candidate"){$options+="-LeadSweep"}
         if($DipCandidate -and $name -eq "candidate"){$options+="-DipFinish"}
         if($PairCandidate -and $name -eq "candidate"){$options+="-PairFinish"}

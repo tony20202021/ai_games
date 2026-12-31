@@ -30,9 +30,70 @@ public partial class Digger {
             }
         }
     }
+    // Every emerald on a normal board exists at spawn. Report later detections
+    // outside that set separately from cases of a legitimate gem being covered.
+    public static void AuditTargets(string dir,int[] starts){
+        var b=new Digger();
+        bool[] initial=null;
+        int[] empty=new int[150];
+        bool[] cleared=new bool[150];
+        using(var src=new GZipStream(File.OpenRead(Path.Combine(dir,"play.frames.gz")),CompressionMode.Decompress))
+        using(var actions=new StreamReader(Path.Combine(dir,"play.csv")))
+        using(var log=new StreamWriter(Path.Combine(dir,"outside.csv"))){
+            log.WriteLine("frame,cell,selected,enemyDistance,playerDistance,visible,source");
+            actions.ReadLine();
+            for(int t=0;Review.ReadFrame(src,b.map);t+=3){
+                var a=actions.ReadLine().Split(',');
+                if(int.Parse(a[0])!=t)throw new InvalidDataException("Action timestamp");
+                if(t<starts[0])continue;
+                b.ReadMap();
+                if(Array.IndexOf(starts,t)>=0){
+                    if(b.remaining<10 || b.remaining!=int.Parse(a[3]))throw new InvalidDataException("Check board start");
+                    initial=(bool[])b.gems.Clone();
+                    Array.Clear(empty,0,150);Array.Clear(cleared,0,150);
+                }
+                int goal=a[8]=="Emerald" && a[10]!="unseen"?int.Parse(a[5]):-1;
+                for(int g=0;g<150;g++){
+                    if(b.x<0)continue;
+                    if(initial[g] && !cleared[g]){
+                        int k=(25+18*(g/15))*320+20+20*(g%15);
+                        bool clear=!b.gems[g] && b.tunnel[g];
+                        for(int j=-2;clear && j<=2;j++)for(int i=-2;i<=2;i++)
+                            if(b.map[k+320*j+i]!=0){clear=false;break;}
+                        empty[g]=clear?empty[g]+1:0;
+                        if(empty[g]<4)continue;
+                        cleared[g]=true;
+                    }
+                    if(!b.gems[g] && goal!=g)continue;
+                    int x=20+20*(g%15),y=25+18*(g/15),distance=999;
+                    foreach(int e in b.enemies)distance=Math.Min(distance,Math.Abs(e%320-x)+Math.Abs(e/320-y));
+                    log.WriteLine(string.Join(",",t,g,goal==g?1:0,distance,b.x<0?-1:Math.Abs(b.x-x)+Math.Abs(b.y-y),b.gems[g]?1:0,initial[g]?"empty":"absent"));
+                }
+            }
+        }
+    }
+    public static void AuditEyes(string dir,int end){
+        var b=new Digger();
+        bool original=DetectHobbins;
+        try{
+            using(var src=new GZipStream(File.OpenRead(Path.Combine(dir,"play.frames.gz")),CompressionMode.Decompress))
+            using(var log=new StreamWriter(Path.Combine(dir,"eyes.csv"))){
+                log.WriteLine("frame,x,y,ordinary,combined,extra");
+                for(int t=0;t<=end;t+=3){
+                    if(!Review.ReadFrame(src,b.map))throw new InvalidDataException("Short recording");
+                    DetectHobbins=false;b.ReadMap();
+                    var old=b.enemies.ToArray();
+                    DetectHobbins=true;b.ReadMap();
+                    var extra=new System.Collections.Generic.List<string>();
+                    foreach(int e in b.enemies)if(Array.IndexOf(old,e)<0)extra.Add((e%320)+"_"+(e/320));
+                    log.WriteLine(string.Join(",",t,b.x,b.y,old.Length,b.enemies.Count,string.Join("/",extra)));
+                }
+            }
+        }finally{DetectHobbins=original;}
+    }
     public static void IncidentLog(string root){
         PreciseBags=true;
-        using(var log=new StreamWriter(Path.Combine(root,"incidents.csv"))){
+        using(var log=new StreamWriter(Path.Combine(root,DetectHobbins?"incidents-eyes.csv":"incidents.csv"))){
             log.WriteLine("run,grave,x,y,lastControl,aim,command,fireAt,peakCrowd,nearestPixels,bagAt,bagRow,nearGemTicks,adviceAt,reversals,reason,target,gems,points,priorGrave,repeatCount");
             foreach(string row in File.ReadLines(Path.Combine(root,"comparison.csv"))){
                 if(row.StartsWith("start,"))continue;
