@@ -138,9 +138,14 @@ public static class Core {
     // Local training checkpoints only. Take between inputs, with keys released.
     public static void SavePractice(string path){
         if(Array.Exists(keys,k=>k))throw new InvalidOperationException("Release keys before capture");
-        CaptureDecision();
-        byte[] bytes=new byte[branchSize];
-        Marshal.Copy(branch,bytes,0,bytes.Length);
+        // A nested training checkpoint must not replace the active decision branch.
+        long length=retro_serialize_size();
+        if(length<=0 || length>256*1024*1024)throw new InvalidOperationException("Invalid checkpoint size");
+        byte[] bytes=new byte[length];
+        var pin=GCHandle.Alloc(bytes,GCHandleType.Pinned);
+        try{
+            if(retro_serialize(pin.AddrOfPinnedObject(),length)==0)throw new Exception("Could not save practice");
+        }finally{pin.Free();}
         using(var file=File.Create(path))
         using(var zip=new System.IO.Compression.GZipStream(file,System.IO.Compression.CompressionMode.Compress))
             zip.Write(bytes,0,bytes.Length);

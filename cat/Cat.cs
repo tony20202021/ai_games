@@ -156,17 +156,34 @@ public partial class Cat {
     }
     int[] Swim(int t){
         int count=0,sx=0,sy=0;
-        // The cat is the only tall black sprite in the tank.
+        // The cat is the only tall black or blue sprite in the tank.
         for(int j=4;j<392;j+=2)for(int i=4;i<636;i+=2)
-            if(Color(i,j)==0 && Color(i,j+4)==0 && Color(i+2,j+2)==0){
+            if((Color(i,j)&0xffff55)==0 && Color(i,j)==Color(i,j+4) && Color(i,j)==Color(i+2,j+2)){
                 count++;sx+=i;sy+=j;
             }
+        if(count==0){
+            // Use medians because two nearby fish can mimic a tall sprite.
+            var xs=new System.Collections.Generic.List<int>();
+            var ys=new System.Collections.Generic.List<int>();
+            for(int j=18;j<386;j+=2)for(int i=8;i<632;i+=2){
+                if(Color(i,j)!=0xaa00aa)continue;
+                for(int offset=-8;offset<=8;offset+=2){
+                    if(Color(i+offset,j+12)==0xaa00aa && Color(i+offset/2,j+6)==0xaa00aa){
+                        xs.Add(i);ys.Add(j+6);break;
+                    }
+                }
+            }
+            if(xs.Count>=3){
+                xs.Sort();ys.Sort();
+                sx=xs[xs.Count/2];sy=ys[ys.Count/2];count=1;
+            }
+        }
         if(count==0)return new[]{Up};
         x=sx/count;y=sy/count;
         if(t%250>185 && y>20)return new[]{Up};
         int tx=320,ty=0,best=int.MaxValue;
         for(int j=26;j<396;j+=4)for(int i=0;i<636;i+=4)
-            if(Color(i,j)==0xaa00aa && Color(i+2,j)==0xaa00aa){
+            if(Color(i,j)==0xaa00aa && Color(i+2,j)==0xaa00aa && (Math.Abs(i-x)>24 || Math.Abs(j-y)>13)){
                 int distance=Math.Abs(i-x)+Math.Abs(j-y);
                 if(distance<best){best=distance;tx=i;ty=j;}
             }
@@ -174,7 +191,7 @@ public partial class Cat {
         return new[]{tx>x?Right:Left,ty>y?274:Up};
     }
     void Play(int frames,string model){
-        LoadPolicy("cheese");LoadPolicy("hearts");
+        LoadPolicy("cheese");LoadPolicy("hearts");LoadTank();
         int walk=17,jump=100;
         if(File.Exists(model)){
             string[] values=File.ReadAllText(model).Trim().Split(',');
@@ -221,7 +238,7 @@ public partial class Cat {
                     else keys=AimAtWindow((t/150)%2==0?Left:Right);
                 }else if(scene=="room" || scene=="cheese" || scene=="hearts")keys=RoomMove(scene,t);
                 else if(scene=="fishbowl")keys=t<70?new[]{274}:new[]{(t/90)%2==0?Right:Left,Up};
-                else if(scene=="aquarium")keys=Swim(t);
+                else if(scene=="aquarium")keys=tankPolicy==null?Swim(t):Dive(t,tankPolicy);
                 else if(scene=="title" && t>300){
                     Step(5,32);Step(35);Step(5,110);Step(35);Step(5,107);Step(60);Step(5,32);Step(60);
                     phase=Core.Frames;last="";continue;
