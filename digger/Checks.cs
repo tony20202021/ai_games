@@ -113,6 +113,20 @@ public partial class Digger {
         board[67]='.';board[66]='G';b=Case(board,Aim.Emerald,model);
         Check(b.Tactics(65,0,true,out fire)==0 && !fire,"collect gem");
         b.Strategy(65,3,true);Check(b.reason=="keep","persistence");
+        b.bags[50]=true;
+        int k=(25+18*3)*320+120;
+        for(int i=-6;i<=6;i++){b.map[k+i]=0;b.map[k+i-320]=0;b.map[k+i+320]=0;}
+        Check(b.CheckDescent(65,6,3)==3,"ignore unconfirmed bag");
+        for(int i=-6;i<=6;i++)b.map[k+i+320]=3;
+        Check(b.CheckDescent(65,6,0)==0,"keep lateral movement");
+        int side=b.CheckDescent(65,6,3);
+        Check(side==0 || side==2,"leave confirmed bag before descent");
+        b.bags[50]=false;
+        Check(b.CheckDescent(65,9,3)==side,"hold exit while bag falls");
+        b.plan.aim=Aim.Mine;
+        Check(b.CheckDescent(65,12,3)==3,"protect intentional undercut");
+        b.plan.aim=Aim.Emerald;
+        Check(b.CheckDescent(65,30,3)==3,"release after crossing");
         Console.WriteLine("Digger goals, tactics, interruptions and persistence passed");
     }
 }

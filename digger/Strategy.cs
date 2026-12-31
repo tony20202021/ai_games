@@ -51,7 +51,7 @@ public partial class Digger {
         }
     }
     RouteMemory memory;
-    public static bool Guard,EarlyTurns,ShaftOnly,GroupEscape;
+    public static bool SafeDescent,Guard,EarlyTurns,ShaftOnly,GroupEscape;
     int EnterGem(int here){
         if(moving<0 || !gems[goal] || Crowd(here,2)>0)return -1;
         int a=20+20*(goal%15)-x,b=25+18*(goal/15)-y;
@@ -81,6 +81,16 @@ public partial class Digger {
     }
     // A turn is only accepted at a grid crossing. Keep the sideways command
     // through the next crossing, even if the falling bag is now between cells.
+    int CheckDescent(int here,int now,int direction){
+        if(plan.aim!=Aim.Emerald)return direction;
+        bool leaving=now<escapeUntil && escapeDir>=0 && Math.Abs(x-escapeCol)<17;
+        if(!leaving && (direction!=3 || here<15 || !bags[here-15] ||
+            !BagStripe((25+18*(here/15-1))*320+20+20*(here%15))))return direction;
+        int side=LeaveShaft(here,now);
+        if(side<0)return direction;
+        reason="no_descent";
+        return side;
+    }
     int LeaveShaft(int here,int now){
         if(now<escapeUntil && escapeDir>=0 && Math.Abs(x-escapeCol)<17)return escapeDir;
         escapeDir=-1;
@@ -94,6 +104,41 @@ public partial class Digger {
             if(s>best){best=s;escapeDir=d;}
         }
         escapeUntil=now+21;escapeCol=20+20*(here%15);return escapeDir;
+    }
+    int[] ActionInput(int cell,int d){
+        int cellNext=Next(cell,d),ahead=0,left=0,right=0,behind=0,min=120;
+        foreach(int e in enemies){
+            int a=e%320-x,b=e/320-y,u=a*dx[d]+b*dy[d],v=-a*dy[d]+b*dx[d];
+            int dist=Math.Abs(a)+Math.Abs(b);
+            min=Math.Min(min,dist);
+            int level=Math.Max(0,100-dist);
+            if(Math.Abs(v)<=Math.Abs(u)){
+                if(u>0)ahead=Math.Max(ahead,level);else behind=Math.Max(behind,level);
+            }else if(v>0)right=Math.Max(right,level);else left=Math.Max(left,level);
+        }
+        bool legal=cellNext>=0;
+        return new[]{legal?1:0,d==moving?1:0,(d+2)%4==moving?1:0,
+            moving>=0 && d%2!=moving%2?1:0,ahead,left,right,behind,legal?Danger(cellNext):0,
+            Crowd(cell,4),cell>=15 && bags[cell-15]?1:0,legal && bags[cellNext]?1:0,
+            legal && gems[cellNext]?1:0,legal && tunnel[cellNext]?1:0,min,
+            legal && goal>=0?Dist(cell,goal)-Dist(cellNext,goal):0};
+    }
+    public static Func<int[],double> RiskEstimate;
+    public static double RiskThreshold=.18;
+    int adviceUntil;
+    int Advise(int here,int now,int direction,bool fire){
+        if(fire || plan.aim==Aim.Shoot || plan.aim==Aim.Mine || plan.aim==Aim.Trap ||
+            reason=="early_turn" || reason=="falling_bag" || now<adviceUntil)return direction;
+        if(Crowd(here,4)==0 && !(here>=15 && bags[here-15]))return direction;
+        double threshold=RiskEstimate(ActionInput(here,direction))+RiskThreshold;
+        int best=direction;
+        for(int d=0;d<4;d++){
+            if(d==direction || Next(here,d)<0)continue;
+            double value=RiskEstimate(ActionInput(here,d));
+            if(value>threshold){threshold=value;best=d;}
+        }
+        if(best!=direction){reason="risk";adviceUntil=now+12;}
+        return best;
     }
     int EnemyCell(int e){return Col(e%320)+Row(e/320)*15;}
     int Nearest(int here){

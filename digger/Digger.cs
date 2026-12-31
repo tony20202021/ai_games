@@ -204,7 +204,7 @@ public partial class Digger {
         return 0;
     }
     int Play(int frames,int[] weights,int trial){
-        escapeUntil=0;escapeDir=moving=-1;seenAt=-100;
+        adviceUntil=escapeUntil=0;escapeDir=moving=-1;seenAt=-100;
         memory=layered && weights.Length==8?new RouteMemory():null;
         plan=new Plan();ignoreBag=-1;retryAfter=0;
         w=weights;goal=-1;heading=0;missing=dead=blocked=0;
@@ -256,10 +256,12 @@ public partial class Digger {
                     bool ready=fireWait<=0;
                     int axis=heading%2==0?Math.Abs(x-20-Col(x)*20):Math.Abs(y-25-Row(y)*18);
                     if(layered){
-                        if(Guard || EarlyTurns || ShaftOnly || GroupEscape)Track(t);
+                        if(SafeDescent || Guard || EarlyTurns || ShaftOnly || GroupEscape || RiskEstimate!=null)Track(t);
                         Strategy(here,t,ready);
                         if(memory!=null && plan.aim==Aim.Emerald)memory.target=plan.target;
                         heading=Tactics(here,t,axis<=4 || blocked>=4,out shoot);
+                        if(RiskEstimate!=null)heading=Advise(here,t,heading,shoot);
+                        if(SafeDescent)heading=CheckDescent(here,t,heading);
                     }else{
                         goal=Target(here);
                         if(axis<=4 || blocked>=4)heading=Move(here);

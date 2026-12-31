@@ -72,22 +72,7 @@ public partial class Digger {
             using(var data=new StreamWriter(Path.Combine(dst,"features.csv"))){
                 data.WriteLine("direction,available,forward,reverse,turn,enemyAhead,enemyLeft,enemyRight,enemyBehind,localDanger,group,bagAbove,bagAhead,gem,tunnel,distance,progress,selected,fire");
                 for(int d=0;d<4;d++){
-                    int cellNext=Next(cell,d),ahead=0,left=0,right=0,behind=0,min=120;
-                    foreach(int e in bot.enemies){
-                        int a=e%320-bot.x,b=e/320-bot.y,u=a*dx[d]+b*dy[d],v=-a*dy[d]+b*dx[d];
-                        int dist=Math.Abs(a)+Math.Abs(b);
-                        min=Math.Min(min,dist);
-                        int level=Math.Max(0,100-dist);
-                        if(Math.Abs(v)<=Math.Abs(u)){
-                            if(u>0)ahead=Math.Max(ahead,level);else behind=Math.Max(behind,level);
-                        }else if(v>0)right=Math.Max(right,level);else left=Math.Max(left,level);
-                    }
-                    bool legal=cellNext>=0;
-                    data.WriteLine(string.Join(",","RULD"[d],legal?1:0,d==bot.moving?1:0,(d+2)%4==bot.moving?1:0,
-                        bot.moving>=0 && d%2!=bot.moving%2?1:0,ahead,left,right,behind,legal?bot.Danger(cellNext):0,
-                        bot.Crowd(cell,4),cell>=15 && bot.bags[cell-15]?1:0,legal && bot.bags[cellNext]?1:0,
-                        legal && bot.gems[cellNext]?1:0,legal && bot.tunnel[cellNext]?1:0,min,
-                        legal && bot.goal>=0?Dist(cell,bot.goal)-Dist(cellNext,bot.goal):0,bot.heading==d?1:0,shoot?1:0));
+                    data.WriteLine("RULD"[d]+","+string.Join(",",bot.ActionInput(cell,d))+","+(bot.heading==d?1:0)+","+(shoot?1:0));
                 }
             }
             experiment.Branches(dst,length,repeats,bot.heading,true);

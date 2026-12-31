@@ -1,0 +1,28 @@
+param([Parameter(Mandatory)][string]$Runs,[Parameter(Mandatory)][string]$OutputFile)
+$ErrorActionPreference='Stop'
+$rows=foreach($name in $Runs.Split(',')){
+    if($name -notmatch '^[a-zA-Z0-9_-]+$'){throw 'Use local run names'}
+    $path="$PSScriptRoot\runs\$name"
+    if(!(Test-Path "$path\play-end.png")){throw "Not a finished run $name"}
+    foreach($d in Get-ChildItem $path -Directory|Sort-Object Name){
+        if(!(Test-Path "$($d.FullName)\case.csv")){continue}
+        $origin=Import-Csv "$($d.FullName)\case.csv"
+        $results=@(Import-Csv "$($d.FullName)\branches.csv")
+        $features=@(Import-Csv "$($d.FullName)\features.csv")
+        if($features.Count -ne 4 -or $results.Count -ne 10){throw "Incomplete case $d"}
+        foreach($f in $features){
+            $attempts=@($results|Where-Object {$_.action -eq $f.direction -and $_.fire -eq '0'})
+            if($attempts.Count -ne 2 -or $attempts[0].repeat -eq $attempts[1].repeat){throw "Incomplete direction $d"}
+            $row=[ordered]@{run=$name;frame=$origin.frame;type=$origin.type}
+            foreach($prop in $f.PSObject.Properties){$row.Add($prop.Name,$prop.Value)}
+            $row.deaths=($attempts|Measure-Object -Property grave -Sum).Sum
+            $row.points=($attempts|Measure-Object -Property gain -Sum).Sum
+            [pscustomobject]$row
+        }
+    }
+}
+if(!$rows){throw "No cases"}
+$rows|Export-Csv $OutputFile -NoTypeInformation -Encoding ASCII
+$rows|Where-Object selected -eq '1'|Group-Object type|ForEach-Object {
+    "$($_.Name) cases=$($_.Count) deaths=$(($_.Group|Measure-Object deaths -Sum).Sum) points=$(($_.Group|Measure-Object points -Sum).Sum)"
+}
