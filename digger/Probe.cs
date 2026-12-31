@@ -234,7 +234,7 @@ public partial class Digger {
         Hold(keys[heading]);
         if(firing){Core.Press(Fire,true);readyAt=elapsed+w[5];}
     }
-    public static bool DropCases,CrowdCases,LeadCases,AdviceCases;
+    public static bool ExitCases,DropCases,CrowdCases,LeadCases,AdviceCases;
     public static void Collect(int limit,int length,int repeats){
         int next=0;
         var seen=new Dictionary<string,int>();
@@ -243,7 +243,15 @@ public partial class Digger {
             int cell=Col(bot.x)+15*Row(bot.y);
             int gem=bot.plan.aim==Aim.Emerald?bot.plan.target:-1;
             string type=null;
-            if(ApproachCases){
+            if(ExitCases){
+                if(shoot || !bot.TurnBetweenBags())return;
+                type="between";
+            }
+            else if(CrossCases){
+                if(shoot || cooldown>0 || bot.held!=keys[bot.heading] || !bot.CrossingShot(cell,bot.heading))return;
+                type="crossing";
+            }
+            else if(ApproachCases){
                 if(ShotControls && (bot.moving!=0 && bot.moving!=2))return;
                 if(bot.remaining!=1 || bot.moving<0 || bot.moving!=bot.heading || shoot || cooldown>0)return;
                 int id=Array.IndexOf(bot.gems,true);
@@ -304,7 +312,7 @@ public partial class Digger {
                     }
                 }
             }
-            if(Forecast){
+            if(Forecast || CrossCases){
                 using(var data=new StreamWriter(Path.Combine(dst,"forecast.csv"))){
                     data.WriteLine("action,staticDistance,projectedDistance");
                     for(int d=0;d<4;d++)data.WriteLine(string.Join(",","RULD"[d],bot.Clearance(d,false),bot.Clearance(d,true)));

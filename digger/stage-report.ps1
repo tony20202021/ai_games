@@ -25,7 +25,8 @@ $report=for($i=0;$i -lt $games.Count;$i++){
     if($deaths.Count -ne @(Import-Csv "$root\$name\play-events.csv").Count){throw "Incomplete death report for $name"}
     for($j=0;$j -lt $starts.Count;$j++){
         $begin=$starts[$j];$cleared=($j+1 -lt $starts.Count)
-        $end=if($cleared){$starts[$j+1]}else{[int]$game.frames}
+        $lost=!$cleared -and $null -ne $board.gameOver -and [int]$board.gameOver -ge 0
+        $end=if($cleared){$starts[$j+1]}elseif($lost){[int]$board.gameOver}else{[int]$game.frames}
         $first=-1;$goal=-1;$uses=0;$last=-100;$gems=-1
         for($t=$begin;$t -lt $end;$t+=3){
             $a=$lines[1+[int]($t/3)].Split(',')
@@ -37,8 +38,8 @@ $report=for($i=0;$i -lt $games.Count;$i++){
         }
         $here=@($deaths|Where-Object {[int]$_.grave -ge $begin -and [int]$_.grave -lt $end})
         $after=@($here|Where-Object {$first -ge 0 -and [int]$_.grave -ge $first})
-        $visible=if($cleared){''}else{$lastCells -join '-'}
-        [pscustomobject]@{run=$name;delay=$game.delay;stage=$j+1;initial=$initial[$j];start=$begin;duration=$end-$begin;cleared=[int]$cleared;firstRoute=$first;target=$goal;remaining=$gems;attempts=$uses;graves=$here.Count;afterRoute=$after.Count;endVisible=$visible;repeats=@($here|Where-Object {[int]$_.repeatCount -gt 0}).Count}
+        $visible=if($cleared -or $lost){''}else{$lastCells -join '-'}
+        [pscustomobject]@{run=$name;delay=$game.delay;stage=$j+1;initial=$initial[$j];start=$begin;duration=$end-$begin;gameOver=[int]$lost;cleared=[int]$cleared;firstRoute=$first;target=$goal;remaining=$gems;attempts=$uses;graves=$here.Count;afterRoute=$after.Count;endVisible=$visible;repeats=@($here|Where-Object {[int]$_.repeatCount -gt 0}).Count}
     }
 }
 $report|Export-Csv "$root\stages.csv" -NoTypeInformation -Encoding ASCII

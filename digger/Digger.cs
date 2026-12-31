@@ -265,10 +265,14 @@ public partial class Digger {
         if(CountColor(0,20,60,106,0)>4900 && CountColor(70,36,250,54,1)>300 && CountColor(90,65,230,82,3)>230 &&
            CountColor(105,86,215,104,3)>170 && CountColor(0,110,320,190,0)>23500)
             return "initials";
+        // PLAYER and NEW HIGH SCORE appear one observation before the prompt.
+        if(remaining==0 && CountColor(105,0,205,12,1)>120 &&
+           CountColor(70,36,250,54,1)>160 && CountColor(0,55,320,190,0)>42000)
+            return "score_draw";
         return "";
     }
     int MenuKey(string screen,int t){
-        if(screen=="transition")return 0;
+        if(screen=="transition" || screen=="score_draw")return 0;
         if(screen=="initials"){
             if(t==0)return 98; // B
             if(t==12)return 111; // O
@@ -366,11 +370,15 @@ public partial class Digger {
                     bool ready=fireWait<=0;
                     int axis=heading%2==0?Math.Abs(x-20-Col(x)*20):Math.Abs(y-25-Row(y)*18);
                     if(layered){
-                        if(FinishStraight || SkipAimLast || Forecast || BreakAway || KeepLead || CrossSafe || DodgeDrop || finishRoutes.Count>0 || AimLast || SafeDescent || Guard || EarlyTurns || ShaftOnly || GroupEscape || RiskEstimate!=null)Track(t);
+                        if(FinishStraight || SkipAimLast || CrossCases || Forecast || BreakAway || KeepLead || CrossSafe || DodgeDrop || finishRoutes.Count>0 || AimLast || SafeDescent || Guard || EarlyTurns || ShaftOnly || GroupEscape || RiskEstimate!=null)Track(t);
                         if(FallingPath || DodgeDrop)NoteBag(here,t);
                         Strategy(here,t,ready);
                         if(memory!=null && plan.aim==Aim.Emerald)memory.target=plan.target;
+                        int priorDirection=heading;
                         heading=Tactics(here,t,axis<=4 || blocked>=4,out shoot);
+                        if(Intercept && CrossFire && ready && !shoot && priorDirection==heading && CrossingShot(here,heading)){
+                            shoot=true;reason="cross_fire";
+                        }
                         if(BreakAway)heading=TurnAway(here,t,heading,shoot);
                         beforeAdvice=heading;
                         if(RiskEstimate!=null && (!EarlyRiskOnly || earlyLayout))heading=Advise(here,t,heading,shoot);
@@ -448,6 +456,7 @@ public partial class Digger {
                     else if(PairBaseline!=null)LoadRoutes(PairBaseline);
                 }else if(TestBridge)BridgeTurn=candidate;
                 else if(TestIntercept)Intercept=candidate;
+                else if(TestTwin)TwinGuard=candidate;
                 else FinishStraight=candidate;
                 FinishTarget=oldTarget;
                 string name=candidate?"candidate":"rules";
@@ -462,6 +471,7 @@ public partial class Digger {
         }
         if(TestBridge)BridgeTurn=false;
         if(TestIntercept)Intercept=false;
+        if(TestTwin)TwinGuard=false;
         FinishStraight=oldStraight;FinishTarget=oldTarget;
     }
     public static void Run(string root,string folder,bool watch,int frames,int trials,int seed,string policy,string model,bool layered,int delay){

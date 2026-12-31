@@ -10,6 +10,7 @@ $started=-1
 $playing=-1
 foreach($r in $rows){
     $t=[int]$r.frame
+    if($r.phase -eq "score_draw" -and ($r.strategy -ne "Menu" -or $r.reason -ne "0")){throw "Input before prompt at $t"}
     if($t -lt [int]$first.frame){continue}
     if($r.strategy -ne 'Menu'){
         if($title -lt 0){throw "Unclassified menu frame $t"}

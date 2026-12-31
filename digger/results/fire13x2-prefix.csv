@@ -1,0 +1,3 @@
+"start","first","observation","command","rules","candidate","change","firstStraight"
+"0","observation","426","435","replan","replan","2/0>1/0","-1"
+"1","observation","705","1542","keep","early_turn","0/0>3/0","-1"

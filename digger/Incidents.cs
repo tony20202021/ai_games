@@ -7,6 +7,65 @@ using System.IO.Compression;
 public partial class Digger {
     // Replay the original observations, without claiming that the suggested
     // commands would have produced the recorded subsequent frames.
+    // Use the original undercut command to identify the exit and the next cell.
+    public static void AuditMine(string dir){
+        var b=new Digger();
+        string[] actions=File.ReadAllLines(Path.Combine(dir,"play.csv"));
+        int auditFrame=-3;
+        var deaths=new System.Collections.Generic.List<int>();
+        foreach(string line in File.ReadLines(Path.Combine(dir,"play-events.csv")))
+            if(!line.StartsWith("frame,"))deaths.Add(int.Parse(line.Split(',')[0]));
+        using(var src=new GZipStream(File.OpenRead(Path.Combine(dir,"play.frames.gz")),CompressionMode.Decompress))
+        using(var log=new StreamWriter(Path.Combine(dir,"mines.csv"))){
+            log.WriteLine("frame,x,y,bag,exit,second,blocked,nextGrave");
+            for(int i=1;i<actions.Length;i++){
+                if(!actions[i].Contains(",open_shaft,"))continue;
+                int t=(i-1)*3;
+                var row=actions[i].Split(',');
+                if(int.Parse(row[0])!=t || row[8]!="Mine")throw new InvalidDataException("Mine action");
+                while(auditFrame<t){
+                    if(!Review.ReadFrame(src,b.map))throw new EndOfStreamException();
+                    auditFrame+=3;
+                }
+                b.ReadMap();
+                int bag=int.Parse(row[5]),via=bag+15,d=Col(int.Parse(row[1]))<bag%15?0:2;
+                int exit=Next(via,d),after=exit<0?-1:Next(exit,d);
+                bool blocked=after>=15 && b.bags[after-15];
+                int grave=deaths.Find(g=>g>t);
+                log.WriteLine(string.Join(",",t,row[1],row[2],bag,exit,after<15?-1:after-15,blocked,grave));
+            }
+        }
+    }
+    public static void AuditShot(string dir,int start,int end){
+        var b=new Digger();
+        Intercept=true;
+        using(var src=new GZipStream(File.OpenRead(Path.Combine(dir,"play.frames.gz")),CompressionMode.Decompress))
+        using(var actions=new StreamReader(Path.Combine(dir,"play.csv")))
+        using(var log=new StreamWriter(Path.Combine(dir,"shots-"+start+"-"+end+".csv"))){
+            actions.ReadLine();
+            log.WriteLine("frame,x,y,direction,moving,enemyX,enemyY,vx,vy,projected,open,aligned,crossing,fire");
+            for(int t=0;t<=end;t+=3){
+                if(!Review.ReadFrame(src,b.map))throw new InvalidDataException("Short recording");
+                string[] row=actions.ReadLine().Split(',');
+                if(int.Parse(row[0])!=t)throw new InvalidDataException("Wrong action timestamp");
+                if(t<start-30)continue;
+                b.ReadMap();
+                if(b.x<0 || row[8]=="Menu")continue;
+                b.Track(t);
+                if(t<start)continue;
+                int d=b.heading=int.Parse(row[6]),here=Col(b.x)+15*Row(b.y);
+                for(int i=0;i<b.enemies.Count;i++){
+                    int e=b.enemies[i],a=e%320-b.x,c=e/320-b.y;
+                    if(Math.Abs(a)+Math.Abs(c)>65)continue;
+                    int ahead=a*dx[d]+c*dy[d];
+                    int p=Col(b.x+ahead*dx[d])+15*Row(b.y+ahead*dy[d]);
+                    bool open=b.tunnel[p] && !b.bags[p] && b.ClearShot(here,p);
+                    log.WriteLine(string.Join(",",t,b.x,b.y,d,b.moving,e%320,e/320,b.velocityX[i],b.velocityY[i],
+                        p,open,b.CanShoot(),b.CrossingShot(here,d),row[7]));
+                }
+            }
+        }
+    }
     public static void AuditDrop(string dir,int start,int end){
         var b=new Digger();
         FallingPath=true;

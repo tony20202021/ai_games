@@ -284,7 +284,7 @@ public partial class Digger {
         int d=leg==0?0:leg==2?(east?0:2):leg==4?(x<tx?0:2):leg==6?3:leg==7?0:1;
         if(leg==4 && Math.Abs(x-tx)<8)d=1;
         if(ready && (d==1 || (sweep && d==(east?0:2))) && moving==d && heading==d && y<=openingShot && CanShoot())fire=true;
-        if(Intercept && ready && !fire && leg==3 && heading==1 && moving==1 && y<=openingShot && CrossingAbove()){
+        if(Intercept && !CrossFire && ready && !fire && leg==3 && heading==1 && moving==1 && y<=openingShot && CrossingAbove()){
             fire=true;reason="route_intercept";
         }else reason="route_"+leg;
         return d;
@@ -394,7 +394,20 @@ public partial class Digger {
         if(turn<0 || FallCost(turn)>0 || FallCost(goal)>0 || bags[turn] || (turn>=15 && bags[turn-15]) || Danger(turn)>15)return -1;
         return dir;
     }
-    public static bool Intercept;
+    public static bool Intercept,CrossFire,CrossCases;
+    bool CrossingShot(int here,int dir){
+        if(dir<0 || dir>3 || moving!=dir || heading!=dir || CanShoot())return false;
+        for(int i=0;i<enemies.Count && i<velocityX.Count && i<velocityY.Count;i++){
+            int a=enemies[i]%320-x,b=enemies[i]/320-y;
+            int side=a*dy[dir]-b*dx[dir],ahead=a*dx[dir]+b*dy[dir];
+            int speed=velocityX[i]*dy[dir]-velocityY[i]*dx[dir];
+            if(ahead<12 || ahead>36 || Math.Abs(side)>19 || side*speed>=0 ||
+               Math.Abs(speed)<4 || Math.Abs(side+speed)>7)continue;
+            int projected=Col(x+ahead*dx[dir])+15*Row(y+ahead*dy[dir]);
+            if(!bags[projected] && tunnel[projected] && ClearShot(here,projected))return true;
+        }
+        return false;
+    }
     bool CrossingAbove(){
         for(int i=0;i<enemies.Count && i<velocityX.Count;i++){
             int side=enemies[i]%320-x,ahead=y-enemies[i]/320;
@@ -472,7 +485,7 @@ public partial class Digger {
         return closest;
     }
     void Track(int now){
-        if(Forecast || Intercept)TrackEnemies(now);
+        if(Forecast || Intercept || CrossCases)TrackEnemies(now);
         horizontalStep=now-seenAt==3 && Math.Abs(y-seenY)<=2?x-seenX:0;
         if(now==0 || now-seenAt>9)moving=-1;
         else{
@@ -663,6 +676,14 @@ public partial class Digger {
         }
         return best<0?here:best;
     }
+    bool TurnBetweenBags(){
+        if(plan.aim!=Aim.Mine || plan.phase!=Phase.Clear || plan.exit<15 || bags[plan.exit-15])return false;
+        int dir=plan.exit>plan.via?0:2,after=Next(plan.exit,dir);
+        int distance=(20+20*(plan.exit%15)-x)*dx[dir];
+        return after>=15 && bags[after-15] && moving==dir && heading==dir &&
+               Math.Abs(y-25-18*(plan.exit/15))<=4 && distance>=6 && distance<=14;
+    }
+    public static bool TwinGuard,TestTwin;
     bool DropPlan(int here,int now,bool trap){
         // A side approach, an intact supporting tile, a shaft below, and a free exit are required.
         for(int bag=0;bag<120;bag++){
@@ -671,6 +692,11 @@ public partial class Digger {
             if(tunnel[via] || !tunnel[via+15] || here/15!=via/15 || Dist(here,via)!=1)continue;
             int exit=Next(via,here<via?0:2);
             if(exit<0 || bags[exit] || Danger(exit)>16 || bags[exit-15])continue;
+            if(TwinGuard && !trap){
+                // Input lag can carry us across the intended waiting cell.
+                int beyond=Next(exit,exit>via?0:2);
+                if(beyond>=15 && bags[beyond-15])continue;
+            }
             if(OpenExit && (!tunnel[exit] || FallCost(exit)>0))continue;
             bool victim=false;
             for(int c=via+15;c<150 && tunnel[c];c+=15)

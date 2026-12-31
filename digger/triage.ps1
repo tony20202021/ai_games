@@ -2,20 +2,53 @@ param([Parameter(Mandatory)][string]$Folder,[ValidateRange(0,20)][int]$Examples=
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath $Folder).Path
 $stages=Import-Csv "$root\stages.csv"|Group-Object run -AsHashTable -AsString
+$tracks=@{};$cachedRun="";$actions=$null
+if(Test-Path "$root/bag-traces.csv"){
+    foreach($trace in Import-Csv "$root/bag-traces.csv"){
+        $tracks.Add("$($trace.run)/$($trace.grave)",$trace)
+    }
+}
 $report=foreach($e in Import-Csv "$root\incidents.csv"){
     $t=[int]$e.grave
     $stage=@($stages[$e.run]|Where-Object {$t -ge [int]$_.start -and $t -lt ([int]$_.start+[int]$_.duration)})
     if($stage.Count -ne 1){throw "Missing or ambiguous stage at $($e.run) $t"}
     $flags=@()
     if([int]$e.repeatCount -gt 0){$flags+='repeat'}
-    if([int]$e.bagAt -ge 0){$flags+='bag'}
+    $evidence='none';$arrival=-1;$arrivalDx=-1;$arrivalDy=-1
+    if([int]$e.bagAt -ge 0){
+        $flags+='bag'
+        $trace=$tracks["$($e.run)/$t"]
+        $evidence='untracked'
+        if($trace){
+            if($trace.bagAt -ne $e.bagAt -or $trace.x -ne $e.x -or $trace.y -ne $e.y){throw "Stale bag trace at $t"}
+            $arrival=[int]$trace.arrival
+            if($arrival -lt 0){$evidence='no_arrival'}
+            elseif($arrival -gt [int]$e.lastControl){$evidence='after_control'}
+            else{
+                if($cachedRun -ne $e.run){
+                    $cachedRun=$e.run
+                    $actions=[IO.File]::ReadAllLines("$root/$cachedRun/play.csv")
+                }
+                $a=$actions[1+[int]($arrival/3)].Split(',')
+                if([int]$a[0] -ne $arrival){throw "Missing arrival at $arrival"}
+                $evidence='player_unseen'
+                if([int]$a[1] -ge 0 -and [int]$a[2] -ge 0){
+                    # The stripe tracker follows the column nearest the grave.
+                    $cx=20*[Math]::Max(1,[Math]::Min(15,[int][Math]::Floor(([int]$e.x+10)/20)))
+                    $arrivalDx=[Math]::Abs([int]$a[1]-$cx)
+                    $arrivalDy=[Math]::Abs([int]$a[2]-[int]$e.y)
+                    $evidence=if($arrivalDx -gt 15 -or $arrivalDy -gt 18){'player_away'}else{'possible_contact'}
+                }
+            }
+        }
+    }
     if([int]$e.nearGemTicks -ge 24){$flags+='gem'}
     if([int]$e.peakCrowd -ge 2){$flags+='crowd'}
     if([int]$e.reversals -ge 3){$flags+='turns'}
     if($e.reason -like 'route_*'){$flags+='route'}
     if(!$flags.Count){$flags+='other'}
     $sample=@(-120,-90,-69,-54,-39,0|ForEach-Object {$t+$_}|Where-Object {$_ -ge 0})
-    [pscustomobject]@{run=$e.run;stage=$stage[0].stage;grave=$t;x=$e.x;y=$e.y;flags=$flags -join '+';repeatCount=[int]$e.repeatCount;target=$e.target;aim=$e.aim;reason=$e.reason;frames=$sample -join ','}
+    [pscustomobject]@{run=$e.run;stage=$stage[0].stage;grave=$t;x=$e.x;y=$e.y;flags=$flags -join '+';repeatCount=[int]$e.repeatCount;target=$e.target;aim=$e.aim;reason=$e.reason;bagEvidence=$evidence;bagArrival=$arrival;arrivalDx=$arrivalDx;arrivalDy=$arrivalDy;frames=$sample -join ','}
 }
 $report|Export-Csv "$root\triage.csv" -NoTypeInformation -Encoding ASCII
 if($Examples -gt 0){

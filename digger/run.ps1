@@ -2,6 +2,10 @@
 param(
     [ValidateRange(0,119)][int]$SearchTarget,
     [ValidateRange(1,20)][int]$BridgePairs,
+    [ValidateRange(1,20)][int]$TwinPairs,
+    [switch]$ExitCases,
+    [switch]$CrossCases,
+    [switch]$CrossFire,
     [ValidateRange(1,20)][int]$InterceptPairs,
     [switch]$BridgeTurn,
     [switch]$OuterSweep,
@@ -251,16 +255,28 @@ if($BridgePairs){
     if(!$RouteFile -or $StraightPairs -or $RoutePairs -or $BridgeTurn){throw "Use BridgePairs with RouteFile"}
     [Digger]::TestBridge=$true
 }
+if($ExitCases -and $CrossCases){throw "Choose one case type"}
+if($ExitCases -or $CrossCases){
+    if(!$Cases -or !$ContinueCases -or $CrowdCases -or $AdviceCases -or $DropCases -or $ApproachCases -or $LeadCases){throw "Use CrossCases or ExitCases with Cases and ContinueCases alone"}
+    [Digger]::CrossCases=[bool]$CrossCases
+    [Digger]::ExitCases=[bool]$ExitCases
+}
+if($CrossFire -and !$InterceptPairs){throw "Use CrossFire with InterceptPairs"}
+[Digger]::CrossFire=[bool]$CrossFire
 if($InterceptPairs){
-    if(!$RouteFile -or $StraightPairs -or $RoutePairs -or $BridgePairs){throw "Use InterceptPairs with RouteFile"}
+    if((!$RouteFile -and !$CrossFire) -or $StraightPairs -or $RoutePairs -or $BridgePairs){throw "Use InterceptPairs with RouteFile or CrossFire"}
     [Digger]::TestIntercept=$true
 }
-if($StraightPairs -or $RoutePairs -or $BridgePairs -or $InterceptPairs){
+if($TwinPairs){
+    if($StraightPairs -or $RoutePairs -or $BridgePairs -or $InterceptPairs -or $RetreatTest -or $TimeShot -ge 0){throw "Use TwinPairs by itself"}
+    [Digger]::TestTwin=$true
+}
+if($StraightPairs -or $RoutePairs -or $BridgePairs -or $InterceptPairs -or $TwinPairs){
     if($Watch -or $Trials -or $LaneTest -or $Cases -or $FinishCases -or $Neural -or $Direct -or ($StraightPairs -and $FinishStraight) -or
        $SaveBoards -or $SaveEndings -or $SaveRetries -or !$Review -or $Frames%3){
         throw 'Use pairs with Review and a multiple of three frames in a headless strategy run'
     }
-    [Digger]::PairedTrials=$StraightPairs+$RoutePairs+$BridgePairs+$InterceptPairs
+    [Digger]::PairedTrials=$StraightPairs+$RoutePairs+$BridgePairs+$InterceptPairs+$TwinPairs
 }
 if($FinishCases){
     if($Cases -or $FinishStraight -or !$EarlyTurns -or $Watch -or $Direct -or $LaneTest -or $Trials){

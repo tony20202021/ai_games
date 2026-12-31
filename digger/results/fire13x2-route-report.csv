@@ -1,0 +1,5 @@
+"run","initial","startPoints","gain","firstRoute","attempts","twoGems","decisions","nextBoard","minPositive","targets","openings"
+"0-rules","52","24050","2300","-1","0","0","0","-1","10","",""
+"0-candidate","52","24050","2175","-1","0","0","0","-1","5","",""
+"1-candidate","52","24050","2125","-1","0","0","0","-1","7","",""
+"1-rules","52","24050","1900","-1","0","0","0","-1","5","",""

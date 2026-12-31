@@ -10,8 +10,9 @@ foreach($pair in $scores|Group-Object start){
         if(!(Test-Path "$run/play-end.png") -or !(Test-Path "$run/play.frames.gz")){throw "Missing recording for $run. Compare with -Review"}
     }
 }
-$steps=@('boards','route-report','analyze','incidents','stage-report','triage','paired-report')
+$steps=@('boards','route-report','analyze','incidents','stage-report')
 if($TraceBags){$steps+='bag-trace'}
+$steps+=@('triage','paired-report')
 if($GemVisits){$steps+='gem-review'}
 foreach($step in $steps){
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/$step.ps1" -Folder $root | Out-Null

@@ -1,0 +1,15 @@
+run,grave,x,y,lastControl,aim,command,fireAt,peakCrowd,nearestPixels,bagAt,bagRow,nearGemTicks,adviceAt,reversals,reason,target,gems,points,priorGrave,repeatCount
+0-rules,294,87,97,234,Escape,U,219,1,13,-1,-1,18,-1,2,keep,60,39,3075,-1,0
+0-rules,927,159,142,867,Escape,L,834,2,17,-1,-1,0,894,1,risk_hold,67,26,3375,-1,0
+0-rules,1383,163,79,1323,Escape,U,1314,2,12,-1,-1,15,1317,3,risk_hold,23,20,3775,-1,0
+0-rules,1941,147,61,1881,Escape,U,1899,2,16,-1,-1,0,1875,1,risk_hold,6,12,4225,-1,0
+0-rules,2406,287,133,2346,Emerald,L,-1,1,84,-1,-1,12,-1,0,keep,102,5,4400,-1,0
+0-rules,2973,171,187,2913,Emerald,L,-1,2,54,-1,-1,0,2823,1,keep,102,3,4700,-1,0
+0-rules,3372,271,61,3312,Escape,D,3300,2,14,3318,43,3,3288,1,keep,26,1,4750,-1,0
+0-candidate,294,87,97,234,Escape,U,219,1,13,-1,-1,18,-1,2,keep,60,39,3075,-1,0
+0-candidate,927,159,142,867,Escape,L,834,2,17,-1,-1,0,894,1,risk_hold,67,26,3375,-1,0
+0-candidate,1383,163,79,1323,Escape,U,1314,2,12,-1,-1,15,1317,3,risk_hold,23,20,3775,-1,0
+0-candidate,1941,147,61,1881,Escape,U,1899,2,16,-1,-1,0,1875,1,risk_hold,6,12,4225,-1,0
+0-candidate,2406,287,133,2346,Emerald,L,-1,1,84,-1,-1,12,-1,0,keep,102,5,4400,-1,0
+0-candidate,2973,171,187,2913,Emerald,L,-1,2,54,-1,-1,0,2823,1,keep,102,3,4700,-1,0
+0-candidate,3372,271,61,3312,Escape,D,3300,2,14,3318,43,3,3288,1,keep,26,1,4750,-1,0
