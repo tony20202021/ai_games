@@ -8,7 +8,8 @@ public sealed class Board {
     public static readonly ulong[] Borders=new ulong[25];
     public static readonly ulong[,] Road=new ulong[36,4];
     public ulong Trail,Allowed=ulong.MaxValue;
-    public int Open;
+    public int Open,Layout;
+    public ulong Pink;
     public readonly List<int> Enemies=new List<int>();
     public static int Distance(int a,int b){return Math.Abs(a%6-b%6)+Math.Abs(a/6-b/6);}
     static Board(){
@@ -29,14 +30,26 @@ public sealed class Board {
 }
 
 public sealed class Planner {
-    readonly int finish,avoid,depth;
+    readonly int finish,avoid,depth,power;
+    readonly int[] queue=new int[36],distance=new int[36];
+    readonly int[] bonus=new int[36];
+    readonly Dictionary<int,Planner> routes=new Dictionary<int,Planner>();
     readonly int[] risk=new int[36];
-    public Planner(int finishBonus,int safety,int horizon){finish=finishBonus;avoid=safety;depth=horizon;}
-    public override string ToString(){return string.Join(",",finish,avoid,depth);}
+    public Planner(int finishBonus,int safety,int horizon,int pink=0){power=pink;finish=finishBonus;avoid=safety;depth=horizon;}
+    public override string ToString(){return string.Join(",",finish,avoid,depth)+(power==0?"":","+power);}
     public static Planner Load(string path){
-        var a=Array.ConvertAll(System.IO.File.ReadAllText(path).Trim().Split(','),int.Parse);
-        if(a.Length!=3 || a[2]<1 || a[2]>8)throw new FormatException("Invalid route weights");
-        return new Planner(a[0],a[1],a[2]);
+        var lines=System.IO.File.ReadAllLines(path);
+        var fallback=Parse(lines[0]);
+        for(int i=1;i<lines.Length;i++){
+            int split=lines[i].IndexOf(',');
+            fallback.routes.Add(int.Parse(lines[i].Substring(0,split)),Parse(lines[i].Substring(split+1)));
+        }
+        return fallback;
+    }
+    static Planner Parse(string row){
+        var a=Array.ConvertAll(row.Split(','),int.Parse);
+        if((a.Length!=3 && a.Length!=4) || a[2]<1 || a[2]>8)throw new FormatException("Invalid route weights");
+        return new Planner(a[0],a[1],a[2],a.Length==4?a[3]:0);
     }
     ulong wanted,allowed;
     int targets;
@@ -64,14 +77,47 @@ public sealed class Planner {
         }
         return score;
     }
+    // Multi-source shortest paths through the roads visible on this board.
+    void Guide(Board b,bool pink){
+        int count=0;
+        for(int p=0;p<36;p++){
+            bool source=pink?(b.Pink&(1UL<<p))!=0:false;
+            if(!pink)for(int d=0;d<4;d++)if((Board.Road[p,d]&wanted&allowed&~b.Trail)!=0)source=true;
+            distance[p]=source?0:99;
+            if(source)queue[count++]=p;
+        }
+        for(int i=0;i<count;i++){
+            int p=queue[i];
+            for(int d=0;d<4;d++)if((Board.Road[p,d]&allowed)!=0){
+                int q=p+Board.Step[d];
+                if(distance[q]<=distance[p]+1)continue;
+                distance[q]=distance[p]+1;queue[count++]=q;
+            }
+        }
+        for(int p=0;p<36;p++){
+            if(!pink)bonus[p]=-Math.Min(12,distance[p])*9;
+            else if(distance[p]<5)bonus[p]+=power*(5-distance[p])/5;
+        }
+    }
     public int Choose(Board b,int p,int previous){
+        Planner route;
+        if(routes.TryGetValue(b.Layout,out route))return route.Choose(b,p,previous);
         wanted=0;targets=b.Open;allowed=b.Allowed;
         for(int i=0;i<25;i++)if((targets&(1<<i))!=0)wanted|=Board.Borders[i];
+        if(power>0){
+            Guide(b,false);
+            if(b.Pink!=0 && b.Enemies.Count>0)Guide(b,true);
+        }
         for(int q=0;q<36;q++){
             risk[q]=0;
             foreach(int enemy in b.Enemies){
                 int distance=Board.Distance(q,enemy);
                 risk[q]-=distance==0?avoid*5:distance==1?avoid:distance==2?avoid/7:0;
+            }
+            if(power>0){
+                risk[q]+=bonus[q];
+                if((b.Pink&(1UL<<q))!=0)risk[q]=power;
+                continue;
             }
             // Guide the search even when the last unmarked edge is beyond the horizon.
             int nearest=12;

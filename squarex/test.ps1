@@ -11,8 +11,10 @@ $board.Visit(6,0)
 if($board.Open -ne 0){throw 'Failed to close square'}
 $agent=[SquareAgent]::new()
 $policy=[Planner]::Load("$PSScriptRoot\results\candidate.csv")
-foreach($sample in 'level1','level2-16'){
-    $bmp=[Drawing.Bitmap]::FromFile("$PSScriptRoot\results\$sample.png")
+$current=[Planner]::Load("$PSScriptRoot\results\levels\candidate.csv")
+$layouts=Get-Content "$PSScriptRoot\results\levels\candidate.csv"
+foreach($sample in (@(1..7|ForEach-Object {"levels\map$_"})+@('results\level1','results\level2-16'))){
+    $bmp=[Drawing.Bitmap]::FromFile("$PSScriptRoot\$sample.png")
     $pixels=[int[]]::new(640*400)
     try{
         $data=$bmp.LockBits([Drawing.Rectangle]::new(0,0,640,400),[Drawing.Imaging.ImageLockMode]::ReadOnly,[Drawing.Imaging.PixelFormat]::Format32bppArgb)
@@ -20,7 +22,14 @@ foreach($sample in 'level1','level2-16'){
         finally{$bmp.UnlockBits($data)}
     }finally{$bmp.Dispose()}
     $agent.Read($pixels)
-    $expected=if($sample -eq 'level1'){9}else{2}
+    if($sample -match 'map(\d)$'){
+        $index=[int]$Matches[1]
+        if($agent.Map.Layout -ne [int]$layouts[$index].Split(',')[0]){throw "Unknown layout $sample"}
+        $turn=$current.Choose($agent.Map,0,-1)
+        if(!($agent.Map.Allowed -band [Board]::Road[0,$turn])){throw "Illegal start $sample"}
+        continue
+    }
+    $expected=if($sample -like '*level1'){9}else{2}
     if([Board]::Count($agent.Map.Open) -ne $expected -or $agent.X -lt 0 -or !$agent.Map.Enemies.Count){throw "Frame mismatch $sample"}
 }
 if($agent.Map.Allowed -band [Board]::Road[14,1]){throw 'Blocked route'}

@@ -3,7 +3,7 @@ using System.IO;
 using System.Collections.Generic;
 public sealed class SquareAgent {
     public readonly Board Map=new Board();
-    public int X=-1,Y=-1,Turns;
+    public int X=-1,Y=-1,Turns,Green;
     int last=-1,dir=-1,still=0;
     public static int CX(int c){return 103+84*c;}
     public static int CY(int r){return (int)Math.Round(13+66*8.0/7*r);}
@@ -23,11 +23,14 @@ public sealed class SquareAgent {
                 if(!Map.Enemies.Contains(node))Map.Enemies.Add(node);
             }
         }
-        Map.Open=0;Map.Trail=0;Map.Allowed=0;
+        Map.Layout=0;Map.Open=0;Map.Trail=0;Map.Allowed=0;Map.Pink=0;Green=0;
+        for(int v=0;v<36;v++)if(Pixel(p,CX(v%6),CY(v/6))==0xff55ff)Map.Pink|=1UL<<v;
         for(int i=0;i<25;i++){
             int x=CX(i%5)+20,y=CY(i/5)+20;
+            if(Pixel(p,x,y)==0x55ff55){Green++;Map.Layout|=1<<i;}
             if(Pixel(p,x,y)==0xaaaaaa)Map.Open|=1<<i;
         }
+        Map.Layout|=Map.Open;
         for(int v=0;v<36;v++)for(int d=1;d<=2;d++){
             if(Board.Road[v,d]==0)continue;
             int mid=Pixel(p,CX(v%6)+(d==1?42:0),CY(v/6)+(d==2?38:0));
