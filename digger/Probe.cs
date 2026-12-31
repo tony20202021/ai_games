@@ -1,0 +1,129 @@
+using System;
+using System.IO;
+using System.Collections.Generic;
+
+public partial class Digger {
+    // Restore the same emulated state for each command. Stop the replay at
+    // the fork: observations in the rest of the original recording no longer apply.
+    public static void Probe(string root,string folder,string csv,int tick,int delay,int length,int repeats){
+        var b=new Digger();
+        if(tick<0 || tick%3!=0 || length<=0 || length%3!=0)throw new ArgumentException("Expected multiples of three");
+        Core.Start(root,"DIGGER.COM",800);
+        try{
+            b.Tick(500+delay);
+            b.Hold(32);b.Tick(6);b.Hold(0);b.Tick(65);
+            using(var log=new StreamReader(csv)){
+                string header=log.ReadLine();
+                if(!header.StartsWith("frame,x,y,gems,enemies,goal,direction,fire,"))throw new InvalidDataException("Expected a Digger action log");
+                for(int t=0;t<=tick;t+=3){
+                    string s=log.ReadLine();
+                    if(s==null)throw new InvalidDataException("Recording too short");
+                    string[] v=s.Split(',');
+                    if(int.Parse(v[0])!=t)throw new InvalidDataException("Timestamp mismatch");
+                    b.Read();
+                    int command=int.Parse(v[6]);
+                    if(t==tick){
+                        Core.Save(Path.Combine(folder,"fork.png"));
+                        bool match=b.x==int.Parse(v[1]) && b.y==int.Parse(v[2]) && b.remaining==int.Parse(v[3])
+                            && b.enemies.Count==int.Parse(v[4]) && b.Points()==int.Parse(v[13]);
+                        Console.WriteLine("fork={0} position={1},{2} points={3} gems={4} enemies={5} match={6}",
+                            t,b.x,b.y,b.Points(),b.remaining,b.enemies.Count,match);
+                        File.WriteAllText(Path.Combine(folder,"origin.csv"),header+Environment.NewLine+s+Environment.NewLine);
+                        if(!match)throw new InvalidDataException("Replay diverged before fork");
+                        b.Branches(folder,length,repeats,command);
+                        return;
+                    }
+                    if(b.x>=0){b.missing=0;b.Hold(keys[command]);}
+                    else if(++b.missing>8)b.Hold(0);
+                    if(v[7]=="1")Core.Press(Fire,true);
+                    b.Tick(3);
+                    if(v[7]=="1")Core.Press(Fire,false);
+                }
+            }
+        }finally{Core.Close();}
+    }
+    public static void Collect(int limit,int length,int repeats){
+        int next=0;
+        var seen=new Dictionary<string,int>();
+        Examine=delegate(Digger bot,int time,bool shoot){
+            if(time<next || limit<=0 || bot.Points()<0)return;
+            int cell=Col(bot.x)+15*Row(bot.y);
+            int gem=bot.plan.aim==Aim.Emerald?bot.plan.target:-1;
+            string type=null;
+            if(cell>=15 && bot.bags[cell-15] && Math.Abs(bot.x-20-20*(cell%15))<=8)type="shaft";
+            else if(bot.Crowd(cell,3)>=2)type="group";
+            else if(gem>=0 && bot.EnterGem(cell)>=0)type="turn";
+            else if(shoot)type="shot";
+            else if(bot.Crowd(cell,4)>0 && bot.Crowd(cell,2)==0)type="approach";
+            if(type==null)return;
+            int when;
+            if(seen.TryGetValue(type,out when) && time-when<360)return;
+            seen[type]=time;next=time+72;limit--;
+            string dst=Path.Combine(bot.folder,type+"-"+time);
+            Directory.CreateDirectory(dst);
+            Core.Save(Path.Combine(dst,"fork.png"));
+            var experiment=new Digger{held=bot.held};
+            Array.Copy(bot.pixels,experiment.pixels,bot.pixels.Length);
+            experiment.Read();
+            string origin=string.Join(",",time,type,bot.x,bot.y,bot.Points(),bot.remaining,bot.plan.aim,bot.goal,
+                bot.moving,bot.heading,shoot?1:0,bot.enemies.Count);
+            File.WriteAllText(Path.Combine(dst,"case.csv"),
+                "frame,type,x,y,points,gems,aim,goal,motion,direction,fire,enemies"+Environment.NewLine+origin+Environment.NewLine);
+            using(var data=new StreamWriter(Path.Combine(dst,"features.csv"))){
+                data.WriteLine("direction,available,forward,reverse,turn,enemyAhead,enemyLeft,enemyRight,enemyBehind,localDanger,group,bagAbove,bagAhead,gem,tunnel,distance,progress,selected,fire");
+                for(int d=0;d<4;d++){
+                    int cellNext=Next(cell,d),ahead=0,left=0,right=0,behind=0,min=120;
+                    foreach(int e in bot.enemies){
+                        int a=e%320-bot.x,b=e/320-bot.y,u=a*dx[d]+b*dy[d],v=-a*dy[d]+b*dx[d];
+                        int dist=Math.Abs(a)+Math.Abs(b);
+                        min=Math.Min(min,dist);
+                        int level=Math.Max(0,100-dist);
+                        if(Math.Abs(v)<=Math.Abs(u)){
+                            if(u>0)ahead=Math.Max(ahead,level);else behind=Math.Max(behind,level);
+                        }else if(v>0)right=Math.Max(right,level);else left=Math.Max(left,level);
+                    }
+                    bool legal=cellNext>=0;
+                    data.WriteLine(string.Join(",","RULD"[d],legal?1:0,d==bot.moving?1:0,(d+2)%4==bot.moving?1:0,
+                        bot.moving>=0 && d%2!=bot.moving%2?1:0,ahead,left,right,behind,legal?bot.Danger(cellNext):0,
+                        bot.Crowd(cell,4),cell>=15 && bot.bags[cell-15]?1:0,legal && bot.bags[cellNext]?1:0,
+                        legal && bot.gems[cellNext]?1:0,legal && bot.tunnel[cellNext]?1:0,min,
+                        legal && bot.goal>=0?Dist(cell,bot.goal)-Dist(cellNext,bot.goal):0,bot.heading==d?1:0,shoot?1:0));
+                }
+            }
+            experiment.Branches(dst,length,repeats,bot.heading,true);
+            Core.RestoreDecision();
+        };
+    }
+    void Branches(string folder,int length,int repeats,int original,bool testShot=false){
+        int saved=held,points=Points(),count=remaining;
+        Core.CaptureDecision();
+        using(var log=new StreamWriter(Path.Combine(folder,"branches.csv"))){
+            log.WriteLine("repeat,order,action,logged_direction,x15,y15,gain,gems_removed,grave,first_grave,fire");
+            int actions=testShot?5:4;
+            for(int r=0;r<repeats;r++)for(int i=0;i<actions;i++){
+                int option=r%2==0?i:actions-1-i;
+                bool fire=option==4;
+                int d=fire?original:option;
+                Core.RestoreDecision();held=saved;
+                Hold(keys[d]);
+                if(fire)Core.Press(Fire,true);
+                int first=-1,gain=0,lo=count,last=-1,ex=-1,ey=-1;
+                for(int f=3;f<=length;f+=3){
+                    Tick(3);if(fire && f==3)Core.Press(Fire,false);
+                    Read();
+                    int score=Points();
+                    if(score==last && score>=0 && score%25==0)gain=Math.Max(gain,score-points);
+                    last=score;
+                    if(f==15){ex=x;ey=y;}
+                    if(remaining>0 && x>=0)lo=Math.Min(lo,remaining);
+                    if(first<0 && Review.Grave(map)>=0)first=f;
+                    if(r==0 && (f==15 || f==45 || f==length))
+                        Core.Save(Path.Combine(folder,"branch-"+option+"-"+f+".png"));
+                }
+                log.WriteLine(string.Join(",",r,i,"RULD"[d],d==original?1:0,ex,ey,gain,count-lo,first>=0?1:0,first,fire?1:0));
+                log.Flush();
+            }
+        }
+        Hold(0);
+    }
+}

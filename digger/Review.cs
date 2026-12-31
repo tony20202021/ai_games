@@ -6,7 +6,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 
 public static class Review {
-    static int Grave(byte[] m){
+    public static int Grave(byte[] m){
         // A tombstone has two green vertical sides with a yellow base between them.
         for(int k=27*320+7;k<198*320-8;k++){
             if(m[k]!=2 || m[k+12]!=2 || m[k-320]!=2 || m[k-320+12]!=2)continue;

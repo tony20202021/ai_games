@@ -36,6 +36,7 @@ public partial class Digger {
         return false;
     }
     public static bool RecordDecisions;
+    public static Action<Digger,int,bool> Examine;
     string folder;
     void Tick(int count){
         if(view==null){Core.Tick(count);Core.Copy(pixels);return;}
@@ -177,6 +178,31 @@ public partial class Digger {
         }
         return value;
     }
+    public static bool AutoStart;
+    int CountColor(int x0,int y0,int x1,int y1,int color){
+        int n=0;
+        for(int j=y0;j<y1;j++)for(int i=x0;i<x1;i++)if(map[320*j+i]==color)n++;
+        return n;
+    }
+    public string Screen(){
+        if(CountColor(80,0,240,12,2)>420 && CountColor(0,0,70,12,2)<20 &&
+            CountColor(190,0,240,12,2)>70)return "continue";
+        if(CountColor(0,18,320,20,1)>550 && CountColor(0,179,320,181,1)>550 &&
+            CountColor(90,0,230,12,3)>170)return "title";
+        if(CountColor(0,20,60,106,0)>4900 && CountColor(70,36,250,54,1)>300 && CountColor(90,65,230,82,3)>230 &&
+           CountColor(105,86,215,104,3)>170 && CountColor(0,110,320,190,0)>23500)
+            return "initials";
+        return "";
+    }
+    int MenuKey(string screen,int t){
+        if(screen=="initials"){
+            if(t==0)return 98; // B
+            if(t==12)return 111; // O
+            if(t==24)return 116; // T
+            if(t==42)return 13;
+        }else if(t==0)return 32;
+        return 0;
+    }
     int Play(int frames,int[] weights,int trial){
         escapeUntil=0;escapeDir=moving=-1;seenAt=-100;
         memory=layered && weights.Length==8?new RouteMemory():null;
@@ -185,6 +211,7 @@ public partial class Digger {
         int min=150,first=-1,shots=0,fireWait=0,decisions=0,prev=150,older=150;
         int confirmed=-1,lastReading=-1;
         x=y=-1;
+        string lastMenu="";int menuStart=0;
         string label=trial<0?"play":"trial-"+trial;
         using(var record=RecordDecisions?new System.IO.Compression.GZipStream(File.Create(Path.Combine(folder,label+".frames.gz")),System.IO.Compression.CompressionLevel.Fastest):null)
         using(TextWriter log=view==null?(TextWriter)new StreamWriter(Path.Combine(folder,label+".csv")):TextWriter.Null){
@@ -192,6 +219,25 @@ public partial class Digger {
             for(int t=0;!closed && (view!=null || t<frames);t+=3){
                 Read();
                 if(record!=null)record.Write(map,0,map.Length);
+                if(view!=null || AutoStart){
+                    string menu=Screen();
+                    if(menu!=lastMenu){
+                        if(lastMenu!=""){
+                            Hold(0);goal=-1;plan=new Plan();fireWait=missing=blocked=0;
+                            escapeUntil=0;heading=0;seenAt=-100;
+                            if(memory!=null)memory=new RouteMemory();
+                        }
+                        if(view==null && menu!="")Core.Save(Path.Combine(folder,menu+"-"+t+".png"));
+                        lastMenu=menu;menuStart=t;
+                    }
+                    if(menu!=""){
+                        if(view==null && menu=="initials" && t-menuStart==33)Core.Save(Path.Combine(folder,"entered-"+t+".png"));
+                        int key=MenuKey(menu,(t-menuStart)%120);
+                        Hold(key);
+                        if(view==null)log.WriteLine(string.Join(",",t,-1,-1,0,0,-1,-1,0,"Menu",menu,key,0,0,confirmed,0,0,-1));
+                        Tick(3);continue;
+                    }
+                }
                 int reading=Points();
                 if(reading>=0 && reading==lastReading && reading%25==0)confirmed=Math.Max(confirmed,reading);
                 lastReading=reading;
@@ -219,6 +265,7 @@ public partial class Digger {
                         if(axis<=4 || blocked>=4)heading=Move(here);
                         shoot=ready && CanShoot();
                     }
+                    if(Examine!=null)Examine(this,t,shoot);
                     Hold(keys[heading]);
                     if(shoot){shots++;fireWait=layered?w[5]:50;}
                 }else{

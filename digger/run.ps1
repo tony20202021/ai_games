@@ -1,4 +1,4 @@
-param([switch]$ShaftOnly,[switch]$GroupEscape,[switch]$EarlyTurns,[switch]$PreciseBags,[switch]$Guard,[switch]$Review,[ValidateRange(0,600)][int]$Delay=0,[switch]$Direct,[switch]$Neural,[switch]$Watch,[ValidateRange(1,1000000)][int]$Frames=2200,[ValidateRange(0,200)][int]$Trials=0,[int]$Seed=391,[string]$Folder,[string]$Policy)
+param([ValidateRange(0,200)][int]$Cases=0,[switch]$ShaftOnly,[switch]$GroupEscape,[switch]$EarlyTurns,[switch]$PreciseBags,[switch]$Guard,[switch]$Review,[ValidateRange(0,600)][int]$Delay=0,[switch]$Direct,[switch]$Neural,[switch]$Watch,[ValidateRange(1,1000000)][int]$Frames=2200,[ValidateRange(0,200)][int]$Trials=0,[int]$Seed=391,[string]$Folder,[string]$Policy)
 $ErrorActionPreference='Stop'
 if($Watch -and $Trials){throw 'Choose training or watch mode'}
 $shared="$PSScriptRoot\..\shared"
@@ -12,14 +12,19 @@ if(!(Test-Path "$game\DIGGER.COM")){
 if(!$Folder){$Folder="$PSScriptRoot\runs\$(Get-Date -Format yyyyMMdd-HHmmss-fff)"}
 $dir=if($Watch){Get-Item $local}else{New-Item -ItemType Directory $Folder}
 if(!$Policy){$Policy=if($Direct){"$PSScriptRoot\results\policy.txt"}else{"$PSScriptRoot\results\baseline.plan"}}
-Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Digger.cs","$PSScriptRoot\Scenes.cs","$PSScriptRoot\Strategy.cs","$shared\ActionValues.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
+Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Digger.cs","$PSScriptRoot\Scenes.cs","$PSScriptRoot\Strategy.cs","$PSScriptRoot\Probe.cs","$PSScriptRoot\Review.cs","$shared\ActionValues.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
 if($Watch -and $Review){throw "Review is for headless runs"}
+[Digger]::AutoStart=[bool]$AutoStart
 [Digger]::EarlyTurns=[bool]$EarlyTurns
 [Digger]::ShaftOnly=[bool]$ShaftOnly
 [Digger]::GroupEscape=[bool]$GroupEscape
 [Digger]::PreciseBags=[bool]($PreciseBags -or $ShaftOnly)
 [Digger]::Guard=[bool]$Guard
 [Digger]::RecordDecisions=[bool]$Review
+if($Cases){
+    if($Watch -or $Trials -or $Direct){throw "Collect situations in a single headless layered game"}
+    [Digger]::Collect($Cases,120,2)
+}
 Initialize-GameCore
 $model=if($Neural){"$PSScriptRoot\results\scenes.net"}else{""}
 [Digger]::Run($local,$dir.FullName,[bool]$Watch,$Frames,$Trials,$Seed,$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Policy),$model,(!$Direct),$Delay)

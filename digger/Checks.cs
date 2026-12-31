@@ -41,6 +41,19 @@ public partial class Digger {
     }
     public static void Checks(string root){
         CheckScore();
+        var menu=new Digger();
+        menu.Box(80,40,130,9,0xff5555);
+        menu.Box(105,70,100,9,0xffff55);
+        menu.Box(120,90,80,9,0xffff55);
+        menu.Read();
+        Check(menu.Screen()=="initials" && menu.MenuKey("initials",0)==98 &&
+            menu.MenuKey("initials",12)==111 && menu.MenuKey("initials",24)==116,"initials BOT");
+        menu.Box(0,20,60,85,0xff5555);menu.Read();
+        Check(menu.Screen()=="","partially drawn level is not initials");
+        menu.Box(0,18,320,2,0xff5555);menu.Box(0,179,320,2,0xff5555);
+        menu.Box(100,0,120,6,0xffff55);menu.Read();
+        Check(menu.Screen()=="title" && menu.MenuKey("title",0)==32,"start next game");
+        Console.WriteLine("Initials and restart passed");
         var mem=new RouteMemory();
         mem.Observe(0,142,5,0);
         mem.Observe(180,127,5,0);
