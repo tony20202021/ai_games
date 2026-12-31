@@ -22,6 +22,8 @@ public partial class Cat {
             if(c==0xaa0000 || c==0x00aa00 || c==0xaaaa00)room++;
         }
         windows=0;x=y=-1;side=0;
+        if(purple>1150 && cyan>50 && Color(260,32)==0 && Color(320,32)==0 &&
+            Color(320,224)==0 && Color(400,224)==0)return "dogs";
         bool walls=Color(32,120)==0 && Color(606,120)==0 && Color(600,112)==0;
         if(walls && purple>1150 && cyan>50){
             int rows=0;
@@ -44,8 +46,13 @@ public partial class Cat {
                 if(c==0xaa00aa)magenta++;
                 if(c==0x00aa00)green++;
             }
-            if(red>350 && green>300 && Color(100,56)==0x00aa00)return "hearts";
-            if(magenta>350 && magenta<1000 && cyan>900 && cyan<2100 && Color(100,56)==0x00aaaa)return "bonus";
+            int grass=0,water=0;
+            for(int i=100;i<=540;i+=110){
+                if(Color(i,56)==0x00aa00)grass++;
+                if(Color(i,56)==0x00aaaa)water++;
+            }
+            if(red>350 && green>300 && grass>=3)return "hearts";
+            if(magenta>350 && magenta<1000 && cyan>900 && cyan<2100 && water>=3)return "bonus";
         }
         if(room>500 && walls){
             int lamp=0;
@@ -126,7 +133,7 @@ public partial class Cat {
                             height=380-y;
                             if(height>=200 && height<240)Save("climb-"+t+"-"+a);
                         }
-                        inside=scene=="room" || scene=="shelf" || scene=="bird" || scene=="cheese" || scene=="hearts" || scene=="fishbowl" || scene=="aquarium"?inside+1:0;
+                        inside=scene=="room" || scene=="dogs" || scene=="shelf" || scene=="bird" || scene=="cheese" || scene=="hearts" || scene=="fishbowl" || scene=="aquarium"?inside+1:0;
                         if(inside>=4){Save("room-"+t+"-"+a);break;}
                     }
                     int score=(inside>=4?1000:0)+Math.Min(250,height);
@@ -205,7 +212,7 @@ public partial class Cat {
         return new[]{tx>x?Right:Left,ty>y?274:Up};
     }
     void Play(int frames,string model){
-        LoadWindows();LoadPolicy("shelf");LoadPolicy("bird");LoadPolicy("cheese");LoadPolicy("hearts");LoadTank();
+        LoadDogs();LoadWindows();LoadPolicy("shelf");LoadPolicy("bird");LoadPolicy("cheese");LoadPolicy("hearts");LoadTank();
         int walk=17,jump=100;
         if(File.Exists(model)){
             string[] values=File.ReadAllText(model).Trim().Split(',');
@@ -225,7 +232,7 @@ public partial class Cat {
                 if(scene!=last){
                     if((scene=="tally" || scene=="bonus") && view==null)Save(scene+"-"+(Core.Frames-start));
                     if(scene=="street"){dir=side<0?Left:Right;phase=Core.Frames;t=0;}
-                    if(scene=="room" || scene=="shelf" || scene=="bird" || scene=="cheese" || scene=="hearts" || scene=="fishbowl" || scene=="aquarium"){rooms++;phase=Core.Frames;t=0;}
+                    if(scene=="room" || scene=="dogs" || scene=="shelf" || scene=="bird" || scene=="cheese" || scene=="hearts" || scene=="fishbowl" || scene=="aquarium"){rooms++;phase=Core.Frames;t=0;}
                     last=scene;
                 }
                 if(Collect){
@@ -235,7 +242,7 @@ public partial class Cat {
                         lastWindow=Core.Frames;
                     }
                     if((scene=="street" && y>0 && y<210 && !File.Exists(Path.Combine(folder,"rope.gz"))))Core.SavePractice(Path.Combine(folder,"rope.gz"));
-                    if((scene=="room" || scene=="shelf" || scene=="bird" || scene=="cheese" || scene=="hearts" || scene=="fishbowl" || scene=="aquarium") && t==(scene=="aquarium"?0:36))
+                    if((scene=="room" || scene=="dogs" || scene=="shelf" || scene=="bird" || scene=="cheese" || scene=="hearts" || scene=="fishbowl" || scene=="aquarium") && t==(scene=="aquarium"?0:36))
                         Core.SavePractice(Path.Combine(folder,scene+"-"+(Core.Frames-start)+".gz"));
                     if(!Compact && scene!="street" && scene!="other" && t%30==0)Save("sample-"+(Core.Frames-start));
                     if(!Compact && scene=="other" && (Core.Frames-start)%20<6)Save("other-"+(Core.Frames-start));
@@ -257,7 +264,8 @@ public partial class Cat {
                     else if(t<310){keys=new[]{dir,Up};ticks=12;}
                     else if(t<520){keys=new[]{Up};ticks=12;}
                     else keys=AimAtWindow((t/150)%2==0?Left:Right);
-                }else if(scene=="room" || scene=="shelf" || scene=="bird" || scene=="cheese" || scene=="hearts")keys=RoomMove(scene,t);
+                }else if(scene=="dogs")keys=DogMove(t);
+                else if(scene=="room" || scene=="shelf" || scene=="bird" || scene=="cheese" || scene=="hearts")keys=RoomMove(scene,t);
                 else if(scene=="fishbowl")keys=t<70?new[]{274}:new[]{(t/90)%2==0?Right:Left,Up};
                 else if(scene=="aquarium")keys=tankPolicy==null?Swim(t):Dive(t,tankPolicy);
                 else if(scene=="title" && t>300){

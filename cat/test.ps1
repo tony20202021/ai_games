@@ -1,9 +1,9 @@
 $ErrorActionPreference='Stop'
 $shared=Join-Path $PSScriptRoot '..\shared'
-Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Cat.cs","$PSScriptRoot\Practice.cs","$PSScriptRoot\RoomStudy.cs","$PSScriptRoot\Tank.cs","$PSScriptRoot\Motion.cs","$PSScriptRoot\Bird.cs","$PSScriptRoot\Hearts.cs","$PSScriptRoot\Windows.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
+Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Cat.cs","$PSScriptRoot\Practice.cs","$PSScriptRoot\RoomStudy.cs","$PSScriptRoot\Tank.cs","$PSScriptRoot\Motion.cs","$PSScriptRoot\Bird.cs","$PSScriptRoot\Hearts.cs","$PSScriptRoot\Windows.cs","$PSScriptRoot\Dogs.cs","$PSScriptRoot\Series.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 $agent=[Cat]::new()
-$frames=@{jump='street';fall='street';upper='street';ground='street';low='hearts';pair='hearts';shelf='shelf';'flight-15'='bird';'flight-45'='bird';released='bird';bird='bird';'tank\magenta'='aquarium';'tank\blue'='aquarium';street='street';climb='street';fishbowl='fishbowl';aquarium='aquarium';cheese='cheese';'first\sample-12100'='hearts';'first\other-13204'='bonus';'first\other-11960'='tally'}
+$frames=@{'upper-heart'='hearts';'dogs\start'='dogs';'dogs\probe-1800'='dogs';'dogs\after-0'='dogs';'dogs\after-1'='dogs';dogs='dogs';dogs2='dogs';jump='street';fall='street';upper='street';ground='street';low='hearts';pair='hearts';shelf='shelf';'flight-15'='bird';'flight-45'='bird';released='bird';bird='bird';'tank\magenta'='aquarium';'tank\blue'='aquarium';street='street';climb='street';fishbowl='fishbowl';aquarium='aquarium';cheese='cheese';'first\sample-12100'='hearts';'first\other-13204'='bonus';'first\other-11960'='tally'}
 foreach($name in $frames.Keys){
     $bmp=[Drawing.Bitmap]::FromFile("$PSScriptRoot\results\$name.png")
     try{
@@ -18,6 +18,15 @@ foreach($name in $frames.Keys){
         $null=$agent.Dive(0,[int[]](10,180,60,2))
         $target=if($name -like '*blue'){@(232,282)}else{@(128,270)}
         if([math]::Abs($agent.CatX-$target[0]) -gt 24 -or [math]::Abs($agent.CatY-$target[1]) -gt 16){throw "$name cat missing at $($agent.CatX),$($agent.CatY)"}
+    }
+    if($scene -eq 'dogs'){
+        $count=$agent.Bowls()
+        if($name -eq 'dogs\probe-1800'){
+            if($count -ne 3){throw 'Wrong late bowl count'}
+        }elseif($name -eq 'dogs\after-1'){
+            if($count -ge 12){throw 'Did not see empty bowl'}
+        }elseif($count -ne 12){throw "Wrong bowl count in $name"}
+        if($name -eq 'dogs' -and [math]::Abs($agent.CatX-32) -gt 12){throw 'Found lamp instead of cat'}
     }
     if($scene -eq 'bird'){
         $ok=$agent.LocateBird()

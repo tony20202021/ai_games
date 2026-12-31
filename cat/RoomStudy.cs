@@ -120,6 +120,15 @@ public partial class Cat {
             streak=current==goal || (scene!="hearts" && current=="hearts")?streak+1:0;
             outside=current=="street" || current=="title"?outside+1:0;
             if(streak>=4){won=1;break;}
+            if(current=="dogs" && scene!="dogs"){
+                if(!File.Exists(Path.Combine(folder,"dogs.gz"))){
+                    Step(24);
+                    if(Observe(pixels)=="dogs"){
+                        Save("dogs");Core.SavePractice(Path.Combine(folder,"dogs.gz"));
+                    }
+                }
+                break;
+            }
             if(outside>=5)break;
         }
         int value=won!=0?20000-spent:scene=="hearts"?catches:500*catches;

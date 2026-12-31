@@ -70,7 +70,7 @@ public partial class Cat {
                 int first=trial%9,duration=trial<9?24:rng.Next(1,11)*6;
                 int next=trial<9?first:rng.Next(9);
                 Core.RestoreDecision();
-                int inside=0,t=0;
+                int inside=0,t=0,menu=0;
                 jumpUntil=descendUntil=0;
                 x=originX;y=originY;windows=targets;
                 if(examples!=null)jumps=trial%2==1?examples:null;
@@ -86,9 +86,14 @@ public partial class Cat {
                     }
                     bot.Step(6,cmd);t+=6;
                     scene=bot.Observe(bot.pixels);
-                    inside=scene=="room" || scene=="bird" || scene=="shelf" || scene=="cheese" ||
+                    inside=scene=="room" || scene=="dogs" || scene=="bird" || scene=="shelf" || scene=="cheese" ||
                         scene=="fishbowl" || scene=="hearts" || scene=="aquarium"?inside+1:0;
-                    if(inside>=4 || (scene=="street" && bot.y>285) || scene=="title")break;
+                    menu=scene=="title"?menu+1:0;
+                if(scene=="dogs" && inside>=4 && !File.Exists(Path.Combine(folder,"dogs.gz"))){
+                    bot.Save("dogs");
+                    Core.SavePractice(Path.Combine(folder,"dogs.gz"));
+                }
+                if(inside>=4 || (scene=="street" && bot.y>285) || menu>=4)break;
                 }
                 int win=inside>=4?1:0;
                 log.WriteLine(string.Join(",",trial,originX,originY,targets,first,duration,next,win,t,scene));

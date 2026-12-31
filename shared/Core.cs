@@ -160,7 +160,7 @@ public static class Core {
             byte[] footer=new byte[4];
             if(file.Read(footer,0,4)!=4)throw new InvalidDataException("Missing practice footer");
             long sizeOnDisk=BitConverter.ToUInt32(footer,0);
-            if(sizeOnDisk<branchSize || sizeOnDisk>branchSize+4096 || sizeOnDisk>256*1024*1024)
+            if(sizeOnDisk<=0 || Math.Abs(sizeOnDisk-branchSize)>4096 || sizeOnDisk>256*1024*1024)
                 throw new InvalidDataException("Incompatible checkpoint size");
             bytes=new byte[sizeOnDisk];
             file.Position=0;
