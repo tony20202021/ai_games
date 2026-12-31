@@ -262,3 +262,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\run.ps1 -Frames 6000 -Mode
 
     powershell -NoProfile -ExecutionPolicy Bypass -File .\train.ps1 -SwitchRoutes -Folder runs\switch
     .\watch.cmd -Level 6 -Model results\switch\candidate.csv
+
+В [шести парах DOSBox](results/switch/dosbox.csv) смена маршрута принесла две победы против одной. В пятой паре бот [прошёл шестую карту](results/switch/practice6.png), когда исходная версия проиграла. На седьмой карте обе версии проиграли все три попытки.
+
+## Сравнение сетей при одинаковых настройках
+
+За [28 циклов](results/cycle28/summary.csv) версии после дообучения выиграли 10 из 56 попыток в DOSBox, исходная сеть выиграла 4. Только кандидат победил в восьми парах, только исходная сеть в двух. В каждой паре использовался общий старт. Эта серия проверяла одновременно обучение и влияние множителя штрафа. У исходной сети он был 40, а у кандидатов с цикла 5 на обеих картах был 80. Отдельная сеть цикла 28 была обучена до начала испытаний этого цикла.
+
+[matched.ps1](matched.ps1) фиксирует две версии сети на всю серию. У обеих один маршрут, одинаковые файлы strength.txt и by-layout.csv из каталога кандидата. Различаются только веса в risk.txt. Начальное состояние для пары одно, очерёдность запуска чередуется.
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\matched.ps1 -Folder runs\matched28 -NetworkFolder results\cycle28 -Rounds 6

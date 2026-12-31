@@ -1,4 +1,4 @@
-param([ValidateRange(1,10000000)][int]$Frames=2400,[string]$Folder,[ValidateRange(0,7)][int]$Level=0,[switch]$Watch,[string]$Model,[string]$Compare,[switch]$Dodge,[string]$RetryModel,[switch]$Campaign,[string]$Openings,[switch]$Neural,[switch]$Reverse,[string]$NetworkFolder,[switch]$CompareNeural,[switch]$Finish,[switch]$Prize,[switch]$Motion,[switch]$Launch,[ValidateSet("current","history")][string]$Correction,[switch]$VsCurrent)
+param([ValidateRange(1,10000000)][int]$Frames=2400,[string]$Folder,[ValidateRange(0,7)][int]$Level=0,[switch]$Watch,[string]$Model,[string]$Compare,[switch]$Dodge,[string]$RetryModel,[switch]$Campaign,[string]$Openings,[switch]$Neural,[switch]$Reverse,[string]$NetworkFolder,[switch]$CompareNeural,[switch]$Finish,[switch]$Prize,[switch]$Motion,[switch]$Launch,[ValidateSet("current","history")][string]$Correction,[switch]$VsCurrent,[string]$CompareNetworkFolder)
 $ErrorActionPreference='Stop'
 if($Launch -and !$Level){throw 'Use -Launch with a practice level'}
 if($Campaign -and ($Level -or $Compare -or $Watch)){throw 'Use -Campaign for headless full games only'}
@@ -25,6 +25,11 @@ Initialize-GameCore
 if(!$Model){$Model="$PSScriptRoot\results\watch.csv"}
 if($NetworkFolder){$NetworkFolder=(Resolve-Path $NetworkFolder).Path}
 elseif($Neural){$NetworkFolder="$PSScriptRoot\results\network"}
+if($CompareNetworkFolder){
+    if(!$Compare -or $Correction){throw 'Use -CompareNetworkFolder with -Compare and without -Correction'}
+    $CompareNetworkFolder=(Resolve-Path $CompareNetworkFolder).Path
+    $CompareNeural=$true
+}else{$CompareNetworkFolder="$PSScriptRoot\results\network"}
 if($Compare){$Compare=(Resolve-Path $Compare).Path}
 [Runner]::Motion=[bool]$Motion
 [Runner]::Launch=[bool]$Launch
@@ -35,4 +40,4 @@ if($Correction){
     [Runner]::Correction="$PSScriptRoot\results\history\$Correction.txt"
     if($VsCurrent){[Runner]::Control="$PSScriptRoot\results\history\current.txt"}
 }
-[Runner]::Play($local,$dir.FullName,(Resolve-Path $Model).Path,$Frames,[bool]$Watch,$Level,$Compare,[bool]$Dodge,$RetryModel,[bool]$Campaign,"$PSScriptRoot\results\extra\bonus.csv",$Openings,$NetworkFolder,[bool]$Reverse,[bool]$CompareNeural,"$PSScriptRoot\results\network",[bool]$Finish,$(if($Prize){"$PSScriptRoot\results\prize\prize.csv"}))
+[Runner]::Play($local,$dir.FullName,(Resolve-Path $Model).Path,$Frames,[bool]$Watch,$Level,$Compare,[bool]$Dodge,$RetryModel,[bool]$Campaign,"$PSScriptRoot\results\extra\bonus.csv",$Openings,$NetworkFolder,[bool]$Reverse,[bool]$CompareNeural,$CompareNetworkFolder,[bool]$Finish,$(if($Prize){"$PSScriptRoot\results\prize\prize.csv"}))
