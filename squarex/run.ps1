@@ -1,5 +1,8 @@
-param([ValidateRange(1,10000000)][int]$Frames=2400,[string]$Folder,[ValidateRange(0,7)][int]$Level=0,[switch]$Watch,[string]$Model,[string]$Compare,[switch]$Dodge)
+param([ValidateRange(1,10000000)][int]$Frames=2400,[string]$Folder,[ValidateRange(0,7)][int]$Level=0,[switch]$Watch,[string]$Model,[string]$Compare,[switch]$Dodge,[string]$RetryModel,[switch]$Campaign)
 $ErrorActionPreference='Stop'
+if($Campaign -and ($Level -or $Compare -or $Watch)){throw 'Use -Campaign for headless full games only'}
+if($Campaign -and !$PSBoundParameters.ContainsKey('Frames')){$Frames=90000}
+if($RetryModel){$RetryModel=(Resolve-Path $RetryModel).Path}
 $shared=Join-Path $PSScriptRoot '..\shared'
 . "$shared\core.ps1"
 $local="$PSScriptRoot\local"
@@ -18,4 +21,4 @@ Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Planner
 Initialize-GameCore
 if(!$Model){$Model="$PSScriptRoot\results\live.csv"}
 if($Compare){$Compare=(Resolve-Path $Compare).Path}
-[Runner]::Play($local,$dir.FullName,(Resolve-Path $Model).Path,$Frames,[bool]$Watch,$Level,$Compare,[bool]$Dodge)
+[Runner]::Play($local,$dir.FullName,(Resolve-Path $Model).Path,$Frames,[bool]$Watch,$Level,$Compare,[bool]$Dodge,$RetryModel,[bool]$Campaign)

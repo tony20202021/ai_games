@@ -84,3 +84,17 @@ public sealed class SquareAgent {
     }
     public void Reset(){last=dir=-1;}
 }
+
+// A single refresh can temporarily hide part or all of the reserve icons.
+public sealed class LifeCounter {
+    public int Count {get;private set;}
+    int pending,frames;
+    public LifeCounter(){Count=pending=4;}
+    public bool Update(int visible){
+        if(pending!=visible){pending=visible;frames=0;}
+        if(++frames<5 || visible==Count)return false;
+        if(visible==Count-1){Count=visible;return true;}
+        if(visible>Count)Count=visible;
+        return false;
+    }
+}

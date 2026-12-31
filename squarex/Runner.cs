@@ -1,6 +1,11 @@
 using System;
 using System.IO;
 public static class Runner {
+    static int Reserves(int[] p){
+        int count=0;
+        for(int i=0;i<4;i++)if((p[390*640+10+i*23]&0xffffff)==0xffff55)count++;
+        return count;
+    }
     static int RedSquares(int[] p){
         int count=0;
         for(int i=0;i<25;i++){
@@ -9,8 +14,9 @@ public static class Runner {
         }
         return count;
     }
-    public static void Play(string local,string folder,string model,int frames,bool watch,int level,string compare,bool dodge){
+    public static void Play(string local,string folder,string model,int frames,bool watch,int level,string compare,bool dodge,string retryModel,bool campaign){
         var planner=Planner.Load(model);
+        var retry=string.IsNullOrEmpty(retryModel)?null:Planner.Load(retryModel);
         int[] p=new int[640*400];
         var agent=new SquareAgent{Dodge=dodge};
         Core.Start(local,"SQUAREX.EXE",10000);
@@ -69,12 +75,41 @@ public static class Runner {
                 long begin=Core.Frames,lastMove=begin;
                 using(var log=new StreamWriter(Path.Combine(folder,"route.csv"))){
                     log.WriteLine("frame,x,y,open,trail,enemies,dir,green,pink");
-                    int sample=0;
+                    int sample=0,layout=0,clears=0;
+                    var lives=new LifeCounter();
+                    bool alternate=false;
+                    var progress=Path.Combine(folder,"progress.csv");
+                    File.WriteAllText(progress,"frame,layout,reserves,event"+Environment.NewLine);
                     while(watch || Core.Frames-begin<frames){
                         Core.Tick(4);
                         Core.Copy(p);
                         if(watch && !view.Present(p))break;
-                        int next=agent.Next(p,planner);
+                        int next=agent.Next(p,alternate?retry:planner);
+                        int left=Reserves(p);
+                        string status=null;
+                        // Some level transitions draw the player before all cells have appeared.
+                        bool known=planner.ForLayout(agent.Map.Layout)!=planner;
+                        if(agent.Map.Open!=0 && agent.X>=0 && agent.Map.Layout!=0 &&
+                           (layout==0 || (known && agent.Map.Layout!=layout))){
+                            if(known && layout!=0)alternate=false;
+                            layout=agent.Map.Layout;
+                            status="start";
+                        }
+                        if(lives.Update(left) && layout!=0){
+                            alternate=retry!=null && !alternate;
+                            status=alternate?"retry-alternate":"retry";
+                        }
+                        if(layout!=0 && agent.Map.Open==0 && RedSquares(p)>=5){
+                            clears++;
+                            status="clear";
+                            Core.Save(Path.Combine(folder,"clear-"+clears+".png"));
+                        }
+                        if(status!=null)File.AppendAllText(progress,string.Join(",",Core.Frames-begin,layout,lives.Count,status)+Environment.NewLine);
+                        if(status=="clear"){
+                            bool last=layout==18295249;
+                            layout=0;alternate=false;
+                            if(last && campaign){Core.Tick(180);break;}
+                        }
                         log.WriteLine(string.Join(",",Core.Frames-begin,agent.X,agent.Y,Board.Count(agent.Map.Open),
                             agent.Map.Trail,agent.Map.Enemies.Count,next,agent.Green,agent.Map.Pink));
                         if(next>=0){Core.Tap(Board.Keys[next],2);lastMove=Core.Frames;}
@@ -82,7 +117,7 @@ public static class Runner {
                             agent.Reset();
                             if(SquareAgent.Ready(p))Core.Tap(275);
                             else if(watch && level>0)Core.Tap(115);
-                            else if(watch){Core.Tap(110);Core.Tick(14);Core.Tap(121);}
+                            else if(watch || campaign){Core.Tap(110);Core.Tick(14);Core.Tap(121);}
                             lastMove=Core.Frames;
                         }
                         if(!watch && Core.Frames-begin>=sample){

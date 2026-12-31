@@ -27,10 +27,18 @@ public static class Levels {
         public int Value {get{return Wins*150-Losses*60+Cells*8-Steps/6;}}
         public override string ToString(){return string.Join(",",Wins,Losses,Cells,Steps,Pinks,Value);}
     }
-    static Score Series(Planner policy,int seed,int cases,int only,bool shieldMode){
+    static Score Series(Planner policy,int seed,int cases,int only,bool shieldMode,bool varied=false){
         var total=new Score();
         for(int n=0;n<cases;n++){
-            int level=only<0?n%7:only;
+            int level=only;
+            // Do not share random state with the pursuit logic or with the board generator.
+            var dynamics=new Random(seed*17+n+level*10000);
+            int protection=varied?dynamics.Next(17,24):20;
+            int refresh=varied?dynamics.Next(38,47):42;
+            int noise=varied?dynamics.Next(14,39):24;
+            int flee=varied?dynamics.Next(-10,6):-6;
+            bool fast=varied?dynamics.Next(100)<(level>=4?55:level>=2?15:0):(level>=4 && n%2==0);
+            int reinforcements=varied?level/2:0;
             var map=boards[level];
             var b=new Board{Layout=map.Open,Open=map.Open,Pink=map.Pink,Allowed=map.Allowed};
             var layout=new Random(seed*31+n+level*10000);
@@ -49,10 +57,10 @@ public static class Levels {
             int player=0,last=-1,shield=0;
             var enemies=shieldMode?new List<int>():b.Enemies;
             enemies.Add(35);
-            if(level>=3)enemies.Add(35);
+            if(!varied && level>=3)enemies.Add(35);
             var rng=new Random(seed+n+level*10000);
             for(int turn=0;turn<150;turn++){
-                if(turn!=0 && turn%42==0)enemies.Add(35);
+                if(turn>0 && (turn%refresh==0 || (turn%2==0 && turn<=reinforcements*2)))enemies.Add(35);
                 if(shieldMode){
                     b.Blue=0;b.Enemies.Clear();
                     foreach(int e in enemies){
@@ -64,18 +72,18 @@ public static class Levels {
                 if((Board.Road[player,dir]&b.Allowed)==0)throw new Exception("Illegal turn");
                 b.Visit(player,dir);player+=Board.Step[dir];last=dir;total.Steps++;
                 if((b.Pink&(1UL<<player))!=0){
-                    b.Pink&=~(1UL<<player);shield=20;total.Pinks++;
+                    b.Pink&=~(1UL<<player);shield=protection;total.Pinks++;
                 }
                 if(b.Open==0){total.Wins++;break;}
                 if(shield>0)enemies.RemoveAll(e=>e==player);
                 if(enemies.Contains(player)){total.Losses++;break;}
-                if(turn%2==1 || (level>=4 && n%2==0)){
+                if(turn%2==1 || fast){
                     for(int i=0;i<enemies.Count;i++){
                         int e=enemies[i],next=e,best=int.MaxValue;
                         for(int d=0;d<4;d++)if((Board.Road[e,d]&b.Allowed)!=0){
                             int q=e+Board.Step[d];
                             if((b.Pink&(1UL<<q))!=0)continue;
-                            int cost=Board.Distance(q,player)*(shieldMode && shield>0?-6:10)+rng.Next(24);
+                            int cost=Board.Distance(q,player)*(shieldMode && shield>0?flee:10)+rng.Next(noise);
                             if(cost<best){best=cost;next=q;}
                         }
                         enemies[i]=next;
@@ -90,12 +98,12 @@ public static class Levels {
         return total;
     }
     // Each promotion must survive a second batch, independent of the search batch.
-    public static void Evolve(string root,string folder,int generations){
+    public static void Evolve(string root,string folder,int generations,bool varied,bool perimeter){
         LoadMaps(root);
-        var original=Planner.Load(Path.Combine(root,"results","hunt","candidate.csv"));
+        var original=Planner.Load(Path.Combine(root,"results",perimeter?"varied":varied?"evolution":"hunt","candidate.csv"));
         var active=new Planner[7];
         for(int i=0;i<7;i++)active[i]=original.ForLayout(boards[i].Open);
-        var rng=new Random(2157);
+        var rng=new Random(perimeter?8863:varied?6557:2157);
         using(var log=new StreamWriter(Path.Combine(folder,"evolution.csv"))){
             log.AutoFlush=true;
             log.WriteLine("generation,level,trial,oldWins,newWins,accepted");
@@ -105,15 +113,15 @@ public static class Levels {
                     var pool=new List<Planner>{active[i]};
                     var seen=new HashSet<string>{active[i].ToString()};
                     while(pool.Count<13){
-                        var proposal=active[i].Mutate(rng);
+                        var proposal=active[i].Mutate(rng,perimeter);
                         if(seen.Add(proposal.ToString()))pool.Add(proposal);
                     }
-                    int seed=900000+g*1000;
-                    var scores=PolicySearch.Evaluate(pool,p=>Series(p,seed,48,i,true));
+                    int seed=(perimeter?4100000:varied?2400000:900000)+g*1000;
+                    var scores=PolicySearch.Evaluate(pool,p=>Series(p,seed,48,i,true,varied));
                     int best=PolicySearch.Best(scores,s=>s.Wins*400+s.Value);
                     if(best>0){
                         var pair=new[]{active[i],pool[best]};
-                        var val=PolicySearch.Evaluate(pair,p=>Series(p,seed+200,128,i,true));
+                        var val=PolicySearch.Evaluate(pair,p=>Series(p,seed+200,128,i,true,varied));
                         bool promote=val[1].Wins>=val[0].Wins+3 && val[1].Value>val[0].Value;
                         log.WriteLine(string.Join(",",g,i+1,pair[1].ToString().Replace(',','/'),val[0].Wins,val[1].Wins,promote));
                         if(promote)active[i]=pair[1];
@@ -131,10 +139,40 @@ public static class Levels {
             for(int i=0;i<7;i++){
                 finalRows.Add(boards[i].Open+","+active[i]);
                 var policies=new[]{original.ForLayout(boards[i].Open),active[i]};
-                for(int k=0;k<2;k++)output.WriteLine((i+1)+","+(k==0?"previous":"candidate")+","+Series(policies[k],780000,512,i,true));
+                for(int k=0;k<2;k++)output.WriteLine((i+1)+","+(k==0?"previous":"candidate")+","+Series(policies[k],perimeter?3900000:varied?1700000:780000,512,i,true,varied));
             }
         }
         File.WriteAllLines(Path.Combine(folder,"candidate.csv"),finalRows);
+    }
+    public static void Reserve(string root,string folder){
+        LoadMaps(root);
+        var original=Planner.Load(Path.Combine(root,"results","perimeter","candidate.csv"));
+        using(var model=new StreamWriter(Path.Combine(folder,"candidate.csv")))
+        using(var train=new StreamWriter(Path.Combine(folder,"train.csv")))
+        using(var test=new StreamWriter(Path.Combine(folder,"test.csv"))){
+            model.WriteLine(original.ToString());
+            train.WriteLine("level,penalty,wins,losses,cells,steps,pinks,value");
+            test.WriteLine("level,policy,wins,losses,cells,steps,pinks,value");
+            for(int i=0;i<7;i++){
+                var current=original.ForLayout(boards[i].Open);
+                int powers=0;
+                for(ulong m=boards[i].Pink;m!=0;m&=m-1)powers++;
+                if(powers>=2){
+                    int[] penalties={0,20,45,75,120,190,300,500};
+                    var pool=Array.ConvertAll(penalties,n=>current.WithReserve(n));
+                    var scores=PolicySearch.Evaluate(pool,p=>Series(p,6200000,384,i,true,true));
+                    for(int j=0;j<pool.Length;j++)train.WriteLine((i+1)+","+penalties[j]+","+scores[j]);
+                    int best=PolicySearch.Best(scores,s=>s.Wins*400+s.Value);
+                    var pair=new[]{current,pool[best]};
+                    for(int k=0;k<2;k++){
+                        string line=(i+1)+","+(k==0?"previous":"candidate")+","+Series(pair[k],6400000,1024,i,true,true);
+                        test.WriteLine(line);Console.WriteLine(line);
+                    }
+                    current=pair[1];
+                }
+                model.WriteLine(boards[i].Open+","+current);
+            }
+        }
     }
     public static void Train(string root,string folder,bool predict,bool hunt){
         LoadMaps(root);

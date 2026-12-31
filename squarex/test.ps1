@@ -42,3 +42,10 @@ if(!$agent.Map.Trail){throw 'Trail missing'}
 $board.Allowed=[Board]::Road[0,2]
 if($policy.Choose($board,0,-1) -ne 2){throw 'Invalid move'}
 'Square capture, real frames and legal directions passed'
+$lives=[LifeCounter]::new()
+$events=0
+foreach($count in 4,4,2,3,3,3,3,3,3,0,0,0,0,0,0,3,3,3,3,3){
+    if($lives.Update($count)){$events++}
+}
+if($events -ne 1 -or $lives.Count -ne 3){throw 'Duplicate life lost during redraw'}
+'Life counter passed'

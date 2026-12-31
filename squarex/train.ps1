@@ -1,7 +1,10 @@
-param([Parameter(Mandatory)][string]$Folder,[switch]$Levels,[switch]$Predict,[switch]$Hunt,[ValidateRange(0,1000)][int]$Generations=0)
+param([Parameter(Mandatory)][string]$Folder,[switch]$Levels,[switch]$Predict,[switch]$Hunt,[ValidateRange(0,1000)][int]$Generations=0,[switch]$Varied,[switch]$Perimeter,[switch]$Reserve)
 $ErrorActionPreference='Stop'
+if($Perimeter){$Varied=$true}
+if($Varied -and !$Generations){throw 'Use -Varied with -Generations'}
 $dir=New-Item -ItemType Directory -Path $Folder
 Add-Type -Path "$PSScriptRoot\..\shared\PolicySearch.cs","$PSScriptRoot\Planner.cs","$PSScriptRoot\Training.cs","$PSScriptRoot\Levels.cs","$PSScriptRoot\SquareAgent.cs" -ReferencedAssemblies System.Drawing
-if($Generations){[Levels]::Evolve($PSScriptRoot,$dir.FullName,$Generations)}
+if($Reserve){[Levels]::Reserve($PSScriptRoot,$dir.FullName)}
+elseif($Generations){[Levels]::Evolve($PSScriptRoot,$dir.FullName,$Generations,[bool]$Varied,[bool]$Perimeter)}
 elseif($Levels -or $Predict -or $Hunt){[Levels]::Train($PSScriptRoot,$dir.FullName,[bool]$Predict,[bool]$Hunt)}
 else{[Training]::Run($PSScriptRoot,$dir.FullName)}

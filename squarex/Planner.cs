@@ -30,15 +30,16 @@ public sealed class Board {
 }
 
 public sealed class Planner {
-    readonly int finish,avoid,depth,power,forecast,hunt;
+    readonly int finish,avoid,depth,power,forecast,hunt,rim,reserve;
+    bool protecting;
     readonly int[] dangerDistance=new int[36];
     ulong powers;
     readonly int[] queue=new int[36],distance=new int[36];
     readonly int[] bonus=new int[36];
     readonly Dictionary<int,Planner> routes=new Dictionary<int,Planner>();
     readonly int[] risk=new int[36];
-    public Planner(int finishBonus,int safety,int horizon,int pink=0,int speed=0,int capture=0){hunt=capture;forecast=speed;power=pink;finish=finishBonus;avoid=safety;depth=horizon;}
-    public override string ToString(){return string.Join(",",finish,avoid,depth)+(power==0?"":","+power)+(forecast==0?"":","+forecast)+(hunt==0?"":","+hunt);}
+    public Planner(int finishBonus,int safety,int horizon,int pink=0,int speed=0,int capture=0,int outer=0,int save=0){reserve=save;rim=outer;hunt=capture;forecast=speed;power=pink;finish=finishBonus;avoid=safety;depth=horizon;}
+    public override string ToString(){return string.Join(",",finish,avoid,depth)+(power==0?"":","+power)+(forecast==0?"":","+forecast)+(hunt==0 && rim==0 && reserve==0?"":","+hunt)+(rim==0 && reserve==0?"":","+rim)+(reserve==0?"":","+reserve);}
     public static Planner Load(string path){
         var lines=System.IO.File.ReadAllLines(path);
         var fallback=Parse(lines[0]);
@@ -50,8 +51,8 @@ public sealed class Planner {
     }
     static Planner Parse(string row){
         var a=Array.ConvertAll(row.Split(','),int.Parse);
-        if((a.Length<3 || a.Length>6) || a[2]<1 || a[2]>8)throw new FormatException("Invalid route weights");
-        return new Planner(a[0],a[1],a[2],a.Length>=4?a[3]:0,a.Length>=5?a[4]:0,a.Length>=6?a[5]:0);
+        if((a.Length<3 || a.Length>8) || a[2]<1 || a[2]>8)throw new FormatException("Invalid route weights");
+        return new Planner(a[0],a[1],a[2],a.Length>=4?a[3]:0,a.Length>=5?a[4]:0,a.Length>=6?a[5]:0,a.Length>=7?a[6]:0,a.Length>=8?a[7]:0);
     }
     ulong wanted,allowed;
     int targets;
@@ -70,10 +71,13 @@ public sealed class Planner {
                 int danger=margin<0?5*avoid:margin==0?avoid*2:margin<=2?avoid/2:0;
                 value=bonus[q]+(pickup?power:safe?0:-danger);
             }
+            if(reserve>0 && (safe || protecting) && (powers&(1UL<<q))!=0)value-=reserve;
             if((blue&(1UL<<q))!=0)value+=hunt;
             int now=(d==reverse?-14:0)+value*left/depth;
             if((trail&edge)==0 && (wanted&edge)!=0){
                 now+=22;
+                // Bias unfinished perimeter roads without rewarding repeated laps.
+                if(rim!=0 && (d%2==1?(p/6==0 || p/6==5):(p%6==0 || p%6==5)))now+=rim;
                 for(int i=0;i<25;i++){
                     if((targets&(1<<i))==0 || (Board.Borders[i]&edge)==0)continue;
                     now+=6;
@@ -110,15 +114,18 @@ public sealed class Planner {
             else if(distance[p]<5)bonus[p]+=power*(5-distance[p])/5;
         }
     }
-    public Planner Mutate(Random random){
-        int[] a={finish,avoid,depth,Math.Max(1,power),Math.Max(1,forecast),hunt};
-        int[] min={0,10,3,1,1,0},max={140,220,5,220,2,300};
+    public Planner WithReserve(int penalty){
+        return new Planner(finish,avoid,depth,power,forecast,hunt,rim,penalty);
+    }
+    public Planner Mutate(Random random,bool perimeter){
+        int[] a={finish,avoid,depth,Math.Max(1,power),Math.Max(1,forecast),hunt,rim};
+        int[] min={0,10,3,1,1,0,-20},max={140,220,5,220,2,300,120};
         for(int i=random.Next(1,4);i>0;i--){
-            int j=random.Next(a.Length);
+            int j=perimeter && random.Next(3)==0?6:random.Next(6);
             int delta=j==2 || j==4?1:random.Next(5,61);
             a[j]=Math.Min(max[j],Math.Max(min[j],a[j]+(random.Next(2)==0?delta:-delta)));
         }
-        return new Planner(a[0],a[1],a[2],a[3],a[4],a[5]);
+        return new Planner(a[0],a[1],a[2],a[3],a[4],a[5],a[6]);
     }
     public Planner ForLayout(int layout){
         Planner route;
@@ -142,6 +149,7 @@ public sealed class Planner {
     public int Choose(Board b,int p,int previous){
         Planner route;
         if(routes.TryGetValue(b.Layout,out route))return route.Choose(b,p,previous);
+        protecting=b.Blue!=0 && b.Enemies.Count==0;
         powers=b.Pink;wanted=0;targets=b.Open;allowed=b.Allowed;
         for(int i=0;i<25;i++)if((targets&(1<<i))!=0)wanted|=Board.Borders[i];
         if(power>0){
