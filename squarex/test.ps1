@@ -1,5 +1,5 @@
 $ErrorActionPreference='Stop'
-Add-Type -Path "$PSScriptRoot\Planner.cs","$PSScriptRoot\SquareAgent.cs" -ReferencedAssemblies System.Drawing
+Add-Type -Path "$PSScriptRoot\RiskNet.cs","$PSScriptRoot\Planner.cs","$PSScriptRoot\SquareAgent.cs" -ReferencedAssemblies System.Drawing
 Add-Type -AssemblyName System.Drawing
 $board=[Board]::new()
 $board.Open=1
@@ -67,3 +67,17 @@ if($lives.Count -ne 1){throw 'Last icon tracking failed'}
 1..20|ForEach-Object {[void]$lives.Update(0)}
 if($lives.Count -ne 0){throw 'Zero not confirmed'}
 'Last reserve passed'
+$production=[Planner]::Load("$PSScriptRoot\results\watch.csv")
+$production.AddOpenings("$PSScriptRoot\results\openings\openings.csv")
+$network=[RiskNet]::Load("$PSScriptRoot\results\network\risk.txt")
+$production.Attach($network,40)
+$board=[Board]::new()
+$board.Allowed=[Board]::Road[0,2]
+$board.Open=1
+$board.Layout=33349309
+if($production.Choose($board,0,-1) -ne 2){throw 'Illegal network move'}
+$board.Pink=[uint64]131200
+if($board.NearestPink() -ne 7){throw 'Opening recognition failed'}
+$board.FirstPink=7
+if($production.Choose($board,0,-1) -ne 2){throw 'Illegal opening move'}
+'Neural model, endgame and opening selection passed'

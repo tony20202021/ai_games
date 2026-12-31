@@ -14,11 +14,16 @@ public static class Runner {
         }
         return count;
     }
-    public static void Play(string local,string folder,string model,int frames,bool watch,int level,string compare,bool dodge,string retryModel,bool campaign,string bonus){
+    public static void Play(string local,string folder,string model,int frames,bool watch,int level,string compare,bool dodge,string retryModel,bool campaign,string bonus,string openings,string neural){
         var planner=Planner.Load(model);
         var retry=string.IsNullOrEmpty(retryModel)?null:Planner.Load(retryModel);
         planner.AddBonus(bonus);
+        if(!string.IsNullOrEmpty(openings))planner.AddOpenings(openings);
         if(retry!=null)retry.AddBonus(bonus);
+        if(!string.IsNullOrEmpty(neural)){
+            int strength=int.Parse(File.ReadAllText(Path.Combine(neural,"strength.txt")));
+            planner.Attach(RiskNet.Load(Path.Combine(neural,"risk.txt")),strength);
+        }
         int[] p=new int[640*400];
         var agent=new SquareAgent{Dodge=dodge};
         Core.Start(local,"SQUAREX.EXE",10000);
@@ -89,10 +94,15 @@ public static class Runner {
                         if(SquareAgent.ScoreBoard(p)){
                             if(layout!=0)File.AppendAllText(progress,string.Join(",",Core.Frames-begin,layout,lives.Count,"game-over")+Environment.NewLine);
                             layout=0;alternate=false;agent.Reset();
-                            if(!entered && SquareAgent.Initials(p)){
+                            bool prompt=SquareAgent.Initials(p);
+                            if(prompt && (!entered || Core.Frames-lastMove>600)){
                                 foreach(int key in new[]{98,111,116}){Core.Tap(key,3);Core.Tick(5);}
                                 entered=true;lastMove=Core.Frames;
-                            }else if(Core.Frames-lastMove>350){Core.Tap(32);lastMove=Core.Frames;}
+                            }else if(!prompt && Core.Frames-lastMove>350){
+                                if(!watch)Core.Save(Path.Combine(folder,"scores.png"));
+                                Core.Tap(110);Core.Tick(14);Core.Tap(121);
+                                lastMove=Core.Frames;
+                            }
                             continue;
                         }
                         entered=false;

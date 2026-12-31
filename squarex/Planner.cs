@@ -9,6 +9,12 @@ public sealed class Board {
     public static readonly ulong[,] Road=new ulong[36,4];
     public ulong Trail,Allowed=ulong.MaxValue;
     public int Open,Layout;
+    public int FirstPink=-1;
+    public int NearestPink(){
+        int node=-1;
+        for(int p=0;p<36;p++)if((Pink&(1UL<<p))!=0 && (node<0 || Distance(0,p)<Distance(0,node)))node=p;
+        return node;
+    }
     public ulong Pink,Blue;
     public readonly List<int> Enemies=new List<int>();
     public static int Distance(int a,int b){return Math.Abs(a%6-b%6)+Math.Abs(a/6-b/6);}
@@ -33,6 +39,15 @@ public sealed class Planner {
     readonly int finish,avoid,depth,power,forecast,hunt,rim,reserve;
     bool protecting;
     Planner late;
+    RiskNet network;
+    int strength;
+    readonly int[] penalty=new int[4];
+    public void Attach(RiskNet net,int scale){
+        network=net;strength=scale;
+        foreach(var child in routes.Values)child.Attach(net,scale);
+        foreach(var child in starts.Values)child.Attach(net,scale);
+        if(late!=null)late.Attach(net,scale);
+    }
     int threshold;
     readonly int[] dangerDistance=new int[36];
     ulong powers;
@@ -110,6 +125,7 @@ public sealed class Planner {
                 int unused;
                 now+=Search(q,trail|edge,left-1,(d+2)%4,safe || pickup,blue&~(1UL<<q),out unused)*8/10;
             }
+            if(left==depth)now-=penalty[d];
             if(now>score){best=d;score=now;}
         }
         return score;
@@ -149,6 +165,13 @@ public sealed class Planner {
         }
         return new Planner(a[0],a[1],a[2],a[3],a[4],a[5],a[6]);
     }
+    readonly Dictionary<long,Planner> starts=new Dictionary<long,Planner>();
+    public void AddOpenings(string path){
+        foreach(var line in System.IO.File.ReadAllLines(path)){
+            var a=line.Split(new[]{','},3);
+            starts.Add((long.Parse(a[0])<<6)+int.Parse(a[1]),Parse(a[2]));
+        }
+    }
     public void AddBonus(string path){
         var line=System.IO.File.ReadAllLines(path)[0];
         int split=line.IndexOf(',');
@@ -175,6 +198,7 @@ public sealed class Planner {
     }
     public int Choose(Board b,int p,int previous){
         Planner route;
+        if(b.FirstPink>=0 && starts.TryGetValue(((long)b.Layout<<6)+b.FirstPink,out route))return route.Choose(b,p,previous);
         if(routes.TryGetValue(b.Layout,out route))return route.Choose(b,p,previous);
         if(late!=null && Board.Count(b.Open)<=threshold)return late.Choose(b,p,previous);
         protecting=b.Blue!=0 && b.Enemies.Count==0;
@@ -203,6 +227,8 @@ public sealed class Planner {
                     nearest=Math.Min(nearest,Math.Min(Board.Distance(q,j),Board.Distance(q,j+Board.Step[d])));
             risk[q]-=nearest*4;
         }
+        if(network!=null)for(int d=0;d<4;d++)if((Board.Road[p,d]&allowed)!=0)
+            penalty[d]=(int)Math.Round(strength*network.Predict(RiskNet.Features(b,p,d)));
         int best;
         Search(p,b.Trail,depth,previous<0?-1:(previous+2)%4,false,b.Blue,out best);
         return best;

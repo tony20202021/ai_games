@@ -70,6 +70,7 @@ public sealed class SquareAgent {
         int oldX=X,oldY=Y;
         Read(pixels);
         if(X<0 || Map.Open==0){if(X<0)still=0;return -1;}
+        if(Map.Trail==0 && X<=145 && Y<25)Map.FirstPink=Map.NearestPink();
         still=(X==oldX && Y==oldY)?still+1:0;
         if(still>=6){Reset();still=0;}
         int col=(X-61)/84,row=(Y+25)/75;
@@ -96,7 +97,7 @@ public sealed class SquareAgent {
         last=node;dir=move;Turns++;
         return move;
     }
-    public void Reset(){last=dir=-1;}
+    public void Reset(){last=dir=-1;Map.FirstPink=-1;}
 }
 
 // A single refresh can temporarily hide part or all of the reserve icons.

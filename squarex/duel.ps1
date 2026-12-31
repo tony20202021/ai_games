@@ -7,7 +7,7 @@ param(
     [ValidateRange(100,12000)][int]$Frames=8400
 )
 $ErrorActionPreference='Stop'
-if(!$Baseline){$Baseline="$PSScriptRoot\results\live.csv"}
+if(!$Baseline){$Baseline="$PSScriptRoot\results\watch.csv"}
 $root=(New-Item -ItemType Directory -Path $Folder).FullName
 Copy-Item -LiteralPath $Baseline -Destination "$root\baseline.csv"
 Copy-Item -LiteralPath $Model -Destination "$root\challenger.csv"

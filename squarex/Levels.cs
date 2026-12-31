@@ -23,14 +23,16 @@ public static class Levels {
         }
     }
     sealed class Score{
+        public readonly int[] Trials=new int[36],Cleared=new int[36];
         public int Wins,Losses,Cells,Steps,Pinks;
         public int Value {get{return Wins*150-Losses*60+Cells*8-Steps/6;}}
         public override string ToString(){return string.Join(",",Wins,Losses,Cells,Steps,Pinks,Value);}
     }
-    static Score Series(Planner policy,int seed,int cases,int only,bool shieldMode,bool varied=false){
+    static Score Series(Planner policy,int seed,int cases,int only,bool shieldMode,bool varied=false,RiskNet.Dataset data=null){
         var total=new Score();
         for(int n=0;n<cases;n++){
             int level=only;
+            int losses=total.Losses;
             // Do not share random state with the pursuit logic or with the board generator.
             var dynamics=new Random(seed*17+n+level*10000);
             int protection=varied?dynamics.Next(17,24):20;
@@ -54,6 +56,8 @@ public static class Levels {
                 if(degree<2)continue;
                 b.Pink|=bit;remaining&=remaining-1;
             }
+            b.FirstPink=b.NearestPink();
+            if(b.FirstPink>=0)total.Trials[b.FirstPink]++;
             int player=0,last=-1,shield=0;
             var enemies=shieldMode?new List<int>():b.Enemies;
             enemies.Add(35);
@@ -69,12 +73,18 @@ public static class Levels {
                     }
                 }
                 int dir=shieldMode && turn==0?1:policy.Choose(b,player,last);
+                if(data!=null){
+                    if(turn>0 && dynamics.Next(12)==0){
+                        do{dir=dynamics.Next(4);}while((Board.Road[player,dir]&b.Allowed)==0);
+                    }
+                    data.X.Add(RiskNet.Features(b,player,dir));
+                }
                 if((Board.Road[player,dir]&b.Allowed)==0)throw new Exception("Illegal turn");
                 b.Visit(player,dir);player+=Board.Step[dir];last=dir;total.Steps++;
                 if((b.Pink&(1UL<<player))!=0){
                     b.Pink&=~(1UL<<player);shield=protection;total.Pinks++;
                 }
-                if(b.Open==0){total.Wins++;break;}
+                if(b.Open==0){total.Wins++;if(b.FirstPink>=0)total.Cleared[b.FirstPink]++;break;}
                 if(shield>0)enemies.RemoveAll(e=>e==player);
                 if(enemies.Contains(player)){total.Losses++;break;}
                 if(turn%2==1 || fast){
@@ -93,6 +103,7 @@ public static class Levels {
                 }
                 if(shield>0)shield--;
             }
+            if(data!=null)data.Finish(total.Losses>losses);
             total.Cells+=Board.Count(map.Open)-Board.Count(b.Open);
         }
         return total;
@@ -143,6 +154,81 @@ public static class Levels {
             }
         }
         File.WriteAllLines(Path.Combine(folder,"candidate.csv"),finalRows);
+    }
+    public static void Neural(string root,string folder){
+        LoadMaps(root);
+        var data=new RiskNet.Dataset();
+        string source=Path.Combine(root,"results","live.csv");
+        var baseline=Planner.Load(source);
+        for(int i=0;i<7;i++)Series(baseline,10400000,224,i,true,true,data);
+        var net=new RiskNet();
+        net.Train(data);
+        string path=Path.Combine(folder,"risk.txt");
+        net.Save(path);
+        int[] scales={0,40,100,200,400};
+        using(var train=new StreamWriter(Path.Combine(folder,"validation.csv")))
+        using(var test=new StreamWriter(Path.Combine(folder,"test.csv"))){
+            train.WriteLine("level,strength,wins,losses,cells,steps,pinks,value");
+            test.WriteLine("level,policy,wins,losses,cells,steps,pinks,value");
+            var totals=new int[scales.Length];
+            for(int i=0;i<7;i++){
+                var scores=PolicySearch.Evaluate(scales,k=>{
+                    var policy=Planner.Load(source);
+                    if(k>0)policy.Attach(RiskNet.Load(path),k);
+                    return Series(policy,10500000,96,i,true,true);
+                });
+                for(int j=0;j<scales.Length;j++){
+                    train.WriteLine((i+1)+","+scales[j]+","+scores[j]);
+                    totals[j]+=scores[j].Wins;
+                }
+            }
+            int best=1;
+            for(int j=2;j<scales.Length;j++)if(totals[j]>totals[best])best=j;
+            Console.WriteLine("Validation wins "+string.Join(",",totals));
+            File.WriteAllText(Path.Combine(folder,"strength.txt"),scales[best]+Environment.NewLine);
+            var candidate=Planner.Load(source);
+            candidate.Attach(RiskNet.Load(path),scales[best]);
+            for(int i=0;i<7;i++)foreach(var agent in new[]{baseline,candidate}){
+                string line=(i+1)+","+(agent==baseline?"previous":"network")+","+Series(agent,10600000,256,i,true,true);
+                test.WriteLine(line);Console.WriteLine(line);
+            }
+        }
+    }
+    public static void Openings(string root,string folder){
+        LoadMaps(root);
+        string[] sources={"predict","hunt","evolution","varied","perimeter","reserve","endgame"};
+        var path=Path.Combine(folder,"openings.csv");
+        var openings=new List<string>();
+        using(var log=new StreamWriter(Path.Combine(folder,"train.csv")))
+        using(var test=new StreamWriter(Path.Combine(folder,"test.csv"))){
+            test.AutoFlush=true;
+            log.WriteLine("level,node,policy,wins,trials");
+            test.WriteLine("level,policy,wins,losses,cells,steps,pinks,value");
+            foreach(int i in new[]{6,5,2,3,4,1}){
+                var pool=new List<Planner>();
+                var seen=new HashSet<string>();
+                foreach(string source in sources){
+                    var p=Planner.Load(Path.Combine(root,"results",source,"candidate.csv")).ForLayout(boards[i].Open);
+                    if(seen.Add(p.ToString()))pool.Add(p);
+                }
+                var scores=PolicySearch.Evaluate(pool,p=>Series(p,9300000,1536,i,true,true));
+                int all=PolicySearch.Best(scores,s=>s.Wins);
+                for(int v=0;v<36;v++){
+                    if(scores[0].Trials[v]==0)continue;
+                    // Shrink the estimate for rare starts toward the average of this policy.
+                    int best=PolicySearch.Best(scores,s=>s.Cleared[v]*1536+s.Wins*24);
+                    for(int j=0;j<pool.Count;j++)log.WriteLine(string.Join(",",i+1,v,pool[j].ToString().Replace(',','/'),scores[j].Cleared[v],scores[j].Trials[v]));
+                    openings.Add(boards[i].Open+","+v+","+pool[best]);
+                }
+                File.WriteAllLines(path,openings);
+                var split=Planner.Load(Path.Combine(root,"results","reserve","candidate.csv"));
+                split.AddOpenings(path);
+                for(int k=0;k<2;k++){
+                    string line=(i+1)+","+(k==0?"single":"openings")+","+Series(k==0?pool[all]:split,9400000,768,i,true,true);
+                    test.WriteLine(line);Console.WriteLine(line);
+                }
+            }
+        }
     }
     public static void Bonus(string root,string folder){
         LoadMaps(root);
