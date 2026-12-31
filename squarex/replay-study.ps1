@@ -12,7 +12,7 @@ $train=New-Item -ItemType Directory -Path "$inputSet\train"
 Copy-Item "$root\data\test" $inputSet.FullName -Recurse
 Copy-Item "$root\data\train\level*.csv" $train.FullName
 if(Test-Path "$root\data\by-layout.csv"){Copy-Item "$root\data\by-layout.csv" $inputSet.FullName}
-Add-Type -Path "$PSScriptRoot\..\shared\PolicySearch.cs","$PSScriptRoot\RiskNet.cs","$PSScriptRoot\TurnHistory.cs","$PSScriptRoot\Planner.cs","$PSScriptRoot\Levels.cs","$PSScriptRoot\SquareAgent.cs" -ReferencedAssemblies System.Drawing
+Add-Type -Path "$PSScriptRoot\..\shared\PolicySearch.cs","$PSScriptRoot\RiskNet.cs","$PSScriptRoot\TurnHistory.cs","$PSScriptRoot\Planner.cs","$PSScriptRoot\Levels.cs","$PSScriptRoot\Calibration.cs","$PSScriptRoot\SquareAgent.cs" -ReferencedAssemblies System.Drawing
 $simulation=[Levels]::SimulationData($PSScriptRoot)
 $base="$PSScriptRoot\results\network"
 $rows=Import-Csv "$root\matches.csv"

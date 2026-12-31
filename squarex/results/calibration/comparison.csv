@@ -1,0 +1,13 @@
+level,model,policy,cases,wins,losses,cells,steps,pinks,value
+6,game,watch,10,1,9,,,,
+6,game,reserveNet,10,4,6,,,,
+6,original,watch,640,101,539,3306,17906,451,6274
+6,original,reserveNet,640,388,245,3994,28395,536,70720
+6,tuned,watch,640,32,608,3214,18974,496,-9130
+6,tuned,reserveNet,640,284,356,4011,32626,555,47891
+7,game,watch,10,1,9,,,,
+7,game,reserveNet,10,3,7,,,,
+7,original,watch,640,96,544,5018,24731,1180,17783
+7,original,reserveNet,640,432,200,6751,36573,1163,100713
+7,tuned,watch,640,82,558,5292,26133,1242,16801
+7,tuned,reserveNet,640,543,96,7374,38501,1201,128266

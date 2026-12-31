@@ -9,7 +9,7 @@ if($Adapt){
     [RiskNet]::Adapt("$PSScriptRoot\results\network",(Resolve-Path $Adapt).Path,$dir.FullName)
     return
 }
-Add-Type -Path "$PSScriptRoot\..\shared\PolicySearch.cs","$PSScriptRoot\RiskNet.cs","$PSScriptRoot\TurnHistory.cs","$PSScriptRoot\Planner.cs","$PSScriptRoot\Training.cs","$PSScriptRoot\Levels.cs","$PSScriptRoot\SquareAgent.cs" -ReferencedAssemblies System.Drawing
+Add-Type -Path "$PSScriptRoot\..\shared\PolicySearch.cs","$PSScriptRoot\RiskNet.cs","$PSScriptRoot\TurnHistory.cs","$PSScriptRoot\Planner.cs","$PSScriptRoot\Training.cs","$PSScriptRoot\Levels.cs","$PSScriptRoot\Calibration.cs","$PSScriptRoot\SquareAgent.cs" -ReferencedAssemblies System.Drawing
 if($SwitchRoutes){[Levels]::SwitchRoutes($PSScriptRoot,$dir.FullName)}
 elseif($History){[Levels]::CompareHistory($PSScriptRoot,$dir.FullName)}
 elseif($Benchmark){[Levels]::Benchmark($PSScriptRoot,$dir.FullName,(Resolve-Path $Benchmark).Path)}

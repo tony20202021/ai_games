@@ -1,0 +1,3 @@
+policy,decisions,positive,brier,log_loss
+simulation,455,12,0.033524,0.118215
+adapted,455,12,0.030289,0.109056

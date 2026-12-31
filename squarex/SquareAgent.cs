@@ -135,9 +135,28 @@ public sealed class SquareAgent {
             if(n>=8)Map.Trail|=Board.Road[v,d];
         }
     }
+    int restartLayout,startSamples;
+    long restartFrame;
+    public void AwaitRestart(int layout){
+        Reset();still=0;restartLayout=layout;restartFrame=Frame;
+    }
+    public bool ResumeAtStart(){
+        if(restartLayout==0)return true;
+        bool atStart=X>=100 && X<=130 && Y>=10 && Y<=25 && Green==0 && Map.Trail==0;
+        // Pink pickups can appear one refresh later than the player.
+        startSamples=atStart?startSamples+1:0;
+        if(startSamples<2 && Frame-restartFrame<420)return false;
+        int expected=restartLayout;
+        Reset();still=0;
+        if(atStart && Map.Layout!=0 && (Map.Layout&~expected)==0 && Board.Count(expected^Map.Layout)<=2){
+            Map.Open=Map.Layout=expected;
+        }
+        return true;
+    }
     public int Next(int[] pixels,Planner planner){
         int oldX=X,oldY=Y;
         Read(pixels);
+        if(!ResumeAtStart())return -1;
         if(X<0 || Map.Open==0){if(X<0)still=0;return -1;}
         if(Map.Trail==0 && X<=145 && Y<25)Map.FirstPink=Map.NearestPink();
         still=(X==oldX && Y==oldY)?still+1:0;
@@ -182,7 +201,7 @@ public sealed class SquareAgent {
         return clone;
     }
     public void ClearHistory(){if(Map.History!=null)Map.History.Reset();}
-    public void Reset(){ClearHistory();last=dir=-1;Map.FirstPink=-1;if(Motion)Array.Clear(current,0,current.Length);}
+    public void Reset(){restartLayout=startSamples=0;ClearHistory();last=dir=-1;Map.FirstPink=-1;if(Motion)Array.Clear(current,0,current.Length);}
 }
 
 // A single refresh can temporarily hide part or all of the reserve icons.

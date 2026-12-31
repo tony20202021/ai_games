@@ -180,3 +180,26 @@ $branch=$sourceAgent.AfterAction(2)
 $branch.Map.Enemies.Add(1)
 if($sourceAgent.Map.Enemies.Count -or $branch.Map.FirstPink -ne 12 -or $branch.Turns -ne 42 -or $branch.X -ne 134){throw 'Branch state mismatch'}
 'Policy table and independent training branches passed'
+$respawn=[SquareAgent]::new()
+$respawn.Frame=15
+$respawn.AwaitRestart(4543812)
+$respawn.Frame=210
+$respawn.X=182
+$respawn.Y=240
+if($respawn.ResumeAtStart()){throw 'Released during animation'}
+$respawn.X=104
+$respawn.Y=14
+$respawn.Map.Layout=4539716
+if($respawn.ResumeAtStart()){throw 'First redraw should not trigger action'}
+$respawn.Frame=214
+if(!$respawn.ResumeAtStart() -or $respawn.Map.Open -ne 4543812){throw 'Missing restored square'}
+$respawn.AwaitRestart(4543812)
+$respawn.X=-1
+$respawn.Frame=650
+if(!$respawn.ResumeAtStart()){throw 'Restart guard never released'}
+$respawn.AwaitRestart(29207007)
+$respawn.X=104
+$respawn.Map.Layout=29196767
+[void]$respawn.ResumeAtStart()
+if(!$respawn.ResumeAtStart() -or $respawn.Map.Open -ne 29207007){throw 'Missing two restored squares'}
+'Resume at start passed'

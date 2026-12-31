@@ -5,7 +5,7 @@ using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Collections.Generic;
 
-public static class Levels {
+public static partial class Levels {
     static Board[] boards=new Board[8];
     static void LoadMaps(string root){
         int[] counts={9,18,19,18,16,9,12,20};
@@ -28,7 +28,7 @@ public static class Levels {
         public int Value {get{return Wins*150-Losses*60+Cells*8-Steps/6;}}
         public override string ToString(){return string.Join(",",Wins,Losses,Cells,Steps,Pinks,Value);}
     }
-    static Score Series(Planner policy,int seed,int cases,int only,bool shieldMode,bool varied=false,RiskNet.Dataset data=null,bool extra=false,Planner compare=null,bool strict=false,bool prizes=false,TurnHistory history=null){
+    static Score Series(Planner policy,int seed,int cases,int only,bool shieldMode,bool varied=false,RiskNet.Dataset data=null,bool extra=false,Planner compare=null,bool strict=false,bool prizes=false,TurnHistory history=null,Windows stats=null,Dial knobs=null){
         var total=new Score();
         for(int n=0;n<cases;n++){
             int level=only;
@@ -41,6 +41,11 @@ public static class Levels {
             int flee=varied?dynamics.Next(-10,6):-6;
             bool fast=varied?dynamics.Next(100)<(level>=4?55:level>=2?15:0):(level>=4 && n%2==0);
             int reinforcements=varied?level/2:0;
+            int phase=0;
+            if(knobs!=null){
+                protection=knobs.Shield;refresh=knobs.Spawn;noise=knobs.Noise;
+                reinforcements=knobs.Extra;phase=dynamics.Next(100);
+            }
             var map=boards[level];
             var b=new Board{Layout=map.Open,Open=map.Open,Pink=map.Pink,Allowed=map.Allowed};
             var layout=new Random(seed*31+n+level*10000);
@@ -60,6 +65,7 @@ public static class Levels {
                 var draw=new Random(seed*11+n+level*10000);
                 do{b.Prize=1<<draw.Next(25);}while((b.Open&b.Prize)==0);
             }
+            if(stats!=null)b.Pink=stats.Starts[n%stats.Starts.Count];
             if(history!=null){history.Reset();b.History=history;}
             b.FirstPink=b.NearestPink();
             if(b.FirstPink>=0)total.Trials[b.FirstPink]++;
@@ -79,6 +85,11 @@ public static class Levels {
                     }
                 }
                 int dir=shieldMode && turn==0?1:policy.Choose(b,player,last);
+                if(stats!=null){
+                    int near=0;
+                    foreach(int e in b.Enemies)if(Board.Distance(player+Board.Step[dir],e)<=1)near++;
+                    stats.Add(turn,b.Enemies.Count,b.Blue==0?0:1,b.Pink==0?0:1,Board.Count(b.Open),near);
+                }
                 if(turn!=0){
                     total.Decisions++;
                     if(b.WithoutNet!=dir)total.Changes++;
@@ -116,7 +127,12 @@ public static class Levels {
                 }
                 if(shield>0)enemies.RemoveAll(e=>e==player);
                 if(enemies.Contains(player)){total.Losses++;break;}
-                if(turn%2==1 || fast){
+                bool advance=turn%2==1 || fast;
+                if(knobs!=null){
+                    phase+=knobs.Speed;advance=phase>=100;
+                    if(advance)phase-=100;
+                }
+                if(advance){
                     for(int i=0;i<enemies.Count;i++){
                         int e=enemies[i],next=e,best=int.MaxValue;
                         for(int d=0;d<4;d++)if((Board.Road[e,d]&b.Allowed)!=0){

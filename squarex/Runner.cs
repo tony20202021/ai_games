@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 public static class Runner {
-    public static bool Motion,Launch;
+    public static bool Motion,Launch,Fresh;
     public static string Correction,Control;
     static int Reserves(int[] p){
         int count=0;
@@ -179,6 +179,7 @@ public static class Runner {
                         }
                         if(lives.Update(left) && layout!=0){
                             trace.Finish("loss");agent.ClearHistory();
+                            if(Fresh && planner.ForLayout(layout)!=planner && !agent.Bonus){agent.AwaitRestart(layout);next=-1;}
                             alternate=retry!=null && !alternate;
                             status=alternate?"retry-alternate":"retry";
                         }
