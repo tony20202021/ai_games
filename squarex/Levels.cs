@@ -28,7 +28,7 @@ public static partial class Levels {
         public int Value {get{return Wins*150-Losses*60+Cells*8-Steps/6;}}
         public override string ToString(){return string.Join(",",Wins,Losses,Cells,Steps,Pinks,Value);}
     }
-    static Score Series(Planner policy,int seed,int cases,int only,bool shieldMode,bool varied=false,RiskNet.Dataset data=null,bool extra=false,Planner compare=null,bool strict=false,bool prizes=false,TurnHistory history=null,Windows stats=null,Dial knobs=null){
+    static Score Series(Planner policy,int seed,int cases,int only,bool shieldMode,bool varied=false,RiskNet.Dataset data=null,bool extra=false,Planner compare=null,bool strict=false,bool prizes=false,TurnHistory history=null,Windows stats=null,Dial knobs=null,bool robust=false){
         var total=new Score();
         for(int n=0;n<cases;n++){
             int level=only;
@@ -42,6 +42,13 @@ public static partial class Levels {
             bool fast=varied?dynamics.Next(100)<(level>=4?55:level>=2?15:0):(level>=4 && n%2==0);
             int reinforcements=varied?level/2:0;
             int phase=0;
+            if(robust){
+                // Mix ordinary dynamics, the calibrated sixth map and changing pursuit speeds.
+                knobs=null;
+                if(level==5 && n%3==1)knobs=new Dial{Shield=19,Spawn=28,Speed=90,Noise=34,Extra=2};
+                else if(n%3!=0)knobs=new Dial{Shield=dynamics.Next(13,24),Spawn=dynamics.Next(14,44),
+                    Speed=dynamics.Next(60,101),Noise=dynamics.Next(10,45),Extra=dynamics.Next(1,5)};
+            }
             if(knobs!=null){
                 protection=knobs.Shield;refresh=knobs.Spawn;noise=knobs.Noise;
                 reinforcements=knobs.Extra;phase=dynamics.Next(100);
@@ -154,14 +161,14 @@ public static partial class Levels {
         return total;
     }
     // Each promotion must survive a second batch, independent of the search batch.
-    public static void Evolve(string root,string folder,int generations,bool varied,bool perimeter,string checkpoint){
+    public static void Evolve(string root,string folder,int generations,bool varied,bool perimeter,string checkpoint,bool robust){
         LoadMaps(root);
         bool joint=!string.IsNullOrEmpty(checkpoint);
-        var original=joint?Planner.Load(Path.Combine(root,"results","watch.csv")):Planner.Load(Path.Combine(root,"results",perimeter?"varied":varied?"evolution":"hunt","candidate.csv"));
+        var original=robust?Planner.Load(Path.Combine(root,"results","joint16","candidate.csv")):joint?Planner.Load(Path.Combine(root,"results","watch.csv")):Planner.Load(Path.Combine(root,"results",perimeter?"varied":varied?"evolution":"hunt","candidate.csv"));
         var active=new Planner[7];
         for(int i=0;i<7;i++)active[i]=original.ForLayout(boards[i].Open);
         if(joint)original.LoadNetwork(checkpoint);
-        var rng=new Random(joint?20261:perimeter?8863:varied?6557:2157);
+        var rng=new Random(robust?46719:joint?20261:perimeter?8863:varied?6557:2157);
         using(var log=new StreamWriter(Path.Combine(folder,"evolution.csv"))){
             log.AutoFlush=true;
             log.WriteLine("generation,level,trial,oldWins,newWins,accepted");
@@ -170,19 +177,19 @@ public static partial class Levels {
                 for(int i=0;i<7;i++){
                     if(joint && i<5){rows.Add(boards[i].Open+","+active[i]);continue;}
                     var pool=new List<Planner>{active[i]};
-                    if(joint && g==1)pool.Add(Planner.Load(Path.Combine(root,"results","reserve","candidate.csv")).ForLayout(boards[i].Open));
+                    if(joint && !robust && g==1)pool.Add(Planner.Load(Path.Combine(root,"results","reserve","candidate.csv")).ForLayout(boards[i].Open));
                     var seen=new HashSet<string>{active[i].ToString()};
                     while(pool.Count<13){
-                        var proposal=active[i].Mutate(rng,perimeter);
+                        var proposal=active[i].Mutate(rng,perimeter,robust);
                         if(seen.Add(proposal.ToString()))pool.Add(proposal);
                     }
                     if(joint)foreach(var entry in pool)entry.UseNetworkOf(original.ForLayout(boards[i].Open));
-                    int seed=(joint?28100000:perimeter?4100000:varied?2400000:900000)+g*1000;
-                    var scores=PolicySearch.Evaluate(pool,p=>Series(p,seed,48,i,true,varied));
+                    int seed=(robust?41100000:joint?28100000:perimeter?4100000:varied?2400000:900000)+g*1000;
+                    var scores=PolicySearch.Evaluate(pool,p=>Series(p,seed,48,i,true,varied,strict:robust,robust:robust));
                     int best=PolicySearch.Best(scores,s=>s.Wins*400+s.Value);
                     if(best>0){
                         var pair=new[]{active[i],pool[best]};
-                        var val=PolicySearch.Evaluate(pair,p=>Series(p,seed+200,128,i,true,varied));
+                        var val=PolicySearch.Evaluate(pair,p=>Series(p,seed+200,128,i,true,varied,strict:robust,robust:robust));
                         bool promote=val[1].Wins>=val[0].Wins+3 && val[1].Value>val[0].Value;
                         log.WriteLine(string.Join(",",g,i+1,pair[1].ToString().Replace(',','/'),val[0].Wins,val[1].Wins,promote));
                         if(promote)active[i]=pair[1];
@@ -201,7 +208,7 @@ public static partial class Levels {
                 finalRows.Add(boards[i].Open+","+active[i]);
                 if(joint && i<5)continue;
                 var policies=new[]{original.ForLayout(boards[i].Open),active[i]};
-                for(int k=0;k<2;k++)output.WriteLine((i+1)+","+(k==0?"previous":"candidate")+","+Series(policies[k],joint?30700000:perimeter?3900000:varied?1700000:780000,joint?1024:512,i,true,varied));
+                for(int k=0;k<2;k++)output.WriteLine((i+1)+","+(k==0?"previous":"candidate")+","+Series(policies[k],robust?43200000:joint?30700000:perimeter?3900000:varied?1700000:780000,joint?1024:512,i,true,varied,strict:robust,robust:robust));
             }
         }
         File.WriteAllLines(Path.Combine(folder,"candidate.csv"),finalRows);

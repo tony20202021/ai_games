@@ -1,5 +1,6 @@
-param([Parameter(Mandatory)][string]$Folder,[switch]$Levels,[switch]$Predict,[switch]$Hunt,[ValidateRange(0,1000)][int]$Generations=0,[switch]$Varied,[switch]$Perimeter,[switch]$Reserve,[switch]$Endgame,[switch]$Bonus,[switch]$Openings,[switch]$Neural,[switch]$Extra,[string]$Adapt,[switch]$Audit,[switch]$Finish,[switch]$Prize,[string]$Benchmark,[string]$Joint,[switch]$History,[switch]$SwitchRoutes)
+param([Parameter(Mandatory)][string]$Folder,[switch]$Levels,[switch]$Predict,[switch]$Hunt,[ValidateRange(0,1000)][int]$Generations=0,[switch]$Varied,[switch]$Perimeter,[switch]$Reserve,[switch]$Endgame,[switch]$Bonus,[switch]$Openings,[switch]$Neural,[switch]$Extra,[string]$Adapt,[switch]$Audit,[switch]$Finish,[switch]$Prize,[string]$Benchmark,[string]$Joint,[switch]$History,[switch]$SwitchRoutes,[switch]$Robust)
 $ErrorActionPreference='Stop'
+if($Robust -and !$Joint){throw "Use -Robust with -Joint and -Generations"}
 if($Joint){$Joint=(Resolve-Path $Joint).Path;$Varied=$true}
 if($Perimeter){$Varied=$true}
 if($Varied -and !$Generations){throw 'Use -Varied with -Generations'}
@@ -23,6 +24,6 @@ elseif($Openings){[Levels]::Openings($PSScriptRoot,$dir.FullName)}
 elseif($Bonus){[Levels]::Bonus($PSScriptRoot,$dir.FullName)}
 elseif($Endgame){[Levels]::Endgame($PSScriptRoot,$dir.FullName)}
 elseif($Reserve){[Levels]::Reserve($PSScriptRoot,$dir.FullName)}
-elseif($Generations){[Levels]::Evolve($PSScriptRoot,$dir.FullName,$Generations,[bool]$Varied,[bool]$Perimeter,$Joint)}
+elseif($Generations){[Levels]::Evolve($PSScriptRoot,$dir.FullName,$Generations,[bool]$Varied,[bool]$Perimeter,$Joint,[bool]$Robust)}
 elseif($Levels -or $Predict -or $Hunt){[Levels]::Train($PSScriptRoot,$dir.FullName,[bool]$Predict,[bool]$Hunt)}
 else{[Training]::Run($PSScriptRoot,$dir.FullName)}

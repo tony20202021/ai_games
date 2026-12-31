@@ -205,15 +205,15 @@ public sealed class Planner {
     public Planner WithReserve(int penalty){
         return new Planner(finish,avoid,depth,power,forecast,hunt,rim,penalty);
     }
-    public Planner Mutate(Random random,bool perimeter){
-        int[] a={finish,avoid,depth,Math.Max(1,power),Math.Max(1,forecast),hunt,rim};
-        int[] min={0,10,3,1,1,0,-20},max={140,220,5,220,2,300,120};
+    public Planner Mutate(Random random,bool perimeter,bool evolveReserve=false){
+        int[] a={finish,avoid,depth,Math.Max(1,power),Math.Max(1,forecast),hunt,rim,evolveReserve?reserve:0};
+        int[] min={0,10,3,1,1,0,-20,0},max={140,220,5,220,2,300,120,240};
         for(int i=random.Next(1,4);i>0;i--){
-            int j=perimeter && random.Next(3)==0?6:random.Next(6);
+            int j=evolveReserve?random.Next(8):perimeter && random.Next(3)==0?6:random.Next(6);
             int delta=j==2 || j==4?1:random.Next(5,61);
             a[j]=Math.Min(max[j],Math.Max(min[j],a[j]+(random.Next(2)==0?delta:-delta)));
         }
-        return new Planner(a[0],a[1],a[2],a[3],a[4],a[5],a[6]);
+        return new Planner(a[0],a[1],a[2],a[3],a[4],a[5],a[6],a[7]);
     }
     readonly Dictionary<long,Planner> starts=new Dictionary<long,Planner>();
     public void AddOpenings(string path){
