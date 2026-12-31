@@ -256,9 +256,18 @@ public sealed class LifeCounter {
 // With unlimited cubes the reserve icons never signal a lost attempt.
 // The same board restarts at the top left with every road unmarked.
 public sealed class RestartDetector {
-    bool armed;
-    public bool Update(SquareAgent a,int layout){
-        if(layout==0 || a.Bonus){armed=false;return false;}
+    bool armed,waiting;
+    public static bool Lost(int[] p){
+        return (p[180*640+197]&0xffffff)==0xaa0000 && (p[180*640+426]&0xffffff)==0xaa0000 &&
+               (p[224*640+197]&0xffffff)==0xaa0000 && (p[224*640+426]&0xffffff)==0xaa0000;
+    }
+    public bool Update(SquareAgent a,int layout,bool banner=false){
+        if(layout==0 || a.Bonus){armed=waiting=false;return false;}
+        if(waiting){
+            if(!banner && a.Map.Trail==0)waiting=false;
+            return false;
+        }
+        if(banner && armed){armed=false;waiting=true;return true;}
         if(a.Map.Trail!=0 && a.Map.Layout==layout && a.X>=0)armed=true;
         if(!armed || a.X<100 || a.X>132 || a.Y<10 || a.Y>35 ||
             a.Map.Trail!=0 || a.Green!=0 || a.Map.Layout!=layout)return false;

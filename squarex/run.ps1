@@ -1,4 +1,4 @@
-param([ValidateRange(1,2147483647)][int]$Frames=2400,[string]$Folder,[ValidateRange(0,7)][int]$Level=0,[switch]$Watch,[string]$Model,[string]$Compare,[switch]$Dodge,[string]$RetryModel,[switch]$Campaign,[string]$Openings,[switch]$Neural,[switch]$Reverse,[string]$NetworkFolder,[switch]$CompareNeural,[switch]$Finish,[switch]$Prize,[switch]$Motion,[switch]$Launch,[ValidateSet("current","history")][string]$Correction,[switch]$VsCurrent,[string]$CompareNetworkFolder,[ValidateRange(0,100)][int]$Probes=0,[string]$PolicyFolder,[string]$RankWeights,[switch]$Fresh,[switch]$NeuralRetry,[string]$BonusModel,[string]$BonusDuel,[switch]$Unlimited)
+param([ValidateRange(1,2147483647)][int]$Frames=2400,[string]$Folder,[ValidateRange(0,7)][int]$Level=0,[switch]$Watch,[string]$Model,[string]$Compare,[switch]$Dodge,[string]$RetryModel,[switch]$Campaign,[string]$Openings,[switch]$Neural,[switch]$Reverse,[string]$NetworkFolder,[switch]$CompareNeural,[switch]$Finish,[switch]$Prize,[switch]$Motion,[switch]$Launch,[ValidateSet("current","history")][string]$Correction,[switch]$VsCurrent,[string]$CompareNetworkFolder,[ValidateRange(0,100)][int]$Probes=0,[string]$PolicyFolder,[string]$RankWeights,[switch]$Fresh,[switch]$NeuralRetry,[string]$BonusModel,[string]$BonusDuel,[switch]$Unlimited,[switch]$Compact)
 $ErrorActionPreference='Stop'
 $motionLayout=0
 if($PolicyFolder){
@@ -66,6 +66,7 @@ if($NeuralRetry -and (!$RetryModel -or !$NetworkFolder -or $Compare -or $Probes)
     throw 'Neural retries require a retry model and network in a multi-life game'
 }
 [Runner]::NeuralRetry=[bool]$NeuralRetry
+[Runner]::Compact=[bool]$Compact
 [Runner]::Unlimited=[bool]$Unlimited
 [Runner]::Fresh=[bool]$Fresh
 [Runner]::MotionLayout=$motionLayout

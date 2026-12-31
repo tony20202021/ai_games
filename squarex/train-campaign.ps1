@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory)][string]$Folder,
     [Parameter(Mandatory)][string]$Train,
     [Parameter(Mandatory)][string]$Test,
-    [string]$Root
+    [switch]$SkipFolds,[string]$Root
 )
 $ErrorActionPreference='Stop'
 if(!$Root){$Root=Join-Path $PSScriptRoot "runs"}
@@ -44,6 +44,14 @@ $manifest=foreach($part in 'train','test'){
                 $kept++
             }
             if(!$kept){throw "No matching board in $name episode $i"}
+            # Regenerate the three-decision risk window after removing redraws.
+            if($expected -eq 'loss'){
+                for($j=$lines.Count-[Math]::Min(3,$kept);$j -lt $lines.Count;$j++){
+                    $columns=$lines[$j].Split(',')
+                    $columns[5]='1'
+                    $lines[$j]=$columns -join ','
+                }
+            }
             $start=[long]$end.frame
             [pscustomobject]@{
                 split=$part;campaign=$name;episode=$i;layout=$end.layout;outcome=$expected
@@ -59,7 +67,7 @@ Add-Type -Path "$PSScriptRoot\RiskNet.cs","$PSScriptRoot\TurnHistory.cs","$PSScr
 Get-Content "$dest\metrics.csv"
 # Evaluate on each complete campaign left out of training in turn.
 $files=@(Get-ChildItem "$dest\train" -Filter '*.csv'|Sort-Object Name)
-if($files.Count -gt 1){
+if(!$SkipFolds -and $files.Count -gt 1){
     $folds=foreach($held in $files){
         $training=[RiskNet+Dataset]::new()
         foreach($file in $files){

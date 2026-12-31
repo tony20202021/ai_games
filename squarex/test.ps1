@@ -278,3 +278,12 @@ foreach($n in 1..7){
 $pixels=Read-SquareFrame "$PSScriptRoot\results\unlimited\extra.png"
 if([LifeCounter]::Read($pixels) -ne 5){throw 'Missed fifth cube'}
 'Cube counter above four and HUD digits passed'
+$lossFrame=Read-SquareFrame "$PSScriptRoot\results\unlimited\9500.png"
+if(![RestartDetector]::Lost($lossFrame) -or [RestartDetector]::Lost($pixels)){throw 'Wrong loss banner'}
+$player.Map.Trail=16
+$null=$respawn.Update($player,33349309)
+if(!$respawn.Update($player,33349309,$true)){throw 'Blocked loss banner'}
+if($respawn.Update($player,33349309,$true)){throw 'Duplicate banner'}
+$player.Map.Trail=0
+if($respawn.Update($player,33349309)){throw 'Duplicate restart after banner'}
+'Loss banner grouping passed'

@@ -12,7 +12,7 @@ public static class Runner {
         }
         return count;
     }
-    public static bool Unlimited;
+    public static bool Unlimited,Compact;
     public static string BonusDuel;
     static void CompareBonus(string folder,string model,string original,int[] pixels,bool reverse){
         Core.CaptureDecision();
@@ -145,7 +145,7 @@ public static class Runner {
                 }
                 Core.Tap(Launch && level>0?agent.StartKey(p):275);
                 long begin=Core.Frames,lastMove=begin;
-                using(var log=new StreamWriter(Path.Combine(folder,"route.csv"))){
+                using(var log=Compact?TextWriter.Null:new StreamWriter(Path.Combine(folder,"route.csv"))){
                     log.WriteLine("frame,x,y,open,trail,enemies,dir,green,pink");
                     int sample=0,layout=0,clears=0;
                     var lives=new LifeCounter();
@@ -199,13 +199,13 @@ public static class Runner {
                         if(MotionLayout!=0)agent.Motion=!alternate && layout==MotionLayout;
                         int oldX=agent.X,oldY=agent.Y;
                         agent.Read(p);
-                        bool restarted=Unlimited && restarts.Update(agent,layout);
+                        bool restarted=Unlimited && restarts.Update(agent,layout,RestartDetector.Lost(p));
                         if(restarted){
                             trace.Finish("loss");
                             agent.Reset();
                             alternate=retry!=null && !alternate;
                             if(MotionLayout!=0)agent.Motion=!alternate && layout==MotionLayout;
-                            if(Fresh)agent.AwaitRestart(layout);
+                            agent.AwaitRestart(layout);
                         }
                         int next=agent.Decide(alternate?retry:planner,oldX,oldY);
                         if(!string.IsNullOrEmpty(BonusDuel) && agent.Bonus && agent.X>=0 && agent.Green==0 && agent.Map.Pink!=0 && agent.Map.Open==agent.Map.Layout){
@@ -236,9 +236,9 @@ public static class Runner {
                             trace.Finish("win");agent.ClearHistory();
                             clears++;
                             status="clear";
-                            Core.Save(Path.Combine(folder,"clear-"+clears+".png"));
+                            if(!Compact)Core.Save(Path.Combine(folder,"clear-"+clears+".png"));
                         }
-                        if(restarted && !watch)Core.Save(Path.Combine(folder,"retry-"+(Core.Frames-begin)+".png"));
+                        if(restarted && !watch && !Compact)Core.Save(Path.Combine(folder,"retry-"+(Core.Frames-begin)+".png"));
                         if(status!=null)File.AppendAllText(progress,string.Join(",",Core.Frames-begin,layout,lives.Count,status)+Environment.NewLine);
                         if(status=="clear"){
                             bool last=layout==18295249;
@@ -255,7 +255,7 @@ public static class Runner {
                             else if(watch || campaign){Core.Tap(110);Core.Tick(14);Core.Tap(121);}
                             lastMove=Core.Frames;
                         }
-                        if(!watch && Core.Frames-begin>=sample){
+                        if(!watch && !Compact && Core.Frames-begin>=sample){
                             Core.Save(Path.Combine(folder,sample+".png"));sample+=500;
                         }
                     }
