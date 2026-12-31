@@ -47,6 +47,8 @@ public partial class Digger {
         return false;
     }
     public static bool RecordDecisions;
+    public static bool SaveBoards,SaveEndings,LaneTest;
+    public static string LoadBoard;
     public static Action<Digger,int,bool,int> Examine;
     string folder;
     void Tick(int count){
@@ -226,7 +228,8 @@ public partial class Digger {
         plan=new Plan();ignoreBag=-1;retryAfter=0;
         w=weights;goal=-1;heading=0;missing=dead=blocked=0;
         int min=150,first=-1,shots=0,fireWait=0,decisions=0,prev=150,older=150;
-        int confirmed=-1,lastReading=-1;
+        int confirmed=-1,lastReading=-1,board=0,previousGems=-1;
+        var endings=new HashSet<string>();
         x=y=-1;
         string lastMenu="";int menuStart=0;
         string label=trial<0?"play":"trial-"+trial;
@@ -261,6 +264,24 @@ public partial class Digger {
                 bool shoot=false;
                 if(x>=0){
                     int absent=missing;
+                    if(SaveBoards && held==0 && remaining>=10 && Math.Abs(x-160)<=6 && Math.Abs(y-187)<=5 &&
+                       (previousGems<0 || (absent>=10 && remaining>previousGems+8))){
+                        string path=Path.Combine(folder,"board-"+(++board)+".gz");
+                        Core.SavePractice(path);
+                        File.AppendAllText(Path.Combine(folder,"starts.csv"),string.Join(",",board,t,x,y,remaining,Points())+Environment.NewLine);
+                    }
+                    if(SaveEndings && held==0 && absent>=10 && remaining>=1 && remaining<=3 &&
+                       Math.Abs(x-160)<=6 && Math.Abs(y-187)<=5 && reading>=0){
+                        var cells=new List<int>();
+                        for(int g=0;g<150;g++)if(gems[g])cells.Add(g);
+                        string key=string.Join("-",cells);
+                        if(endings.Add(key)){
+                            string file="ending-"+key+".gz";
+                            Core.SavePractice(Path.Combine(folder,file));
+                            File.AppendAllText(Path.Combine(folder,"starts.csv"),string.Join(",",0,t,x,y,remaining,reading,file)+Environment.NewLine);
+                        }
+                    }
+                    previousGems=remaining;
                     missing=0;decisions++;
                     if(first<0){first=remaining;if(view==null)Core.Save(Path.Combine(folder,label+"-start.png"));}
                     int stable=Math.Max(remaining,Math.Max(prev,older));
@@ -273,7 +294,7 @@ public partial class Digger {
                     bool ready=fireWait<=0;
                     int axis=heading%2==0?Math.Abs(x-20-Col(x)*20):Math.Abs(y-25-Row(y)*18);
                     if(layered){
-                        if(SafeDescent || Guard || EarlyTurns || ShaftOnly || GroupEscape || RiskEstimate!=null)Track(t);
+                        if(AimLast || SafeDescent || Guard || EarlyTurns || ShaftOnly || GroupEscape || RiskEstimate!=null)Track(t);
                         if(FallingPath)NoteBag(here,t);
                         Strategy(here,t,ready);
                         if(memory!=null && plan.aim==Aim.Emerald)memory.target=plan.target;
@@ -321,6 +342,40 @@ public partial class Digger {
             if(watch)bot.view=new FrameWindow("Digger | AI Games");
             bot.Tick(500+delay);if(bot.closed)return;
             bot.Hold(32);bot.Tick(6);bot.Hold(0);bot.Tick(65);
+            if(!string.IsNullOrEmpty(LoadBoard)){
+                Core.LoadPractice(LoadBoard);
+                // The first presented image after unserialization may still
+                // be from startup. Do not feed stale pixels to the planner.
+                bot.Tick(4);
+                bot.Read();
+                string meta=Path.Combine(Path.GetDirectoryName(LoadBoard),"starts.csv");
+                if(File.Exists(meta)){
+                    bool found=false;
+                    foreach(string line in File.ReadLines(meta)){
+                        var a=line.Split(',');
+                        if((a.Length>6?a[6]:"board-"+a[0]+".gz")!=Path.GetFileName(LoadBoard))continue;
+                        found=true;
+                        if(bot.remaining!=int.Parse(a[4]) || bot.Points()!=int.Parse(a[5]) ||
+                            Math.Abs(bot.x-int.Parse(a[2]))>6 || Math.Abs(bot.y-int.Parse(a[3]))>6)
+                            throw new InvalidDataException("Stale or mismatched practice board");
+                    }
+                    if(!found)throw new InvalidDataException("Missing practice start");
+                }
+            }
+            if(LaneTest){
+                if(bot.remaining!=1 || !bot.gems[29])throw new InvalidDataException("Expected final corner gem");
+                Core.Snapshot();
+                int[] columns={-1,7,8,9,10,11,12,13,14};
+                string result=Path.Combine(folder,"lanes.csv");
+                File.WriteAllText(result,"trial,column,points"+Environment.NewLine);
+                for(int trial=0;trial<2*columns.Length;trial++){
+                    Core.Restore();Core.Copy(bot.pixels);
+                    FinishColumn=columns[trial<columns.Length?trial:columns.Length*2-1-trial];
+                    int points=bot.Play(frames,best,trial);
+                    File.AppendAllText(result,string.Join(",",trial,FinishColumn,points)+Environment.NewLine);
+                }
+                return;
+            }
             if(trials==0){bot.Play(frames,best,-1);return;}
             Core.Snapshot();
             var rng=new Random(seed);

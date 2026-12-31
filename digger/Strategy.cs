@@ -51,7 +51,8 @@ public partial class Digger {
         }
     }
     RouteMemory memory;
-    public static bool FallingPath,SafeDescent,Guard,EarlyTurns,ShaftOnly,GroupEscape;
+    public static int FinishColumn=-1;
+    public static bool EarlyCorner,AimLast,FallingPath,SafeDescent,Guard,EarlyTurns,ShaftOnly,GroupEscape;
     readonly int[] fallingUntil=new int[150];
     int pathTime;
     void NoteBag(int cell,int now){
@@ -256,6 +257,15 @@ public partial class Digger {
         if(item>=0 && !At(item)){Select(Aim.Gold,item,now,"gold_visible",90);return;}
         if(plan.aim==Aim.Escape && now<plan.started+9 && here!=plan.target)return;
         if(DropPlan(here,now,false))return;
+        // Take the gem under the enemy entrance during a clear approach,
+        // before a respawn forces a long crossing of open tunnels.
+        const int corner=29;
+        if(EarlyCorner && ready && remaining>3 && gems[corner] && Dist(here,corner)<=5 &&
+           Crowd(corner,3)==0 && blocked<4 && (memory==null || memory.failed[corner]==0)){
+            if(plan.aim!=Aim.Emerald || plan.target!=corner || now>=plan.until)
+                Select(Aim.Emerald,corner,now,"clear_corner",75);
+            return;
+        }
         if(plan.aim==Aim.Emerald && now<plan.until && gems[plan.target] && Danger(plan.target)<32 && blocked<6)return;
         string why=plan.aim==Aim.None?"start":now>=plan.until?"timeout":blocked>=6?"blocked":
             plan.aim==Aim.Emerald && !gems[plan.target]?"gem_gone":"replan";
@@ -292,7 +302,7 @@ public partial class Digger {
         if((Guard || ShaftOnly) && reason=="falling_bag")return escapeDir;
         if(plan.aim==Aim.Shoot){
             int dir=goal/15==here/15?(goal>here?0:2):(goal>here?3:1);
-            if(dir==heading && (!Guard || moving==dir) && CanShoot() && ClearShot(here,goal)){
+            if(dir==heading && (!(Guard || (AimLast && remaining<=3)) || moving==dir) && CanShoot() && ClearShot(here,goal)){
                 fire=true;plan.phase=Phase.Trigger;return dir;
             }
             return aligned || dir%2==heading%2?dir:heading;
@@ -322,6 +332,15 @@ public partial class Digger {
             }
         }
         if(brain!=null && plan.aim==Aim.Emerald && blocked<4)return Predict(here);
+        if(FinishColumn>=0 && plan.aim==Aim.Emerald && goal==29 && remaining==1 &&
+           here/15>=3 && Dist(here,goal)>3 && blocked<4){
+            int lane=15*(here/15)+FinishColumn;
+            int way=here%15==FinishColumn?lane-15:lane;
+            if(!bags[way] && FallCost(way)==0 && Danger(way)<24){
+                reason="finish_lane";
+                return PathStep(here,way);
+            }
+        }
         return PathStep(here,goal);
     }
 }
