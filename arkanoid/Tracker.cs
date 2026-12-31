@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 
 // Coordinates are in the 640x400 DOSBox client, positive Y downwards.
 public sealed class Tracker {
-    readonly int[] pixels = new int[640*400];
+    int[] pixels = new int[640*400];
     public int X=-1,Y=-1,Paddle=-1,Target=-1,Hits,Direction;
     public double VX,VY;
     int prevX,prevY,peak;
@@ -23,7 +23,7 @@ public sealed class Tracker {
         int row=i/11, col=i%11;
         return ((row==6 || row==14) && col>=3) || (row==10 && col<8);
     }
-    readonly bool[] trainingWalls=new bool[165];
+    bool[] trainingWalls=new bool[165];
     bool Wall(int i){return Practice?trainingWalls[i]:glyph==RoundThreeGlyph && Fixed(i);}
     bool ClearShot(int x){
         if(x<82 || x>=432 || (x-82)%32>=30)return false;
@@ -49,8 +49,8 @@ public sealed class Tracker {
         }
         return aim;
     }
-    readonly bool[] cells=new bool[165],occupied=new bool[165];
-    readonly int[] missing=new int[165];
+    bool[] cells=new bool[165],occupied=new bool[165];
+    int[] missing=new int[165];
     public string Layout {
         get {
             char[] map=new char[occupied.Length];
@@ -234,6 +234,16 @@ public sealed class Tracker {
         try { Marshal.Copy(data.Scan0,pixels,0,pixels.Length); }
         finally { b.UnlockBits(data); }
         Analyze(ms);
+    }
+    internal Tracker Fork(){
+        var t=(Tracker)MemberwiseClone();
+        t.pixels=(int[])pixels.Clone();
+        t.trainingWalls=(bool[])trainingWalls.Clone();
+        t.cells=(bool[])cells.Clone();
+        t.occupied=(bool[])occupied.Clone();
+        t.missing=(int[])missing.Clone();
+        t.columns=(int[])columns.Clone();
+        return t;
     }
     internal int[] FramePixels {get{return pixels;}}
     internal void Analyze(long ms){

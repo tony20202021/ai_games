@@ -81,7 +81,7 @@ public static class Core {
     }
     public static void Press(int code,bool down){keys[code]=down;key((byte)(down?1:0),code,0,0);}
     public static void Run(){retro_run();if(quit)throw new Exception("Core requested shutdown");}
-    public static void Close(){retro_unload_game();retro_deinit();Marshal.FreeHGlobal(state);Marshal.FreeHGlobal(folder);Marshal.FreeHGlobal(cycles);}
+    public static void Close(){retro_unload_game();retro_deinit();Marshal.FreeHGlobal(branch);Marshal.FreeHGlobal(state);Marshal.FreeHGlobal(folder);Marshal.FreeHGlobal(cycles);}
     public static void Copy(int[] buffer){
         if(width==0)return;
         if(width==320 && height==200){
@@ -117,6 +117,24 @@ public static class Core {
         if(state!=IntPtr.Zero)Marshal.FreeHGlobal(state);
         state=Marshal.AllocHGlobal((int)size);
         if(retro_serialize(state,size)==0)throw new Exception("Unable to save state");
+    }
+    static IntPtr branch;
+    static long branchSize;
+    static bool[] branchKeys;
+    public static void CaptureDecision(){
+        branchSize=retro_serialize_size();
+        if(branchSize<=0 || branchSize>256*1024*1024)throw new Exception("Invalid branch size");
+        Marshal.FreeHGlobal(branch);
+        branch=IntPtr.Zero;
+        branch=Marshal.AllocHGlobal((int)branchSize);
+        if(retro_serialize(branch,branchSize)==0)throw new Exception("Could not save decision");
+        branchKeys=(bool[])keys.Clone();
+    }
+    public static void RestoreDecision(){
+        for(int i=0;i<keys.Length;i++) if(keys[i])Press(i,false);
+        Run();
+        if(retro_unserialize(branch,branchSize)==0)throw new Exception("Could not restore decision");
+        Array.Copy(branchKeys,keys,keys.Length);
     }
     public static void Restore(){
         for(int i=0;i<keys.Length;i++) if(keys[i])Press(i,false);
