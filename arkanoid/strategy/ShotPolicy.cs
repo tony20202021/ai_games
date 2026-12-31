@@ -165,7 +165,16 @@ public sealed class ShotPolicy {
         double rate=Math.Min(0.02/shots.Count,0.15/Math.Max(1,Math.Sqrt(norm)));
         using(var w=new BinaryWriter(File.Create(file+".tmp")))
             for(int j=0;j<N;j++) w.Write(weights[j]+rate*update[j]);
-        if(File.Exists(file)) File.Replace(file+".tmp",file,null);
-        else File.Move(file+".tmp",file);
+        for(int retry=0;;retry++){
+            try{
+                if(File.Exists(file)) File.Replace(file+".tmp",file,null);
+                else File.Move(file+".tmp",file);
+                break;
+            }catch(IOException ex){
+                int code=ex.HResult & 65535;
+                if(retry>=5 || (code!=32 && code!=33))throw;
+                System.Threading.Thread.Sleep(50*(retry+1));
+            }
+        }
     }
 }

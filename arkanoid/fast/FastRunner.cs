@@ -21,26 +21,26 @@ public static class FastRunner {
         throw new Exception("Round not detected");
     }
     // Capture a genuine round transition, with no keyboard input latched.
-    static void ReachStairs(string folder,string weights,string opener){
+    static void ReachRound(string folder,string weights,string opener,int round){
         var policy=new Policy();policy.Load(weights);
-        int[] starts={34,38,11,8,2,21,5,17};
+        int[] starts=round==3?new[]{36,34,11,38,5,8,2,21}:new[]{34,38,11,8,2,21,5,17};
         foreach(int start in starts){
             Core.Restore();
             var shot=new ShotPolicy(opener,false,1);
             Tracker t=StartRound(start);
             int held=0;bool fire=false;long due=0;
-            for(int frame=2;frame<Core.Fps*60;frame+=2){
+            for(int frame=2;frame<Core.Fps*(round==3?180:60);frame+=2){
                 Tick(2);
                 long ms=(long)Math.Round(frame*1000/Core.Fps);
                 Core.Copy(t.FramePixels);t.Analyze(ms);
-                if(t.Reserves<4) break;
-                if(t.NextRound && t.Bricks==66 && t.Round==2){
+                if(t.Reserves<(round==3?1:4)) break;
+                if(t.NextRound && t.Round==round && (round==3?t.Bricks==42 && t.Permanent==24:t.Bricks==66)){
                     if(held!=0)Core.Press(held<0?276:275,false);
                     if(fire)Core.Press(32,false);
                     Tick(3);
-                    Core.Save(Path.Combine(folder,"round2.png"));
+                    Core.Save(Path.Combine(folder,"round"+round+".png"));
                     Core.Snapshot();
-                    Console.WriteLine("Captured round 2 after {0} ms, start {1}",ms,start);
+                    Console.WriteLine("Captured round {0} after {1} ms, start {2}",round,ms,start);
                     return;
                 }
                 int action=policy.Choose(t.X,t.Y,t.VX,t.VY,t.Paddle);
@@ -58,35 +58,36 @@ public static class FastRunner {
                 }
             }
         }
-        throw new Exception("Could not reach round two with full reserves");
+        throw new Exception("Could not reach round "+round);
     }
-    static Tracker StairStart(int seed){
+    static Tracker BoardStart(int seed,int round){
         Core.Restore();
-        var t=new Tracker();
-        Core.Copy(t.FramePixels);t.Analyze(0);
-        // The first presented frame after a restore can still belong to the previous game.
-        for(int i=0;i<12 && (!t.Active || t.Layout[22]!='1' || t.Layout[32]!='0');i++){
-            Core.Run();t=new Tracker();Core.Copy(t.FramePixels);t.Analyze(0);
+        Tracker t=null;
+        for(int i=0;i<60;i++){
+            t=new Tracker{Resume=round==3};
+            Core.Copy(t.FramePixels);t.Analyze(0);
+            if(t.Active && (round==3?t.Round==3 && t.Permanent==24 && t.Bricks==42:
+                t.Bricks==66 && t.Layout[22]=='1' && t.Layout[32]=='0'))break;
+            Core.Run();t=null;
         }
-        if(!t.Active || t.Bricks!=66 || t.Layout[22]!='1' || t.Layout[32]!='0')
-            throw new Exception("Invalid second round snapshot");
-        t.Round=2;
+        if(t==null)throw new Exception("Invalid snapshot for round "+round);
+        t.Round=round;
         for(int i=0;i<120;i++){
             if(t.Y>=339)break;
             Core.Run();Core.Copy(t.FramePixels);t.Analyze(0);
         }
         if(t.Y<339)throw new Exception("Missing ball on serve");
-        int arrow=seed%2==0?275:276;
-        Core.Press(arrow,true);Tick(2+(seed/2)%10);Core.Press(arrow,false);
+        int arrow=round==3?276:seed%2==0?275:276;
+        Core.Press(arrow,true);Tick(round==3?2+seed%32:2+(seed/2)%10);Core.Press(arrow,false);
         Core.Press(32,true);Tick(2);Core.Press(32,false);
         // Ignore the paddle movement before launch when estimating ball velocity.
-        t=new Tracker();
+        t=new Tracker{Resume=round==3};
         Core.Copy(t.FramePixels);t.Analyze(0);
-        if(!t.Active)throw new Exception("Invalid second round serve");
-        t.Round=2;
+        if(!t.Active || (round==3 && (t.Round!=3 || t.Bricks!=42)))throw new Exception("Invalid serve");
+        t.Round=round;
         return t;
     }
-    public static void Batch(string local,string folder,string weights,string shots,string mode,int episodes,int seconds,int seed,int step,string opener=null,string reference=null){
+    public static void Batch(string local,string folder,string weights,string shots,string mode,int episodes,int seconds,int seed,int step,string opener=null,string reference=null,int board=2,int train=0){
         CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
         Core.Start(local);
         try{
@@ -96,15 +97,18 @@ public static class FastRunner {
             string csv=Path.Combine(folder,"scores.csv");
             File.WriteAllText(csv,"Episode,Reward,Lost,Removed,Round,Returns,Seconds,WallMs,Updates,AboveMs,Choices,Seed\n");
             if(!String.IsNullOrEmpty(opener)){
-                ReachStairs(folder,weights,opener);
+                ReachRound(folder,weights,opener,board);
+                string header=File.ReadAllText(csv);
+                for(int e=1;e<=train;e++)
+                    Play(folder,weights,shots,"TrainStrategy",e,seconds,seed+episodes+e-1,step,csv,board);
                 foreach(string model in new[]{"reference","candidate"}){
                     string output=Path.Combine(folder,model);
                     Directory.CreateDirectory(output);
                     string table=Path.Combine(output,"scores.csv");
-                    File.Copy(csv,table);
+                    File.WriteAllText(table,header);
                     Console.WriteLine(model);
                     for(int e=1;e<=episodes;e++)
-                        Play(output,weights,model=="reference"?reference:shots,"Strategy",e,seconds,seed+e-1,step,table,true);
+                        Play(output,weights,model=="reference"?reference:shots,"Strategy",e,seconds,seed+e-1,step,table,board);
                 }
                 return;
             }
@@ -114,13 +118,13 @@ public static class FastRunner {
             }
         }finally{Core.Close();}
     }
-    static void Play(string folder,string weights,string shots,string mode,int episode,int seconds,int seed,int step,string csv,bool stairs=false){
+    static void Play(string folder,string weights,string shots,string mode,int episode,int seconds,int seed,int step,string csv,int board=1){
         bool learn=mode=="Learn"||mode=="FineTune", strategy=mode=="Strategy"||mode=="TrainStrategy";
         var policy=new Policy();policy.Load(weights);
         var shot=strategy?new ShotPolicy(shots,mode=="TrainStrategy",seed):null;
-        var t=stairs?StairStart(seed):StartRound(seed);
+        var t=board==1?StartRound(seed):BoardStart(seed,board);
         double fps=Core.Fps;
-        int direction=0,removed=0,lives=4,lost=0,reward=0,updates=0;
+        int direction=0,removed=0,lives=t.Reserves,lost=0,reward=0,updates=0;
         bool pressed=false;
         long due=0,ms=0;
         var timer=Stopwatch.StartNew();

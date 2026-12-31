@@ -4,11 +4,15 @@ param(
     [ValidateRange(0,2000000000)][int]$Seed=1,
     [ValidateRange(1,4)][int]$Step=2,
     [ValidateSet('Learn','FineTune','Evaluate','Strategy','TrainStrategy')][string]$Mode='Evaluate',
+    [switch]$ColdStart,[switch]$CompareThird,[ValidateRange(0,1000)][int]$Train=0,
     [switch]$CompareStairs,[string]$ModelPath,[string]$ShotWeights,[string]$Folder
 )
 $ErrorActionPreference='Stop'
 if (![Environment]::Is64BitProcess) {throw 'Use 64-bit Windows PowerShell'}
-if ($CompareStairs -and $Mode -ne "Strategy") {throw "Use -CompareStairs with -Mode Strategy"}
+if ($ColdStart -and (!$Train -or $ShotWeights)) {throw "Use -ColdStart with -Train and without -ShotWeights"}
+if ($CompareThird -and $CompareStairs) {throw "Select one board"}
+if ($Train -and (!$CompareThird -or $Episodes+$Train -gt 32)) {throw "Use -CompareThird and at most 32 total starts"}
+if (($CompareThird -or $CompareStairs) -and $Mode -ne "Strategy") {throw "Use board comparisons with -Mode Strategy"}
 $root=Split-Path $PSScriptRoot -Parent
 $local="$PSScriptRoot\local"
 $dll="$local\dosbox_pure_libretro.dll"
@@ -34,14 +38,18 @@ $dir=New-Item -ItemType Directory -Path $Folder
 $folder=$dir.FullName
 "Results: $folder"
 if (!$ModelPath) {$ModelPath="$root\rl.bin"}
+if ($Train -and !$ShotWeights) {$ShotWeights="$root\results\curriculum\candidate.bin"}
 if (!$ShotWeights) {$ShotWeights="$root\strategy\shots.bin"}
 Copy-Item -LiteralPath $ModelPath -Destination "$folder\weights.bin"
-if ($Mode -like '*Strategy') {Copy-Item -LiteralPath $ShotWeights -Destination "$folder\shots.bin"}
+if ($ColdStart) {[IO.File]::WriteAllBytes("$folder\shots.bin",(New-Object byte[] (24*8)))}
+elseif ($Mode -like '*Strategy') {Copy-Item -LiteralPath $ShotWeights -Destination "$folder\shots.bin"}
 Add-Type -Path "$PSScriptRoot\Core.cs","$PSScriptRoot\FastRunner.cs","$root\Tracker.cs","$root\Policy.cs","$root\strategy\ShotPolicy.cs" -ReferencedAssemblies System.Drawing
 $opener=$null
 $refModel=$null
-if ($CompareStairs) {
+$board=2
+if ($CompareThird) {$board=3}
+if ($CompareStairs -or $CompareThird) {
     $opener="$root\results\curriculum\candidate.bin"
     $refModel=$opener
 }
-[FastRunner]::Batch($local,$folder,"$folder\weights.bin","$folder\shots.bin",$Mode,$Episodes,$Seconds,$Seed,$Step,$opener,$refModel)
+[FastRunner]::Batch($local,$folder,"$folder\weights.bin","$folder\shots.bin",$Mode,$Episodes,$Seconds,$Seed,$Step,$opener,$refModel,$board,$Train)
