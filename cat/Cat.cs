@@ -192,6 +192,7 @@ public partial class Cat {
             double score;
             int action=neural.Choose(x,y,dx,vertical,out score);
             if(score>=.35)learned=action;
+            if(OnlineWindows && trialKey<0)learned=BeginWindowTrial(dx,vertical,action);
         }
         if(learned>=0){
             jumpKey=learned;jumpUntil=Core.Frames+24;
@@ -244,6 +245,7 @@ public partial class Cat {
             if(walk<0 || walk>120 || jump<0 || jump>240)throw new FormatException("Invalid opening");
         }
         Step(60);Step(5,32);Step(60);
+        if(OnlineWindows)BeginLearning();
         long start=Core.Frames,phase=start;
         int[] walks={walk,17,14,17},jumps={jump,100,90,125};
         long lastWindow=-500;
@@ -255,6 +257,7 @@ public partial class Cat {
             log.WriteLine("frame,scene,x,y,windows,keys");
             while(!stopped && (view!=null || Core.Frames-start<frames)){
                 string scene=Observe(pixels);
+                if(OnlineWindows)LearnOutcome(scene);
                 int t=(int)(Core.Frames-phase);
                 if(scene!=last){
                     ResetEvasion();
@@ -316,7 +319,7 @@ public partial class Cat {
                 }
                 if(AvoidHound && (scene=="street" || HasBroom(scene))){
                     var adjusted=EvadeIfNeeded(keys,scene=="street");
-                    if(adjusted!=keys){ticks=6;keys=adjusted;}
+                    if(adjusted!=keys){ticks=scene=="street"?EscapeTicks():6;keys=adjusted;}
                 }
                 log.WriteLine(string.Join(",",Core.Frames-start,scene,x,y,windows,string.Join("+",keys)));
                 if(view==null && t==0 && scene!="other" && (!Compact || scene!="street"))Save(scene+"-"+(Core.Frames-start));

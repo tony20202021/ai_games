@@ -6,6 +6,17 @@ public sealed class WindowNet {
     const string Version="AlleyCatWindow-1-12-10-9";
     readonly ActionValues net=new ActionValues(12,10,9,821);
     public void Load(string path){ net.Load(path,Version); }
+    public void Save(string path){net.Save(path,Version);}
+    public double Reinforce(int x,int y,int dx,int dy,int key,bool win,out double before){
+        var input=Features(x,y,dx,dy);
+        int a=dx<0?Reflect(key):key;
+        var target=net.Predict(input);
+        before=target[a];
+        // Unplayed actions have zero residual. The observed reward updates only the chosen output and shared hidden layer.
+        target[a]=win?1:0;
+        net.Predict(input,target,.008);
+        return net.Predict(input)[a];
+    }
     public static void Target(int x,int y,int windows,out int dx,out int dy){
         int best=int.MaxValue;dx=dy=0;
         for(int w=0;w<12;w++)if((windows&(1<<w))!=0){

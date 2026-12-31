@@ -1,6 +1,6 @@
 $ErrorActionPreference='Stop'
 $shared=Join-Path $PSScriptRoot '..\shared'
-Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Cat.cs","$PSScriptRoot\Practice.cs","$PSScriptRoot\RoomStudy.cs","$PSScriptRoot\Tank.cs","$PSScriptRoot\Motion.cs","$PSScriptRoot\Bird.cs","$PSScriptRoot\Hearts.cs","$PSScriptRoot\Windows.cs","$PSScriptRoot\Dogs.cs","$PSScriptRoot\Series.cs","$PSScriptRoot\Shelf.cs","$PSScriptRoot\ShelfRoute.cs","$PSScriptRoot\Maneuvers.cs","$PSScriptRoot\Tracks.cs","$PSScriptRoot\Bins.cs","$PSScriptRoot\StreetStudy.cs","$PSScriptRoot\WindowNet.cs","$shared\ActionValues.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
+Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Cat.cs","$PSScriptRoot\Practice.cs","$PSScriptRoot\RoomStudy.cs","$PSScriptRoot\Tank.cs","$PSScriptRoot\Motion.cs","$PSScriptRoot\Bird.cs","$PSScriptRoot\Hearts.cs","$PSScriptRoot\Windows.cs","$PSScriptRoot\Dogs.cs","$PSScriptRoot\Series.cs","$PSScriptRoot\Shelf.cs","$PSScriptRoot\ShelfRoute.cs","$PSScriptRoot\Maneuvers.cs","$PSScriptRoot\Tracks.cs","$PSScriptRoot\Bins.cs","$PSScriptRoot\StreetStudy.cs","$PSScriptRoot\WindowNet.cs","$PSScriptRoot\Online.cs","$shared\ActionValues.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 $agent=[Cat]::new()
 $frames=@{bonus='bonus';'tank\fade-a'='aquarium';'tank\fade-b'='aquarium';'top-layout'='shelf';'top-shelf'='shelf';'maneuvers\mouse'='street';'maneuvers\rope-cat'='street';'maneuvers\4-744'='bird';'maneuvers\4-780'='bird';'maneuvers\4-840'='bird';'maneuvers\7-342'='street';'maneuvers\edge-1000'='street';'maneuvers\walk-28-108'='street';'maneuvers\walk-20-108'='street';'maneuvers\window-3849'='street';'maneuvers\3-60'='bird';'maneuvers\3-168'='bird';'dogs\dogs-6666'='dogs';'dogs\dogs-8520'='dogs';climber='shelf';'idle-shelf'='shelf';'upper-heart'='hearts';'dogs\start'='dogs';'dogs\probe-1800'='dogs';'dogs\after-0'='dogs';'dogs\after-1'='dogs';dogs='dogs';dogs2='dogs';jump='street';fall='street';upper='street';ground='street';low='hearts';pair='hearts';shelf='shelf';'flight-15'='bird';'flight-45'='bird';released='bird';bird='bird';'tank\magenta'='aquarium';'tank\blue'='aquarium';street='street';climb='street';fishbowl='fishbowl';aquarium='aquarium';cheese='cheese';'first\sample-12100'='hearts';'first\other-13204'='bonus';'first\other-11960'='tally'}
@@ -140,3 +140,10 @@ try{
     if([IO.File]::ReadAllText($temp).Trim().Replace("`r","") -ne [IO.File]::ReadAllText("$routes\routes.csv").Trim().Replace("`r","")){throw 'Movement fit regression'}
 }finally{Remove-Item -LiteralPath $temp}
 'Shelf movement examples reproduced'
+$net.Load("$dir\tuned.net")
+$before=0.0
+$after=$net.Reinforce(140,204,-60,-140,5,$true,[ref]$before)
+if($after -le $before){throw 'Successful command should gain weight'}
+$after=$net.Reinforce(500,204,60,-140,6,$false,[ref]$before)
+if($after -ge $before){throw 'Failed command should lose weight'}
+'Online credit assignment passed'

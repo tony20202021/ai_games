@@ -5,6 +5,7 @@ public partial class Cat {
     long evadeUntil,previousTick;
     int previousHound=-1,escapeKey,wallSide;
     long prepareUntil;
+    bool incoming;
     public void ResetEvasion(){
         previousHound=-1;evadeUntil=prepareUntil=0;wallSide=0;
     }
@@ -21,13 +22,19 @@ public partial class Cat {
         int cat=street?x:FloorCat;
         int edge=cat<0 || (street && y<350)?0:cat<58?1:cat>582?-1:0;
         if(wallSide==0 && edge!=0 && (HoundX-cat)*edge>0 && Math.Abs(HoundX-cat)<380){
-            wallSide=edge;prepareUntil=Core.Frames+120;
+            if(street && (edge>0?HoundX:640-HoundX)<=160){
+                escapeKey=edge>0?6:5;
+                evadeUntil=Core.Frames+60;previousHound=-1;
+                return directions[escapeKey];
+            }
+            wallSide=edge;prepareUntil=Core.Frames+120;incoming=false;
         }
         if(wallSide!=0){
             int d=wallSide>0?HoundX:640-HoundX;
             int closing=(last-HoundX)*wallSide;
+            if(last>=0 && closing>0)incoming=true;
             if(Core.Frames>=prepareUntil || (last>=0 && closing<0))wallSide=0;
-            else if(last>=0 && closing>0 && d<=(street?192:288)){
+            else if(incoming && (!street || prepareUntil-Core.Frames<=102) && d<=(street?192:288)){
                 escapeKey=wallSide>0?6:5;
                 evadeUntil=Core.Frames+60;previousHound=-1;wallSide=0;
                 return directions[escapeKey];
@@ -41,6 +48,10 @@ public partial class Cat {
         evadeUntil=Core.Frames+60;
         previousHound=-1;
         return directions[escapeKey];
+    }
+    int EscapeTicks(){
+        // Hold one uninterrupted key press while preparing at the edge.
+        return wallSide!=0 && prepareUntil-Core.Frames==120?18:6;
     }
     public int HoundX;
     public bool Fighting;
@@ -64,6 +75,38 @@ public partial class Cat {
         Fighting=maxBlack>=215;
         if(most<150 || Fighting)HoundX=-1;
     }
+    public static void SweepEscape(string local,string folder,string file,int rounds){
+        var b=new Cat{folder=folder};
+        Core.Start(local,"CAT.EXE",3000);
+        try{
+            b.Step(300);Core.LoadPractice(file);
+            using(var log=new StreamWriter(Path.Combine(folder,"delay.csv"))){
+                log.WriteLine("trial,delay,key,startX,dog,passed,fight,scene");
+                log.AutoFlush=true;
+                for(int trial=0;trial<rounds;trial++)for(int k=0;k<12;k++){
+                    if(File.Exists(Path.Combine(folder,"STOP")))return;
+                    Core.RestoreDecision();b.Step(2);
+                    string scene=b.Observe(b.pixels);b.ReadHound();
+                    int origin=b.x,dog=b.HoundX;
+                    if(scene!="street" || origin<0 || dog<0 || b.Fighting)throw new InvalidDataException("Expected dog approaching the cat");
+                    int side=origin<320?1:-1;
+                    int delay=Math.Max(0,((side==1?dog:640-dog)-192)/3);
+                    int idx=(k+trial*5)%12;
+                    delay=Math.Max(0,delay+new[]{-12,-6,0,6,12,18}[idx%6]);
+                    int key=idx>=6?1:side>0?6:5;
+                    if(delay>0)b.Step(delay,side>0?Left:Right);
+                    int passed=0;
+                    for(int t=0;t<132;t+=6){
+                        b.Step(6,t<60?directions[key]:directions[0]);
+                        scene=b.Observe(b.pixels);b.ReadHound();
+                        if(scene!="street" || b.Fighting)break;
+                        if(b.HoundX>=0 && b.x>=0 && b.y>180 && (b.x-b.HoundX)*side>24)passed=1;
+                    }
+                    log.WriteLine(string.Join(",",trial,delay,key,origin,dog,passed,b.Fighting?1:0,scene));
+                }
+            }
+        }finally{Core.Close();}
+    }
     public static void CompareEscape(string local,string folder,string file,int pairs){
         var b=new Cat{folder=folder};
         Core.Start(local,"CAT.EXE",3000);
@@ -84,13 +127,14 @@ public partial class Cat {
                     int side=origin<320?1:-1;
                     int[] jump=directions[side>0?6:5];
                     int launch=variant==0?0:-1,passed=0;
-                    for(int t=0;t<270;t+=6){
+                    for(int t=0;t<270;){
                         int[] cmd=t<60?jump:directions[0];
                         if(variant==1){
                             cmd=b.EvadeIfNeeded(launch<0?jump:directions[0],true);
                             if(launch<0 && (b.evadeUntil>Core.Frames || cmd==jump))launch=t;
                         }
-                        b.Step(6,cmd);
+                        int ticks=variant==1?b.EscapeTicks():6;
+                        b.Step(ticks,cmd);t+=ticks;
                         scene=b.Observe(b.pixels);b.ReadHound();
                         if(scene!="street" || b.Fighting)break;
                         if(b.HoundX>=0 && b.x>=0 && b.y>180 && (b.x-b.HoundX)*side>24)passed=1;
