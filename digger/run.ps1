@@ -72,6 +72,8 @@ param(
     [switch]$BagVeto,
     [switch]$CrowdRisk,
     [string]$RiskModel,
+    [string]$RiskChallenger,
+    [switch]$ChallengerFirst,
     [ValidateRange(0,1)][double]$RiskThreshold=0.18,
     [switch]$AutoStart,
     [ValidateRange(0,200)][int]$Cases=0,
@@ -267,16 +269,24 @@ if($InterceptPairs){
     if((!$RouteFile -and !$CrossFire) -or $StraightPairs -or $RoutePairs -or $BridgePairs){throw "Use InterceptPairs with RouteFile or CrossFire"}
     [Digger]::TestIntercept=$true
 }
+if($ChallengerFirst -and !$RiskChallenger){throw "Use ChallengerFirst with RiskChallenger"}
+if($RiskChallenger){
+    [Digger]::ChallengerFirst=[bool]$ChallengerFirst
+    if(!$RiskModel -or $StraightPairs -or $RoutePairs -or $BridgePairs -or $InterceptPairs -or $TwinPairs -or $RetreatTest -or $TimeShot -ge 0){throw "Compare two risk models alone"}
+    $other=(Resolve-Path -LiteralPath $RiskChallenger).Path
+    if([Risk]::UsesMotion($other) -ne [Digger]::MotionRisk){throw "Both risk models need the same feature set"}
+    [Digger]::RiskChallenger=[Risk]::FromFile($other)
+}
 if($TwinPairs){
     if($StraightPairs -or $RoutePairs -or $BridgePairs -or $InterceptPairs -or $RetreatTest -or $TimeShot -ge 0){throw "Use TwinPairs by itself"}
     [Digger]::TestTwin=$true
 }
-if($StraightPairs -or $RoutePairs -or $BridgePairs -or $InterceptPairs -or $TwinPairs){
+if($StraightPairs -or $RoutePairs -or $BridgePairs -or $InterceptPairs -or $TwinPairs -or $RiskChallenger){
     if($Watch -or $Trials -or $LaneTest -or $Cases -or $FinishCases -or $Neural -or $Direct -or ($StraightPairs -and $FinishStraight) -or
        $SaveBoards -or $SaveEndings -or $SaveRetries -or !$Review -or $Frames%3){
         throw 'Use pairs with Review and a multiple of three frames in a headless strategy run'
     }
-    [Digger]::PairedTrials=$StraightPairs+$RoutePairs+$BridgePairs+$InterceptPairs+$TwinPairs
+    [Digger]::PairedTrials=$StraightPairs+$RoutePairs+$BridgePairs+$InterceptPairs+$TwinPairs+[int][bool]$RiskChallenger
 }
 if($FinishCases){
     if($Cases -or $FinishStraight -or !$EarlyTurns -or $Watch -or $Direct -or $LaneTest -or $Trials){

@@ -437,6 +437,8 @@ public partial class Digger {
         return score;
     }
     int recordedShots;
+    public static Func<int[],double> RiskChallenger;
+    public static bool ChallengerFirst;
     public static bool TestBridge,TestIntercept;
     public static int PairedTrials;
     public static string PairRoute,PairBaseline;
@@ -445,11 +447,12 @@ public partial class Digger {
         Core.CaptureDecision();
         var initial=(int[])pixels.Clone();
         int oldTarget=FinishTarget;
+        var savedRisk=RiskEstimate;
         bool oldStraight=FinishStraight;
         using(var log=new StreamWriter(Path.Combine(folder,"comparison.csv"))){
             log.WriteLine("start,delay,order,variant,frames,points,shots");
             for(int i=0;i<PairedTrials;i++)for(int order=0;order<2;order++){
-                bool candidate=(i+order)%2==1;
+                bool candidate=((i+order)%2==1)!=ChallengerFirst;
                 if(PairRoute!=null){
                     ParseRoutes(new string[0]);
                     if(candidate)LoadRoutes(PairRoute);
@@ -457,6 +460,7 @@ public partial class Digger {
                 }else if(TestBridge)BridgeTurn=candidate;
                 else if(TestIntercept)Intercept=candidate;
                 else if(TestTwin)TwinGuard=candidate;
+                else if(RiskChallenger!=null)RiskEstimate=candidate?RiskChallenger:savedRisk;
                 else FinishStraight=candidate;
                 FinishTarget=oldTarget;
                 string name=candidate?"candidate":"rules";
@@ -471,6 +475,7 @@ public partial class Digger {
         }
         if(TestBridge)BridgeTurn=false;
         if(TestIntercept)Intercept=false;
+        RiskEstimate=savedRisk;
         if(TestTwin)TwinGuard=false;
         FinishStraight=oldStraight;FinishTarget=oldTarget;
     }

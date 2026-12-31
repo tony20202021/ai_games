@@ -1,6 +1,7 @@
-param([Parameter(Mandatory)][string]$Folder)
+param([switch]$Pixels,[Parameter(Mandatory)][string]$Folder)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path $Folder).Path
+if($Pixels -and !("Review" -as [type])){Add-Type -Path "$PSScriptRoot/Review.cs" -ReferencedAssemblies System.Drawing}
 # Compare logged observations before the commands from the same frame.
 # Equal columns do not guarantee identical pixels or emulator state.
 $report=foreach($group in Import-Csv "$root/comparison.csv"|Group-Object start){
@@ -22,7 +23,12 @@ $report=foreach($group in Import-Csv "$root/comparison.csv"|Group-Object start){
         }
     }
     $order=if($obs -ge 0 -and ($cmd -lt 0 -or $obs -le $cmd)){'observation'}elseif($cmd -ge 0){'action'}else{'equal'}
-    [pscustomobject]@{start=$start;first=$order;observation=$obs;command=$cmd;rules=$rule;candidate=$reason;change=$change;firstStraight=$straight}
+    $pixelTick=-1
+    if($Pixels){
+        $pixelTick=[Review]::FirstImageDifference("$root/$start-rules/play.frames.gz","$root/$start-candidate/play.frames.gz",[int]$group.Group[0].frames)
+        if($pixelTick -ge 0 -and ($cmd -lt 0 -or $pixelTick -le $cmd)){$order='observation'}
+    }
+    [pscustomobject]@{start=$start;first=$order;pixelsChecked=[int]$Pixels.IsPresent;firstPixel=$pixelTick;observation=$obs;command=$cmd;rules=$rule;candidate=$reason;change=$change;firstStraight=$straight}
 }
 $report|Export-Csv "$root/prefix.csv" -NoTypeInformation -Encoding ASCII
 $report|Format-Table -AutoSize

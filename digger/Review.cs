@@ -6,6 +6,18 @@ using System.Drawing;
 using System.Drawing.Imaging;
 
 public static class Review {
+    public static int FirstImageDifference(string left,string right,int ticks){
+        var a=new byte[320*200];
+        var b=new byte[a.Length];
+        using(var l=new GZipStream(File.OpenRead(left),CompressionMode.Decompress))
+        using(var r=new GZipStream(File.OpenRead(right),CompressionMode.Decompress)){
+            for(int t=0;t<ticks;t+=3){
+                if(!ReadFrame(l,a) || !ReadFrame(r,b))throw new InvalidDataException("Short paired recording");
+                for(int i=0;i<a.Length;i++)if(a[i]!=b[i])return t;
+            }
+        }
+        return -1;
+    }
     public static int Grave(byte[] m){
         // A tombstone has two green vertical sides with a yellow base between them.
         for(int k=27*320+7;k<198*320-8;k++){

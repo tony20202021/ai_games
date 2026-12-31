@@ -1,4 +1,4 @@
-param([switch]$Motion,[Parameter(Mandatory)][string]$Runs,[Parameter(Mandatory)][string]$OutputFile)
+param([switch]$PlannerBaseline,[switch]$Motion,[Parameter(Mandatory)][string]$Runs,[Parameter(Mandatory)][string]$OutputFile)
 $ErrorActionPreference='Stop'
 $mode=$null
 $rows=foreach($name in $Runs.Split(',')){
@@ -15,6 +15,16 @@ $rows=foreach($name in $Runs.Split(',')){
         $results=@(Import-Csv "$($d.FullName)\branches.csv")
         $features=@(Import-Csv "$($d.FullName)\features.csv")
         if($features.Count -ne 4 -or $results.Count -ne 10){throw "Incomplete case $d"}
+        if($PlannerBaseline -and $origin.type -eq "advice"){
+            # The logged direction already includes the neural intervention.
+            $audit=Import-Csv "$($d.FullName)/advice.csv"
+            $prior=@($audit|Where-Object prior -eq 1)
+            $chosen=@($audit|Where-Object selected -eq 1)
+            if($prior.Count -ne 1 -or $chosen.Count -ne 1 -or $chosen[0].action -ne 'RULD'[[int]$origin.direction]){
+                throw "Invalid advice $d"
+            }
+            foreach($f in $features){$f.selected=[int]($f.direction -eq $prior[0].action)}
+        }
         if($Motion){$predictions=Import-Csv "$($d.FullName)\forecast.csv"}
         foreach($f in $features){
             $attempts=@($results|Where-Object {$_.action -eq $f.direction -and $_.fire -eq '0'})
