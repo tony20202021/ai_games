@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [ValidateRange(0,119)][int]$SearchTarget,
+    [switch]$LeftSearch,
     [switch]$SweepSearch,
     [string]$ExitModel,
     [switch]$OpenExit,
@@ -39,7 +40,10 @@ param(
     [switch]$ContinueCases,
     [switch]$HoldAdvice,
     [switch]$SafeDescent,
+    [switch]$LastGemFirst,
     [switch]$RetryProgress,
+    [switch]$LeadSweep,
+    [switch]$DipFinish,
     [switch]$PairFinish,
     [switch]$ChainGems,
     [switch]$TurnDelay,
@@ -81,7 +85,10 @@ $dir=if($Watch){Get-Item $local}else{New-Item -ItemType Directory $Folder}
 if(!$Policy){$Policy=if($Direct){"$PSScriptRoot\results\policy.txt"}else{"$PSScriptRoot\results\baseline.plan"}}
 Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Digger.cs","$PSScriptRoot\Scenes.cs","$PSScriptRoot\Strategy.cs","$PSScriptRoot\Risk.cs","$PSScriptRoot\Probe.cs","$PSScriptRoot\Review.cs","$shared\ActionValues.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
 if($Watch -and $Review){throw "Review is for headless runs"}
+[Digger]::LastGemFirst=[bool]$LastGemFirst
 [Digger]::RetryProgress=[bool]$RetryProgress
+[Digger]::LeadSweep=[bool]$LeadSweep
+[Digger]::DipFinish=[bool]$DipFinish
 [Digger]::PairFinish=[bool]$PairFinish
 [Digger]::ChainGems=[bool]$ChainGems
 if($RiskModel){
@@ -98,6 +105,10 @@ if($RiskModel){
 [Digger]::EarlyTurns=[bool]$EarlyTurns
 if(($SaveRetries -or $SaveEndings -or $SaveBoards -or $LoadBoard) -and ($Watch -or $Trials)){throw 'Use practice boards in a single headless run'}
 [Digger]::EarlyCorner=[bool]$EarlyCorner
+if($LeftSearch){
+    if($SweepSearch -or $WideSearch){throw 'Choose a single search direction'}
+    $SweepSearch=$true;[Digger]::LeftSearch=$true
+}
 if($SweepSearch){
     if($WideSearch){throw 'Choose a single search direction'}
     $RouteSearch=$true;[Digger]::SweepSearch=$true

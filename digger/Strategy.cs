@@ -70,14 +70,26 @@ public partial class Digger {
     public static int FollowShot;
     public static bool RouteSearch,FinishFew;
     static readonly Dictionary<int,List<int[]>> finishRoutes=new Dictionary<int,List<int[]>>();
+    static readonly Dictionary<string,int[]> clusterRoutes=new Dictionary<string,int[]>();
     public static void LoadRoutes(string path){
-        finishRoutes.Clear();
+        finishRoutes.Clear();clusterRoutes.Clear();
         foreach(string line in System.IO.File.ReadLines(path)){
             if(string.IsNullOrWhiteSpace(line))continue;
-            int[] a=Array.ConvertAll(line.Split(','),int.Parse);
-            if((a.Length!=4 && (a.Length!=5 || a[4]!=1)) || a[0]<0 || a[0]>=120 || a[0]%15<7 || a[1]<7 || a[1]>14 ||
+            var parts=line.Split('|');
+            int[] a=Array.ConvertAll(parts[0].Split(','),int.Parse);
+            if((a.Length!=4 && (a.Length!=5 || a[4]!=1)) || a[0]<0 || a[0]>=120 || a[0]%15<7 || a[1]<(a.Length==5?2:7) || a[1]>14 ||
                a[2]<a[0]/15+2 || a[2]>8 || a[3]<25 || a[3]>187)
                 throw new System.IO.InvalidDataException("Invalid route "+line);
+            if(parts.Length>1){
+                int[] cells=Array.ConvertAll(parts[1].Split('-'),int.Parse);
+                if(parts.Length!=2 || cells.Length>5 || Array.IndexOf(cells,a[0])<0)
+                    throw new System.IO.InvalidDataException("Invalid route cells "+line);
+                for(int j=0;j<cells.Length;j++)
+                    if(cells[j]<0 || cells[j]>=150 || (j>0 && cells[j]<=cells[j-1]))
+                        throw new System.IO.InvalidDataException("Expected sorted unique cells");
+                clusterRoutes.Add(string.Join("-",cells),a);
+                continue;
+            }
             List<int[]> options;
             if(!finishRoutes.TryGetValue(a[0],out options)){
                 options=new List<int[]>();finishRoutes.Add(a[0],options);
@@ -107,6 +119,7 @@ public partial class Digger {
     static int FinishLimit {get{return FinishCluster?5:FinishFew?2:1;}}
     readonly int[] routeAttempts=new int[150];
     public static bool AvoidRepeat;
+    public static bool LastGemFirst;
     public static bool RetryProgress;
     int routeGems;
     void ArmFinish(int now){
@@ -123,6 +136,12 @@ public partial class Digger {
         if(target<0)return;
         var choices=finishRoutes[target];
         int[] route=choices[Math.Min(routeAttempts[target],choices.Count-1)];
+        if(clusterRoutes.Count>0 && routeAttempts[target]==0){
+            var cells=new List<int>();
+            for(int i=0;i<150;i++)if(gems[i])cells.Add(i);
+            int[] matched;
+            if(clusterRoutes.TryGetValue(string.Join("-",cells),out matched) && matched[0]==target)route=matched;
+        }
         // A later bend cannot rescue a collision before the first crossing.
         if(AvoidRepeat && routeAttempts[target]>0 && FinishTarget==target && leg<2 &&
            remaining==routeGems && sweep==(route.Length==5)){
@@ -135,6 +154,7 @@ public partial class Digger {
         FinishTarget=target;routeColumn=route[1];exitY=25+18*route[2];openingShot=route[3];
         leg=0;routeStarted=now;
     }
+    public static bool DipFinish,LeadSweep;
     bool sweep;
     int routeColumn;
     int leg,exitY,openingShot,routeStarted;
@@ -146,11 +166,17 @@ public partial class Digger {
         int lane=20+routeColumn*20;
         if(leg==0 && (sweep || x>=291))leg=1;
         if(leg==1 && y<=exitY+8)leg=2;
-        if(leg==2 && (sweep?x>=lane-9:x<=lane+9))leg=3;
+        bool east=sweep && lane>=160;
+        int lead=LeadSweep && sweep?14:9;
+        if(leg==2 && (east?x>=lane-lead:x<=lane+lead))leg=3;
         if(leg==3 && y<=ty+8)leg=4;
-        int d=leg==0?0:leg==2?(sweep?0:2):leg==4?(x<tx?0:2):1;
+        if(DipFinish && sweep && FinishTarget==28 && leg==4 && gems[41] && !bags[26] &&
+           x>=225 && x<=237 && Math.Abs(y-43)<=4 && FallCost(41)==0)leg=6;
+        if(leg==6 && y>=51)leg=7;
+        if(leg==7 && x>=268)leg=8;
+        int d=leg==0?0:leg==2?(east?0:2):leg==4?(x<tx?0:2):leg==6?3:leg==7?0:1;
         if(leg==4 && Math.Abs(x-tx)<8)d=1;
-        if(ready && (d==1 || (sweep && d==0)) && moving==d && heading==d && y<=openingShot && CanShoot())fire=true;
+        if(ready && (d==1 || (sweep && d==(east?0:2))) && moving==d && heading==d && y<=openingShot && CanShoot())fire=true;
         reason="route_"+leg;
         return d;
     }
@@ -578,10 +604,11 @@ public partial class Digger {
         if(drop && now<plan.until && plan.phase!=Phase.Recover)return;
         if(plan.aim==Aim.Gold && gold[plan.target] && now<plan.until && !At(plan.target))return;
         if(DropPlan(here,now,true))return;
-        int item=FindGold(here,4);
+        bool finishFirst=LastGemFirst && remaining==1;
+        int item=finishFirst?-1:FindGold(here,4);
         if(item>=0 && !At(item)){Select(Aim.Gold,item,now,"gold_visible",90);return;}
         if(plan.aim==Aim.Escape && now<plan.started+9 && here!=plan.target)return;
-        if(DropPlan(here,now,false))return;
+        if(!finishFirst && DropPlan(here,now,false))return;
         // Take the gem under the enemy entrance during a clear approach,
         // before a respawn forces a long crossing of open tunnels.
         const int corner=29;

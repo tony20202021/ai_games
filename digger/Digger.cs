@@ -48,7 +48,7 @@ public partial class Digger {
     }
     public static bool RecordDecisions;
     public static int SearchTarget=-1;
-    public static bool SaveBoards,SaveEndings,SaveRetries,LaneTest,BendTest,ShotTest,WideSearch,SweepSearch;
+    public static bool SaveBoards,SaveEndings,SaveRetries,LaneTest,BendTest,ShotTest,WideSearch,SweepSearch,LeftSearch;
     public static string LoadBoard;
     int beforeAdvice;
     public static Action<Digger,int,bool,int> Examine;
@@ -485,7 +485,7 @@ public partial class Digger {
                     var routes=new List<int>();
                     foreach(int h in new[]{183,159,135})
                         for(int row=8;row>=FinishTarget/15+2;row--)
-                            for(int col=SweepSearch?9:WideSearch?7:11;col<=(SweepSearch?12:WideSearch?10:14);col++)routes.Add(h*150+row*15+col);
+                            for(int col=LeftSearch?2:SweepSearch?9:WideSearch?7:11;col<=(LeftSearch?5:SweepSearch?12:WideSearch?10:14);col++)routes.Add(h*150+row*15+col);
                     columns=routes.ToArray();
                 }
                 string result=Path.Combine(folder,"lanes.csv");

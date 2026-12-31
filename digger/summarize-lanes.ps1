@@ -17,6 +17,7 @@ $report=foreach($name in $Runs.Split(',')){
     foreach($row in $entries){
         $trial=[int]$row.trial
         $expected=if($row.initialGems){[int]$row.initialGems}else{1}
+        $oneAt=-1;$minimum=$expected;$lastTime=-100;$g1=$g2=$g3=150
         $start=-1;$next=-1;$respawns=0;$shots=0;$moves=0;$followed=0
         foreach($line in [IO.File]::ReadLines("$folder\trial-$trial.csv")){
             $a=$line.Split(',')
@@ -26,13 +27,25 @@ $report=foreach($name in $Runs.Split(',')){
                 $start=[int]$a[0]
             }
             if([int]$a[3] -ge 10 -and [Math]::Abs([int]$a[1]-160) -le 8 -and [Math]::Abs([int]$a[2]-187) -le 8){$next=[int]$a[0];break}
+            # Avoid counting a gem briefly hidden by another sprite.
+            if([int]$a[14] -eq 0){
+                $g=[int]$a[3]
+                if([int]$a[0]-$lastTime -gt 3){$g1=$g2=$g3=150}
+                $lastTime=[int]$a[0]
+                if($g -gt 0){
+                    $visible=[Math]::Max([Math]::Max($g,$g1),[Math]::Max($g2,$g3))
+                    $minimum=[Math]::Min($minimum,$visible)
+                    if($oneAt -lt 0 -and $visible -eq 1){$oneAt=$lastTime-9}
+                }else{$g=150}
+                $g3=$g2;$g2=$g1;$g1=$g
+            }
             if($a[10] -eq 'finish_lane'){$moves++}
             $respawns=[int]$a[14]
             if($a[10] -eq "follow_shot"){$followed++}
             $shots+=[int]$a[7]
         }
         if($start -lt 0){throw "No observations $name/$trial"}
-        [pscustomobject]@{series=$name;trial=$trial;column=$row.column;bend=if($bent){$row.bend}else{-1};first=$start;next=$next;beforeRespawns=$respawns;shots=$shots;laneDecisions=$moves;target=$row.target;initialGems=$expected;shotY=$row.shotY;sweep=[int]$row.sweep;follow=$row.follow;followDecisions=$followed;points=$row.points}
+        [pscustomobject]@{series=$name;trial=$trial;column=$row.column;bend=if($bent){$row.bend}else{-1};first=$start;next=$next;beforeRespawns=$respawns;shots=$shots;laneDecisions=$moves;target=$row.target;initialGems=$expected;shotY=$row.shotY;sweep=[int]$row.sweep;follow=$row.follow;followDecisions=$followed;points=$row.points;oneAt=$oneAt;removedBeforeRespawn=if($next -gt 0 -and $respawns -eq 0){$expected}else{$expected-$minimum}}
     }
 }
 $report|Export-Csv $OutputFile -NoTypeInformation -Encoding ASCII
