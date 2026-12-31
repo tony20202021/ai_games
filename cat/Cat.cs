@@ -95,6 +95,18 @@ public partial class Cat {
             int n=sums[k+3222]-sums[k+3210]-sums[k+12]+sums[k];
             if(n<=best)continue;
             int cx=i*2+12,cy=j*2+10;
+            // A mouse on a clothesline fits almost entirely between the line and the row 8 px above its centre.
+            if(cy<=146){
+                int line=8+64*(cy/64);
+                if(Math.Abs(cy-line)<=7){
+                    int lo=Math.Max(0,i-1),hi=Math.Min(320,i+14);
+                    int top=Math.Max(0,line/2-8),bottom=Math.Max(0,line/2-4);
+                    int above=sums[321*bottom+hi]-sums[321*bottom+lo]-sums[321*top+hi]+sums[321*top+lo];
+                    int below=sums[321*(line/2+10)+hi]-sums[321*(line/2+10)+lo]
+                        -sums[321*(line/2+6)+hi]+sums[321*(line/2+6)+lo];
+                    if(above<9 && below<9)continue;
+                }
+            }
             bool hole=false;
             for(int w=0;w<12;w++)if((windows&(1<<w))!=0 && Math.Abs(cx-80-w%4*160)<44 && Math.Abs(cy-64-w/4*64)<25)hole=true;
             if(hole)continue;
@@ -231,6 +243,7 @@ public partial class Cat {
         int[] walks={walk,17,14,17},jumps={jump,100,90,125};
         long lastWindow=-500;
         bool edge=false,binStart=false;
+        int[] pair=null;
         long lastEdge=-900;
         int dir=Right;string last="";int rooms=0,stuck=0,attempt=0;
         using(var log=new StreamWriter(Path.Combine(folder,"play.csv"))){
@@ -271,17 +284,20 @@ public partial class Cat {
                         int slot=attempt++%walks.Length;
                         walk=walks[slot];jump=jumps[slot];
                         binStart=UseBins && side!=0 && EdgeHold==0;
-                        if(binStart){walk=BinWalk(dir==Right,walk);jump=110;}
+                        pair=binStart && UsePairs?BinPair(dir==Right):null;
+                        if(binStart){walk=pair==null?BinWalk(dir==Right,walk):PairWalk(dir==Right,walk);jump=110;}
                         edge=EdgeHold>0 && side!=0;
                         if(edge){walk=EdgeHold;jump=54;}
                     }
                     if(edge && t<walk){keys=new[]{dir==Right?Left:Right};ticks=walk-t;}
                     else if(edge && t<walk+jump){keys=new[]{dir,Up};ticks=walk+jump-t;}
                     else if(t<walk){keys=new[]{dir};ticks=walk-t;}
+                    else if(Guide && pair!=null && t<walk+jump+186)keys=ClimbPair(pair,t-walk,jump);
                     else if(t<walk+jump){keys=new[]{Up};ticks=walk+jump-t;}
                     else if(Core.Frames<jumpUntil)keys=directions[jumpKey];
                     else if(Core.Frames<descendUntil)keys=new int[0];
                     else if(windows!=0 && y>=0 && y<210)keys=AimAtWindow(dir);
+                    else if(pair!=null && t<walk+jump+186)keys=new[]{pair[1]>pair[0]?Right:Left,Up};
                     else if(t<310){keys=new[]{dir,Up};ticks=binStart?6:12;}
                     else if(t<520){keys=new[]{Up};ticks=binStart?6:12;}
                     else keys=AimAtWindow((t/150)%2==0?Left:Right);

@@ -1,5 +1,26 @@
 public partial class Cat {
-    public static int Tracks;
+    public static int Tracks,RoomHold;
+    int wallKey,wallTicks;
+    int[] FromWall(int t,int[] normal){
+        if(t==0){wallKey=0;wallTicks=0;}
+        if(t>RoomHold+210 || wallKey<0)return normal;
+        ReadFloor();ReadHound();
+        if(Fighting || HoundX>=0){wallKey=-1;return normal;}
+        if(wallKey==0){
+            if(FloorCat<0){if(t>=36)wallKey=-1;return directions[0];}
+            wallKey=FloorCat>=320?4:3;
+        }
+        if(wallTicks>=RoomHold){
+            wallTicks+=6;
+            if(wallTicks<=RoomHold+90)return directions[wallKey==4?5:6];
+            wallKey=-1;return normal;
+        }
+        if(FloorCat<0 || (BroomX>=0 && System.Math.Abs(BroomX-FloorCat)<80)){
+            wallKey=-1;return normal;
+        }
+        if(wallKey==3?FloorCat<=56:FloorCat>=584)wallTicks+=6;
+        return directions[wallKey];
+    }
     public int BroomX,FloorCat,Prints;
     int running;
     public void ReadFloor(){

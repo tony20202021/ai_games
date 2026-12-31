@@ -1,4 +1,4 @@
-param([switch]$AvoidHound,[switch]$Evade,[switch]$TraceBins,[switch]$Dodge,[switch]$ValidateBins,[switch]$Route,[switch]$Landing,[switch]$NeuralWindows,[switch]$UseBins,[ValidateRange(0,180)][int]$EdgeHold=0,[switch]$TestBins,[ValidateRange(0,60)][int]$Tracks=0,[switch]$Maneuvers,[string]$Series,[string]$WindowBatch,[string]$ReplayDive,[switch]$CompareRoom,[ValidateSet("cheese","hearts","bird","shelf","dogs","street","aquarium")][string]$LearnRoom,[ValidateRange(0,10000)][int]$Rounds=6,[int]$Seed=481,[string]$Policies,[string]$Practice,[switch]$Compact,[switch]$Collect,[switch]$Watch,[switch]$Train,[ValidateRange(1,100)][int]$Trials=5,[ValidateRange(1,1000000)][int]$Frames=2400,[string]$Folder,[string]$Model)
+param([switch]$Guide,[switch]$UsePairs,[ValidateRange(0,240)][int]$RoomHold=0,[switch]$AvoidHound,[switch]$Evade,[switch]$TraceBins,[switch]$Dodge,[switch]$ValidateBins,[switch]$Route,[switch]$Landing,[switch]$NeuralWindows,[switch]$UseBins,[ValidateRange(0,180)][int]$EdgeHold=0,[switch]$TestBins,[ValidateRange(0,60)][int]$Tracks=0,[switch]$Maneuvers,[string]$Series,[string]$WindowBatch,[string]$ReplayDive,[switch]$CompareRoom,[ValidateSet("cheese","hearts","bird","shelf","dogs","street","aquarium")][string]$LearnRoom,[ValidateRange(0,10000)][int]$Rounds=6,[int]$Seed=481,[string]$Policies,[string]$Practice,[switch]$Compact,[switch]$Collect,[switch]$Watch,[switch]$Train,[ValidateRange(1,100)][int]$Trials=5,[ValidateRange(1,1000000)][int]$Frames=2400,[string]$Folder,[string]$Model)
 $ErrorActionPreference='Stop'
 if($Watch -and $Train){throw 'Use either -Watch or -Train'}
 $shared=Join-Path $PSScriptRoot '..\shared'
@@ -17,12 +17,16 @@ if(!$Model){$Model="$PSScriptRoot\results\opening.txt"}
 Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Cat.cs","$PSScriptRoot\Practice.cs","$PSScriptRoot\RoomStudy.cs","$PSScriptRoot\Tank.cs","$PSScriptRoot\Motion.cs","$PSScriptRoot\Bird.cs","$PSScriptRoot\Hearts.cs","$PSScriptRoot\Windows.cs","$PSScriptRoot\Dogs.cs","$PSScriptRoot\Series.cs","$PSScriptRoot\Shelf.cs","$PSScriptRoot\Maneuvers.cs","$PSScriptRoot\Tracks.cs","$PSScriptRoot\Bins.cs","$PSScriptRoot\StreetStudy.cs","$PSScriptRoot\WindowNet.cs","$shared\ActionValues.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
 Initialize-GameCore
 if($Collect -and ($Watch -or $Train)){throw "Collection requires headless play"}
+if($Guide){$UsePairs=$true}
+[Cat]::Guide=[bool]$Guide
+[Cat]::UsePairs=[bool]$UsePairs
 if($ValidateBins){$Route=$true}
 if($Landing -and $Route){throw "Choose one bin experiment"}
-if($TestBins){[Cat]::TestBins($local,$dir.FullName,$Trials,[bool]$Landing,[bool]$Route,[bool]$ValidateBins);return}
 if($NeuralWindows -or ($Watch -and !$PSBoundParameters.ContainsKey("NeuralWindows"))){[Cat]::WindowModel="$PSScriptRoot\results\window-net\windows.net"}
+if($RoomHold -and $Tracks){throw "Select either -Tracks or -RoomHold"}
+[Cat]::RoomHold=$RoomHold
 [Cat]::AvoidHound=[bool]$AvoidHound
-[Cat]::UseBins=[bool]$UseBins
+[Cat]::UseBins=$UseBins -or $UsePairs
 [Cat]::EdgeHold=$EdgeHold
 [Cat]::Tracks=$Tracks
 [Cat]::Collect=[bool]$Collect
@@ -32,6 +36,7 @@ if($ReplayDive -and (!$Practice -or $LearnRoom)){throw 'Use -ReplayDive with -Pr
 if($LearnRoom -and !$Practice -and !$Series){throw 'Use -LearnRoom with a local -Practice checkpoint'}
 if(!$Policies){$Policies="$PSScriptRoot\results\rooms"}
 [Cat]::Policies=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Policies)
+if($TestBins -and !$Practice){[Cat]::TestBins($local,$dir.FullName,$Trials,[bool]$Landing,[bool]$Route,[bool]$ValidateBins,"");return}
 if($Series){
     if($LearnRoom -notin 'hearts','cheese','shelf','bird' -or $Practice -or $WindowBatch -or $Train -or $Watch -or $Collect){throw 'Use -Series with -LearnRoom hearts, cheese, shelf or bird'}
     $files=foreach($name in $Series.Split(',')){
@@ -54,9 +59,10 @@ if($WindowBatch){
 }
 if(($Dodge -or $TraceBins -or $Evade) -and !$Practice){throw "Specify a street checkpoint"}
 if($Practice){
-    if($Train -or $Watch -or $Collect){throw 'Use practice on its own'}
+    if($Train -or $Watch -or ($Collect -and !$TestBins)){throw 'Use practice on its own'}
     $path=(Resolve-Path -LiteralPath $Practice).Path
     if(!$path.StartsWith("$PSScriptRoot\runs\",[StringComparison]::OrdinalIgnoreCase) -or $path -notlike '*.gz'){throw 'Only local training checkpoints under runs are supported'}
+    if($TestBins){[Cat]::TestBins($local,$dir.FullName,$Trials,[bool]$Landing,[bool]$Route,[bool]$ValidateBins,$path);return}
     if($Evade){[Cat]::Evade($local,$dir.FullName,$path,$Trials);return}
     if($TraceBins -or $Dodge){[Cat]::StreetStudy($local,$dir.FullName,$path,[bool]$Dodge);return}
     if($Maneuvers){[Cat]::Maneuvers($local,$dir.FullName,$path);return}

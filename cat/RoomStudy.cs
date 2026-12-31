@@ -48,6 +48,7 @@ public partial class Cat {
                 if(emptyFrames>=5)chasing=true;
                 if(chasing)return Pursue(cmd,policy[6],policy[7],policy[8]);
             }
+            if(RoomHold>0 && HasBroom(scene))return t==36?directions[0]:FromWall(t-42,cmd);
             if(Tracks>0 && HasBroom(scene))return t==36?directions[0]:LeaveTracks(t-42,cmd);
             return cmd;
         }
@@ -86,6 +87,7 @@ public partial class Cat {
             if(scene=="bird" && catches!=0 && a.Length==9)cmd=Pursue(cmd,a[6],a[7],a[8]);
             if(scene=="shelf" && a.Length==9)cmd=Climb(cmd,a[6],a[7],a[8]);
             if(scene=="hearts" && a.Length==9 && t>0)cmd=Approach(cmd,a[6],a[7],a[8]);
+            if(RoomHold>0 && testTracks && HasBroom(scene))cmd=t==0?directions[0]:FromWall(t-6,cmd);
             if(Tracks>0 && testTracks && HasBroom(scene)){
                 cmd=t==0?directions[0]:LeaveTracks(t-6,cmd);
             }
