@@ -41,13 +41,14 @@ public partial class Cat {
         if(t==0){priorBirdX=-1;emptyFrames=0;chasing=false;}
         if(t>=36 && policies.TryGetValue(scene,out policy)){
             var cmd=Command(policy,t);
-            if(scene=="shelf" && policy.Length==9){ClimbHeight();return Climb(cmd,policy[6],policy[7],policy[8]);}
+            if(scene=="shelf" && policy.Length==9){ClimbHeight();cmd=Climb(cmd,policy[6],policy[7],policy[8]);}
             if(scene=="hearts" && policy.Length==9)return Approach(cmd,policy[6],policy[7],policy[8]);
             if(scene=="bird" && policy.Length==9){
                 emptyFrames=EmptyTable()?emptyFrames+1:0;
                 if(emptyFrames>=5)chasing=true;
                 if(chasing)return Pursue(cmd,policy[6],policy[7],policy[8]);
             }
+            if(Tracks>0 && HasBroom(scene))return t==36?directions[0]:LeaveTracks(t-42,cmd);
             return cmd;
         }
         return new[]{(t/110)%2==0?Left:Right,Up,Alt};
@@ -71,8 +72,10 @@ public partial class Cat {
     }
     static readonly int[] shelfStart={150,120,4,3,1,1};
     static readonly int[] standard={110,110,5,5,0,1};
+    bool testTracks=true;
     int Attempt(string scene,int[] a,int limit,string caption,StreamWriter log){
         Core.RestoreDecision();
+        ResetEvasion();
         int catches=0,streak=0,won=0,outside=0,spent=0;
         string goal=scene=="hearts"?"bonus":"tally";
         int empty=0,height=0;
@@ -83,6 +86,10 @@ public partial class Cat {
             if(scene=="bird" && catches!=0 && a.Length==9)cmd=Pursue(cmd,a[6],a[7],a[8]);
             if(scene=="shelf" && a.Length==9)cmd=Climb(cmd,a[6],a[7],a[8]);
             if(scene=="hearts" && a.Length==9 && t>0)cmd=Approach(cmd,a[6],a[7],a[8]);
+            if(Tracks>0 && testTracks && HasBroom(scene)){
+                cmd=t==0?directions[0]:LeaveTracks(t-6,cmd);
+            }
+            if(t>0 && testTracks && HasBroom(scene))cmd=EvadeIfNeeded(cmd,false);
             Step(6,cmd);
             spent=t+6;
             string current=Observe(pixels);

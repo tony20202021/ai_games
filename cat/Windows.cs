@@ -1,10 +1,17 @@
 using System;
 using System.IO;
 public partial class Cat {
+    public static string WindowModel;
+    WindowNet neural;
+    static bool IsRoom(string scene){
+        return scene=="room" || scene=="dogs" || scene=="bird" || scene=="shelf" || scene=="cheese" ||
+            scene=="fishbowl" || scene=="hearts" || scene=="aquarium";
+    }
     int[][] jumps;
     long jumpUntil;
     int jumpKey;
     public void LoadWindows(){
+        if(WindowModel!=null){neural=new WindowNet();neural.Load(WindowModel);}
         if(string.IsNullOrEmpty(Policies))return;
         string path=Path.Combine(Policies,"windows.txt");
         if(!File.Exists(path))return;
@@ -60,6 +67,7 @@ public partial class Cat {
         }
         if(!valid)throw new InvalidDataException("Expected street");
         var examples=jumps;
+        var model=neural;
         var rng=new Random(seed);
         int best=0;
         using(var log=new StreamWriter(Path.Combine(folder,"windows.csv"))){
@@ -73,7 +81,8 @@ public partial class Cat {
                 int inside=0,t=0,menu=0;
                 jumpUntil=descendUntil=0;
                 x=originX;y=originY;windows=targets;
-                if(examples!=null)jumps=trial%2==1?examples:null;
+                if(model!=null)neural=trial%2==1?model:null;
+                else if(examples!=null)jumps=trial%2==1?examples:null;
                 string scene="";
                 for(;t<210;){
                     int[] cmd=examples==null?directions[t<duration?first:next]:null;
@@ -86,8 +95,7 @@ public partial class Cat {
                     }
                     bot.Step(6,cmd);t+=6;
                     scene=bot.Observe(bot.pixels);
-                    inside=scene=="room" || scene=="dogs" || scene=="bird" || scene=="shelf" || scene=="cheese" ||
-                        scene=="fishbowl" || scene=="hearts" || scene=="aquarium"?inside+1:0;
+                    inside=IsRoom(scene)?inside+1:0;
                     menu=scene=="title"?menu+1:0;
                 if(scene=="dogs" && inside>=4 && !File.Exists(Path.Combine(folder,"dogs.gz"))){
                     bot.Save("dogs");
@@ -103,6 +111,6 @@ public partial class Cat {
                 }
             }
         }
-        jumps=examples;
+        jumps=examples;neural=model;
     }
 }

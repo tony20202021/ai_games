@@ -72,6 +72,7 @@ public partial class Cat {
                         string name=new DirectoryInfo(Path.GetDirectoryName(path)).Name+"/"+Path.GetFileNameWithoutExtension(path);
                         for(int j=0;j<2;j++){
                             int k=(i+r+j)%2;
+                            bot.testTracks=!compare || k==1;
                             int score=bot.Attempt(scene,k==0?best:next,scene=="hearts"?2600:4600,r+","+name+","+k,log);
                             if(score>=15000){wins[k]++;ticks[k]+=20000-score;}
                             else progress[k]+=score;

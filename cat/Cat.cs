@@ -168,13 +168,14 @@ public partial class Cat {
         if(Core.Frames<jumpUntil)return directions[jumpKey];
         if(Core.Frames<descendUntil)return new int[0];
         if(windows==0 || x<0 || y>235)return new[]{fallback,Up};
-        int best=int.MaxValue,dx=0,vertical=0;
-        for(int w=0;w<12;w++)if((windows&(1<<w))!=0){
-            int offset=80+160*(w%4)-x,dy=64+64*(w/4)-y;
-            int distance=Math.Abs(offset)+Math.Abs(dy)+(dy>36?110:0);
-            if(distance<best){best=distance;dx=offset;vertical=dy;}
-        }
+        int dx,vertical;
+        WindowNet.Target(x,y,windows,out dx,out vertical);
         int learned=Match(dx,vertical);
+        if(neural!=null){
+            double score;
+            int action=neural.Choose(x,y,dx,vertical,out score);
+            if(score>=.35)learned=action;
+        }
         if(learned>=0){
             jumpKey=learned;jumpUntil=Core.Frames+24;
             return directions[learned];
@@ -229,6 +230,8 @@ public partial class Cat {
         long start=Core.Frames,phase=start;
         int[] walks={walk,17,14,17},jumps={jump,100,90,125};
         long lastWindow=-500;
+        bool edge=false,binStart=false;
+        long lastEdge=-900;
         int dir=Right;string last="";int rooms=0,stuck=0,attempt=0;
         using(var log=new StreamWriter(Path.Combine(folder,"play.csv"))){
             log.WriteLine("frame,scene,x,y,windows,keys");
@@ -236,12 +239,18 @@ public partial class Cat {
                 string scene=Observe(pixels);
                 int t=(int)(Core.Frames-phase);
                 if(scene!=last){
+                    ResetEvasion();
                     if((scene=="tally" || scene=="bonus") && view==null)Save(scene+"-"+(Core.Frames-start));
                     if(scene=="street"){dir=side<0?Left:Right;phase=Core.Frames;t=0;}
                     if(scene=="room" || scene=="dogs" || scene=="shelf" || scene=="bird" || scene=="cheese" || scene=="hearts" || scene=="fishbowl" || scene=="aquarium"){rooms++;phase=Core.Frames;t=0;}
                     last=scene;
                 }
                 if(Collect){
+                    if(scene=="street" && side!=0 && Core.Frames-lastEdge>=900){
+                        string label="edge-"+(Core.Frames-start);
+                        Save(label);Core.SavePractice(Path.Combine(folder,label+".gz"));
+                        lastEdge=Core.Frames;
+                    }
                     if(scene=="street" && x>=0 && y>0 && y<210 && windows!=0 && Core.Frames-lastWindow>=800 && Core.Frames>=descendUntil){
                         Core.SavePractice(Path.Combine(folder,"window-"+(Core.Frames-start)+".gz"));
                         Save("window-"+(Core.Frames-start));
@@ -261,14 +270,20 @@ public partial class Cat {
                     if(t==0){
                         int slot=attempt++%walks.Length;
                         walk=walks[slot];jump=jumps[slot];
+                        binStart=UseBins && side!=0 && EdgeHold==0;
+                        if(binStart){walk=BinWalk(dir==Right,walk);jump=110;}
+                        edge=EdgeHold>0 && side!=0;
+                        if(edge){walk=EdgeHold;jump=54;}
                     }
-                    if(t<walk){keys=new[]{dir};ticks=walk-t;}
+                    if(edge && t<walk){keys=new[]{dir==Right?Left:Right};ticks=walk-t;}
+                    else if(edge && t<walk+jump){keys=new[]{dir,Up};ticks=walk+jump-t;}
+                    else if(t<walk){keys=new[]{dir};ticks=walk-t;}
                     else if(t<walk+jump){keys=new[]{Up};ticks=walk+jump-t;}
                     else if(Core.Frames<jumpUntil)keys=directions[jumpKey];
                     else if(Core.Frames<descendUntil)keys=new int[0];
                     else if(windows!=0 && y>=0 && y<210)keys=AimAtWindow(dir);
-                    else if(t<310){keys=new[]{dir,Up};ticks=12;}
-                    else if(t<520){keys=new[]{Up};ticks=12;}
+                    else if(t<310){keys=new[]{dir,Up};ticks=binStart?6:12;}
+                    else if(t<520){keys=new[]{Up};ticks=binStart?6:12;}
                     else keys=AimAtWindow((t/150)%2==0?Left:Right);
                 }else if(scene=="dogs")keys=DogMove(t);
                 else if(scene=="room" || scene=="shelf" || scene=="bird" || scene=="cheese" || scene=="hearts")keys=RoomMove(scene,t);
@@ -277,6 +292,10 @@ public partial class Cat {
                 else if(scene=="title" && t>300){
                     Step(5,32);Step(35);Step(5,110);Step(35);Step(5,107);Step(60);Step(5,32);Step(60);
                     phase=Core.Frames;last="";continue;
+                }
+                if(AvoidHound && (scene=="street" || HasBroom(scene))){
+                    var adjusted=EvadeIfNeeded(keys,scene=="street");
+                    if(adjusted!=keys){ticks=6;keys=adjusted;}
                 }
                 log.WriteLine(string.Join(",",Core.Frames-start,scene,x,y,windows,string.Join("+",keys)));
                 if(view==null && t==0 && scene!="other" && (!Compact || scene!="street"))Save(scene+"-"+(Core.Frames-start));
