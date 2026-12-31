@@ -190,7 +190,7 @@ public partial class Cat {
         int learned=Match(dx,vertical);
         if(neural!=null){
             double score;
-            int action=neural.Choose(x,y,dx,vertical,out score);
+            int action=neural.Choose(x,y,dx,vertical,streetMotion,out score);
             if(score>=.35)learned=action;
             if(OnlineWindows && trialKey<0)learned=BeginWindowTrial(dx,vertical,action);
         }
@@ -257,6 +257,7 @@ public partial class Cat {
             log.WriteLine("frame,scene,x,y,windows,keys");
             while(!stopped && (view!=null || Core.Frames-start<frames)){
                 string scene=Observe(pixels);
+                streetMotion.Observe(scene,x,y,Core.Frames);
                 if(OnlineWindows)LearnOutcome(scene);
                 int t=(int)(Core.Frames-phase);
                 if(scene!=last){

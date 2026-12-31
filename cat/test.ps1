@@ -147,3 +147,21 @@ if($after -le $before){throw 'Successful command should gain weight'}
 $after=$net.Reinforce(500,204,60,-140,6,$false,[ref]$before)
 if($after -ge $before){throw 'Failed command should lose weight'}
 'Online credit assignment passed'
+$motion="$PSScriptRoot\results\window-motion"
+$net.Load("$motion\motion.net")
+if($net.Evaluate("$motion\test.csv") -ne 'snapshots=58 possible=27 chosen=22 all=35/522'){throw 'Motion network regression'}
+$tracker=New-Object StreetMotion
+$tracker.Observe('street',15,180,4)
+$tracker.Observe('street',-1,-1,10)
+$tracker.Observe('street',33,164,16)
+if($tracker.dt -ne 12 -or $tracker.mx -ne 18 -or $tracker.my -ne -16){throw 'Street displacement regression'}
+$tracker.Observe('other',-1,-1,22)
+$tracker.Observe('street',42,159,28)
+if($tracker.dt){throw 'History crossed a scene boundary'}
+$tracker.Observe('street',60,110,70)
+if($tracker.dt){throw 'Stale observation'}
+$tracker.Observe('street',260,100,76)
+if($tracker.dt){throw 'Discontinuous observation'}
+$net.Load("$dir\tuned.net")
+if($net.Evaluate("$dir\test.csv") -ne 'snapshots=58 possible=27 chosen=23 all=35/522'){throw 'Original network regression'}
+'Window motion and previous model passed'

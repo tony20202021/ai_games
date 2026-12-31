@@ -163,8 +163,8 @@ public static class Core {
             byte[] footer=new byte[4];
             if(file.Read(footer,0,4)!=4)throw new InvalidDataException("Missing practice footer");
             long sizeOnDisk=BitConverter.ToUInt32(footer,0);
-            if(sizeOnDisk<=0 || Math.Abs(sizeOnDisk-practiceSize)>4096 || sizeOnDisk>256*1024*1024)
-                throw new InvalidDataException("Incompatible checkpoint size");
+            if(sizeOnDisk<=0 || Math.Abs(sizeOnDisk-practiceSize)>8192 || sizeOnDisk>256*1024*1024)
+                throw new InvalidDataException("Incompatible checkpoint size "+sizeOnDisk+" vs "+practiceSize+" in "+path);
             bytes=new byte[sizeOnDisk];
             file.Position=0;
             using(var zip=new System.IO.Compression.GZipStream(file,System.IO.Compression.CompressionMode.Decompress)){

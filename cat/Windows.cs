@@ -3,6 +3,7 @@ using System.IO;
 public partial class Cat {
     public static string WindowModel,Challenger;
     WindowNet neural;
+    StreetMotion streetMotion;
     static bool IsRoom(string scene){
         return scene=="room" || scene=="dogs" || scene=="bird" || scene=="shelf" || scene=="cheese" ||
             scene=="fishbowl" || scene=="hearts" || scene=="aquarium";
@@ -58,9 +59,16 @@ public partial class Cat {
         int originX=bot.x,originY=bot.y,targets=bot.windows;
         string frame=Path.GetFileNameWithoutExtension(checkpoint).Replace("window-","");
         string csv=Path.Combine(Path.GetDirectoryName(checkpoint),"play.csv");
-        if(File.Exists(csv))foreach(string line in File.ReadLines(csv)){
-            if(!line.StartsWith(frame+",street,"))continue;
+        var initialMotion=new StreetMotion();
+        long at;
+        var history=new StreetMotion();
+        if(long.TryParse(frame,out at) && File.Exists(csv))foreach(string line in File.ReadLines(csv)){
+            if(line.StartsWith("frame,"))continue;
             string[] values=line.Split(',');
+            if(values.Length<5)continue;
+            history.Observe(values[1],int.Parse(values[2]),int.Parse(values[3]),long.Parse(values[0]));
+            if(values[0]!=frame || values[1]!="street")continue;
+            initialMotion=history;
             valid=true;
             originX=int.Parse(values[2]);originY=int.Parse(values[3]);targets=int.Parse(values[4]);
             break;
@@ -83,6 +91,7 @@ public partial class Cat {
                 int inside=0,t=0,menu=0;
                 jumpUntil=descendUntil=0;
                 x=originX;y=originY;windows=targets;
+                streetMotion=initialMotion;
                 int label=trial;
                 if(secondModel!=null){
                     // Reverse the running order on alternate pairs, retaining even/odd labels.
@@ -103,6 +112,7 @@ public partial class Cat {
                     }
                     bot.Step(6,cmd);t+=6;
                     scene=bot.Observe(bot.pixels);
+                    streetMotion.Observe(scene,x,y,at+t);
                     inside=IsRoom(scene)?inside+1:0;
                     menu=scene=="title"?menu+1:0;
                 if(scene=="dogs" && inside>=4 && !File.Exists(Path.Combine(folder,"dogs.gz"))){
