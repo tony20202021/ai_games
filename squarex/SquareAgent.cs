@@ -4,23 +4,32 @@ using System.Collections.Generic;
 public sealed class SquareAgent {
     public readonly Board Map=new Board();
     public int X=-1,Y=-1,Turns,Green;
+    public bool Dodge;
+    public int Detours;
+    ulong traffic;
     int last=-1,dir=-1,still=0;
     public static int CX(int c){return 103+84*c;}
     public static int CY(int r){return (int)Math.Round(13+66*8.0/7*r);}
     static int Pixel(int[] p,int x,int y){return p[y*640+x]&0xffffff;}
     public static bool Ready(int[] p){return Pixel(p,97,7)==0x5555ff && Pixel(p,202,180)==0x00aa00;}
     public void Read(int[] p){
-        Map.Enemies.Clear();X=Y=-1;
+        traffic=0;Map.Blue=0;Map.Enemies.Clear();X=Y=-1;
         for(int y=10;y<=393;y+=2)for(int x=100;x<=525;x+=2){
             int c=Pixel(p,x,y);
-            if(c!=0xffff55 && c!=0xff5555)continue;
+            if(c!=0xffff55 && c!=0xff5555 && c!=0x0000ff)continue;
             if(Pixel(p,x+3,y+3)!=c || Pixel(p,x+3,y)!=c || Pixel(p,x,y+3)!=c)continue;
             int xx=x+2,yy=y+2;
             if(Math.Abs(xx-CX((xx-61)/84))>4 && Math.Abs(yy-CY((yy+25)/75))>4)continue;
             if(c==0xffff55){X=xx;Y=yy;}
             else {
                 int node=(xx-61)/84+6*((yy+25)/75);
-                if(!Map.Enemies.Contains(node))Map.Enemies.Add(node);
+                if(c==0x0000ff)Map.Blue|=1UL<<node;
+                else {
+                    if(!Map.Enemies.Contains(node))Map.Enemies.Add(node);
+                    int dx=xx-CX(node%6),dy=yy-CY(node/6);
+                    if(Math.Abs(dx)>5)traffic|=Board.Road[node,dx>0?1:3];
+                    if(Math.Abs(dy)>5)traffic|=Board.Road[node,dy>0?2:0];
+                }
             }
         }
         Map.Layout=0;Map.Open=0;Map.Trail=0;Map.Allowed=0;Map.Pink=0;Green=0;
@@ -58,6 +67,17 @@ public sealed class SquareAgent {
         int open=Map.Open;
         if(last>=0 && node==last+Board.Step[dir])Map.Visit(last,dir);
         int move=planner.Choose(Map,node,dir);
+        if(Dodge && (traffic&Board.Road[node,move])!=0){
+            ulong clear=Map.Allowed&~traffic;
+            for(int d=0;d<4;d++)if((Board.Road[node,d]&clear)!=0){
+                ulong original=Map.Allowed;
+                Map.Allowed=clear;
+                move=planner.Choose(Map,node,dir);
+                Map.Allowed=original;
+                Detours++;
+                break;
+            }
+        }
         Map.Trail=trail;Map.Open=open;
         last=node;dir=move;Turns++;
         return move;

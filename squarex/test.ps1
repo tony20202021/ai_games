@@ -11,9 +11,9 @@ $board.Visit(6,0)
 if($board.Open -ne 0){throw 'Failed to close square'}
 $agent=[SquareAgent]::new()
 $policy=[Planner]::Load("$PSScriptRoot\results\candidate.csv")
-$current=[Planner]::Load("$PSScriptRoot\results\levels\candidate.csv")
-$layouts=Get-Content "$PSScriptRoot\results\levels\candidate.csv"
-foreach($sample in (@(1..7|ForEach-Object {"levels\map$_"})+@('results\level1','results\level2-16'))){
+$current=[Planner]::Load("$PSScriptRoot\results\hunt\candidate.csv")
+$layouts=Get-Content "$PSScriptRoot\results\hunt\candidate.csv"
+foreach($sample in (@(1..7|ForEach-Object {"levels\map$_"})+@('results\hunt\blue','results\level1','results\level2-16'))){
     $bmp=[Drawing.Bitmap]::FromFile("$PSScriptRoot\$sample.png")
     $pixels=[int[]]::new(640*400)
     try{
@@ -22,9 +22,14 @@ foreach($sample in (@(1..7|ForEach-Object {"levels\map$_"})+@('results\level1','
         finally{$bmp.UnlockBits($data)}
     }finally{$bmp.Dispose()}
     $agent.Read($pixels)
+    if($sample -like '*blue'){
+        if(!$agent.Map.Blue -or $agent.Map.Enemies.Count){throw 'Vulnerable enemy detection failed'}
+        continue
+    }
     if($sample -match 'map(\d)$'){
         $index=[int]$Matches[1]
         if($agent.Map.Layout -ne [int]$layouts[$index].Split(',')[0]){throw "Unknown layout $sample"}
+        if($current.ForLayout($agent.Map.Layout).ToString() -ne ($layouts[$index] -split ',',2)[1]){throw 'Wrong policy'}
         $turn=$current.Choose($agent.Map,0,-1)
         if(!($agent.Map.Allowed -band [Board]::Road[0,$turn])){throw "Illegal start $sample"}
         continue

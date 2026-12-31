@@ -1,4 +1,4 @@
-param([ValidateRange(1,10000000)][int]$Frames=2400,[string]$Folder,[ValidateRange(0,7)][int]$Level=0,[switch]$Watch,[string]$Model)
+param([ValidateRange(1,10000000)][int]$Frames=2400,[string]$Folder,[ValidateRange(0,7)][int]$Level=0,[switch]$Watch,[string]$Model,[string]$Compare,[switch]$Dodge)
 $ErrorActionPreference='Stop'
 $shared=Join-Path $PSScriptRoot '..\shared'
 . "$shared\core.ps1"
@@ -16,5 +16,6 @@ if (!$Folder) {$Folder=Join-Path $PSScriptRoot ('runs\session-'+(Get-Date -Forma
 $dir=New-Item -ItemType Directory -Path $Folder
 Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Planner.cs","$PSScriptRoot\SquareAgent.cs","$PSScriptRoot\Runner.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
 Initialize-GameCore
-if(!$Model){$Model="$PSScriptRoot\results\levels\candidate.csv"}
-[Runner]::Play($local,$dir.FullName,(Resolve-Path $Model).Path,$Frames,[bool]$Watch,$Level)
+if(!$Model){$Model="$PSScriptRoot\results\live.csv"}
+if($Compare){$Compare=(Resolve-Path $Compare).Path}
+[Runner]::Play($local,$dir.FullName,(Resolve-Path $Model).Path,$Frames,[bool]$Watch,$Level,$Compare,[bool]$Dodge)

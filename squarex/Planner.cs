@@ -9,7 +9,7 @@ public sealed class Board {
     public static readonly ulong[,] Road=new ulong[36,4];
     public ulong Trail,Allowed=ulong.MaxValue;
     public int Open,Layout;
-    public ulong Pink;
+    public ulong Pink,Blue;
     public readonly List<int> Enemies=new List<int>();
     public static int Distance(int a,int b){return Math.Abs(a%6-b%6)+Math.Abs(a/6-b/6);}
     static Board(){
@@ -30,13 +30,15 @@ public sealed class Board {
 }
 
 public sealed class Planner {
-    readonly int finish,avoid,depth,power;
+    readonly int finish,avoid,depth,power,forecast,hunt;
+    readonly int[] dangerDistance=new int[36];
+    ulong powers;
     readonly int[] queue=new int[36],distance=new int[36];
     readonly int[] bonus=new int[36];
     readonly Dictionary<int,Planner> routes=new Dictionary<int,Planner>();
     readonly int[] risk=new int[36];
-    public Planner(int finishBonus,int safety,int horizon,int pink=0){power=pink;finish=finishBonus;avoid=safety;depth=horizon;}
-    public override string ToString(){return string.Join(",",finish,avoid,depth)+(power==0?"":","+power);}
+    public Planner(int finishBonus,int safety,int horizon,int pink=0,int speed=0,int capture=0){hunt=capture;forecast=speed;power=pink;finish=finishBonus;avoid=safety;depth=horizon;}
+    public override string ToString(){return string.Join(",",finish,avoid,depth)+(power==0?"":","+power)+(forecast==0?"":","+forecast)+(hunt==0?"":","+hunt);}
     public static Planner Load(string path){
         var lines=System.IO.File.ReadAllLines(path);
         var fallback=Parse(lines[0]);
@@ -48,19 +50,28 @@ public sealed class Planner {
     }
     static Planner Parse(string row){
         var a=Array.ConvertAll(row.Split(','),int.Parse);
-        if((a.Length!=3 && a.Length!=4) || a[2]<1 || a[2]>8)throw new FormatException("Invalid route weights");
-        return new Planner(a[0],a[1],a[2],a.Length==4?a[3]:0);
+        if((a.Length<3 || a.Length>6) || a[2]<1 || a[2]>8)throw new FormatException("Invalid route weights");
+        return new Planner(a[0],a[1],a[2],a.Length>=4?a[3]:0,a.Length>=5?a[4]:0,a.Length>=6?a[5]:0);
     }
     ulong wanted,allowed;
     int targets;
-    int Search(int p,ulong trail,int left,int reverse,out int best){
+    int Search(int p,ulong trail,int left,int reverse,bool safe,ulong blue,out int best){
         int score=int.MinValue;
         best=0;
         for(int d=0;d<4;d++){
             ulong edge=Board.Road[p,d];
             if((edge&allowed)==0)continue;
             int q=p+Board.Step[d];
-            int now=(d==reverse?-14:0)+risk[q]*left/depth;
+            bool pickup=!safe && (powers&(1UL<<q))!=0;
+            int value=risk[q];
+            if(forecast>0){
+                int arrival=depth-left+1;
+                int margin=dangerDistance[q]*2-arrival*forecast;
+                int danger=margin<0?5*avoid:margin==0?avoid*2:margin<=2?avoid/2:0;
+                value=bonus[q]+(pickup?power:safe?0:-danger);
+            }
+            if((blue&(1UL<<q))!=0)value+=hunt;
+            int now=(d==reverse?-14:0)+value*left/depth;
             if((trail&edge)==0 && (wanted&edge)!=0){
                 now+=22;
                 for(int i=0;i<25;i++){
@@ -71,7 +82,7 @@ public sealed class Planner {
             }
             if(left>1){
                 int unused;
-                now+=Search(q,trail|edge,left-1,(d+2)%4,out unused)*8/10;
+                now+=Search(q,trail|edge,left-1,(d+2)%4,safe || pickup,blue&~(1UL<<q),out unused)*8/10;
             }
             if(now>score){best=d;score=now;}
         }
@@ -99,16 +110,46 @@ public sealed class Planner {
             else if(distance[p]<5)bonus[p]+=power*(5-distance[p])/5;
         }
     }
+    public Planner Mutate(Random random){
+        int[] a={finish,avoid,depth,Math.Max(1,power),Math.Max(1,forecast),hunt};
+        int[] min={0,10,3,1,1,0},max={140,220,5,220,2,300};
+        for(int i=random.Next(1,4);i>0;i--){
+            int j=random.Next(a.Length);
+            int delta=j==2 || j==4?1:random.Next(5,61);
+            a[j]=Math.Min(max[j],Math.Max(min[j],a[j]+(random.Next(2)==0?delta:-delta)));
+        }
+        return new Planner(a[0],a[1],a[2],a[3],a[4],a[5]);
+    }
+    public Planner ForLayout(int layout){
+        Planner route;
+        return routes.TryGetValue(layout,out route)?route:this;
+    }
+    void Predict(Board b){
+        int count=0;
+        for(int p=0;p<36;p++)dangerDistance[p]=99;
+        foreach(int e in b.Enemies)if(dangerDistance[e]!=0){
+            dangerDistance[e]=0;queue[count++]=e;
+        }
+        for(int i=0;i<count;i++){
+            int p=queue[i];
+            for(int d=0;d<4;d++)if((Board.Road[p,d]&allowed)!=0){
+                int q=p+Board.Step[d];
+                if((powers&(1UL<<q))!=0 || dangerDistance[q]!=99)continue;
+                dangerDistance[q]=dangerDistance[p]+1;queue[count++]=q;
+            }
+        }
+    }
     public int Choose(Board b,int p,int previous){
         Planner route;
         if(routes.TryGetValue(b.Layout,out route))return route.Choose(b,p,previous);
-        wanted=0;targets=b.Open;allowed=b.Allowed;
+        powers=b.Pink;wanted=0;targets=b.Open;allowed=b.Allowed;
         for(int i=0;i<25;i++)if((targets&(1<<i))!=0)wanted|=Board.Borders[i];
         if(power>0){
             Guide(b,false);
             if(b.Pink!=0 && b.Enemies.Count>0)Guide(b,true);
         }
-        for(int q=0;q<36;q++){
+        if(forecast>0)Predict(b);
+        else for(int q=0;q<36;q++){
             risk[q]=0;
             foreach(int enemy in b.Enemies){
                 int distance=Board.Distance(q,enemy);
@@ -127,7 +168,7 @@ public sealed class Planner {
             risk[q]-=nearest*4;
         }
         int best;
-        Search(p,b.Trail,depth,previous<0?-1:(previous+2)%4,out best);
+        Search(p,b.Trail,depth,previous<0?-1:(previous+2)%4,false,b.Blue,out best);
         return best;
     }
 }
