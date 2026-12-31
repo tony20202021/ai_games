@@ -127,6 +127,13 @@ public partial class Digger {
         Check(b.CheckDescent(65,6,3)==3,"ignore unconfirmed bag");
         for(int i=-6;i<=6;i++)b.map[k+i+320]=3;
         Check(b.CheckDescent(65,6,0)==0,"keep lateral movement");
+        FallingPath=true;
+        b.tunnel[80]=true;b.tunnel[95]=false;
+        b.NoteBag(65,6);b.bags[50]=false;b.NoteBag(66,30);
+        Check(b.FallCost(65)>0 && b.FallCost(80)>0 && b.FallCost(95)==0,"remember falling column to ledge");
+        b.NoteBag(66,54);
+        Check(b.FallCost(65)==0,"forget cleared column");
+        FallingPath=false;b.bags[50]=true;
         int side=b.CheckDescent(65,6,3);
         Check(side==0 || side==2,"leave confirmed bag before descent");
         b.bags[50]=false;

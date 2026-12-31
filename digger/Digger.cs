@@ -73,6 +73,9 @@ public partial class Digger {
             int c=pixels[1280*j+2*i];
             map[j*320+i]=(byte)(((c&0x800000)!=0?1:0)+((c&0x8000)!=0?2:0));
         }
+        ReadMap();
+    }
+    void ReadMap(){
         remaining=0;enemies.Clear();
         for(int id=0;id<150;id++){
             int k=(25+18*(id/15))*320+20+20*(id%15);
@@ -217,6 +220,7 @@ public partial class Digger {
         return 0;
     }
     int Play(int frames,int[] weights,int trial){
+        Array.Clear(fallingUntil,0,fallingUntil.Length);
         adviceUntil=escapeUntil=0;escapeDir=moving=-1;seenAt=-100;
         memory=layered && weights.Length==8?new RouteMemory():null;
         plan=new Plan();ignoreBag=-1;retryAfter=0;
@@ -270,6 +274,7 @@ public partial class Digger {
                     int axis=heading%2==0?Math.Abs(x-20-Col(x)*20):Math.Abs(y-25-Row(y)*18);
                     if(layered){
                         if(SafeDescent || Guard || EarlyTurns || ShaftOnly || GroupEscape || RiskEstimate!=null)Track(t);
+                        if(FallingPath)NoteBag(here,t);
                         Strategy(here,t,ready);
                         if(memory!=null && plan.aim==Aim.Emerald)memory.target=plan.target;
                         heading=Tactics(here,t,axis<=4 || blocked>=4,out shoot);

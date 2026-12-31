@@ -29,7 +29,7 @@ public static class Review {
             b.Save(path,ImageFormat.Png);
         }
     }
-    static bool ReadFrame(Stream s,byte[] buffer){
+    public static bool ReadFrame(Stream s,byte[] buffer){
         int n=0;
         while(n<buffer.Length){
             int result=s.Read(buffer,n,buffer.Length-n);

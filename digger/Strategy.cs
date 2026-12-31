@@ -51,7 +51,21 @@ public partial class Digger {
         }
     }
     RouteMemory memory;
-    public static bool SafeDescent,Guard,EarlyTurns,ShaftOnly,GroupEscape;
+    public static bool FallingPath,SafeDescent,Guard,EarlyTurns,ShaftOnly,GroupEscape;
+    readonly int[] fallingUntil=new int[150];
+    int pathTime;
+    void NoteBag(int cell,int now){
+        pathTime=now;
+        if(cell<15 || !bags[cell-15] || Math.Abs(x-20-20*(cell%15))>8 ||
+           !BagStripe((25+18*(cell/15-1))*320+20+20*(cell%15)))return;
+        // A bag can disappear from its original grid square while still
+        // falling. Avoid routing straight back across the shaft.
+        for(int i=cell;i<150 && i<=cell+45;i+=15){
+            if(i!=cell && !tunnel[i])break;
+            fallingUntil[i]=now+48;
+        }
+    }
+    int FallCost(int cell){return FallingPath && fallingUntil[cell]>pathTime?350:0;}
     int EnterGem(int here){
         if(moving<0 || !gems[goal] || Crowd(here,2)>0)return -1;
         int a=20+20*(goal%15)-x,b=25+18*(goal/15)-y;
@@ -61,7 +75,7 @@ public partial class Digger {
         if(ahead<1 || ahead>14 || cross<12 || cross>25)return -1;
         int dir=moving%2==0?(b>0?3:1):(a>0?0:2);
         int turn=Next(goal,(dir+2)%4);
-        if(turn<0 || bags[turn] || (turn>=15 && bags[turn-15]) || Danger(turn)>15)return -1;
+        if(turn<0 || FallCost(turn)>0 || FallCost(goal)>0 || bags[turn] || (turn>=15 && bags[turn-15]) || Danger(turn)>15)return -1;
         return dir;
     }
     int seenX,seenY,seenAt,moving=-1,escapeDir=-1,escapeCol,escapeUntil;
@@ -175,7 +189,7 @@ public partial class Digger {
             int d=Dist(here,i);
             if(d==0 || d>3 || bags[i] || (i>=15 && bags[i-15]))continue;
             int near=Nearest(i);
-            int s=(near<0?0:Dist(i,near)*40)-Danger(i)*5-d*8+(gems[i]?12:0);
+            int s=(near<0?0:Dist(i,near)*40)-FallCost(i)-Danger(i)*5-d*8+(gems[i]?12:0);
             if(s>score){best=i;score=s;}
         }
         return best<0?here:best;
@@ -266,7 +280,7 @@ public partial class Digger {
             for(int d=0;d<4;d++){
                 int b=Next(a,d);
                 if(b<0 || bags[b] || done[b])continue;
-                int v=cost[a]+20+(memory==null?0:memory.avoid[b]*w[7]/10)+Danger(b)*w[3]/4+(b>=15 && bags[b-15]?w[6]:0)
+                int v=cost[a]+20+FallCost(b)+(memory==null?0:memory.avoid[b]*w[7]/10)+Danger(b)*w[3]/4+(b>=15 && bags[b-15]?w[6]:0)
                     +(gems[b]?0:3)+(a==here && d!=heading?w[4]/8:0)+(blocked>=5 && a==here && d==heading?140:0);
                 if(v<cost[b]){cost[b]=v;first[b]=a==here?d:first[a];}
             }
