@@ -1,0 +1,101 @@
+param([ValidateRange(1,3600)][int]$Seconds=30,[switch]$NewGame,[switch]$Observe,[switch]$Neural,[switch]$Learn,[switch]$RL,[switch]$Items)
+$ErrorActionPreference='Stop'
+if ($Learn -and (!$NewGame -or $Observe)) {throw 'Use -Learn with -NewGame and without -Observe'}
+$rlPath="$PSScriptRoot\rl.bin"
+if ($Learn -or $RL) {$Neural=$true}
+if ($Neural) {
+    Add-Type -Path "$PSScriptRoot\Policy.cs"
+    $net=New-Object Policy
+        if ($RL -or ($Learn -and (Test-Path $rlPath))) {$net.Load($rlPath)}
+    else {$net.Load("$PSScriptRoot\policy.bin")}
+}
+Add-Type -Path "$PSScriptRoot\Tracker.cs" -ReferencedAssemblies System.Drawing
+if ($NewGame) {
+    & "$PSScriptRoot\game.ps1" restart
+    Start-Sleep -Seconds 3
+}
+. "$PSScriptRoot\control.ps1"
+$hw=$proc.MainWindowHandle
+function Set-Arrow([int]$direction,[bool]$down) {
+    if (!$direction) {return}
+    $vk,$scan=if ($direction -lt 0) {37,331} else {39,333}
+    $lp=1+($scan -shl 16)
+    $msg=256
+    if (!$down) {$msg=257; $lp=$lp -bor 0xc0000000}
+    if (![ArcWindow]::PostMessage($hw,$msg,$vk,$lp)) {throw 'Arrow message failed'}
+}
+$tracker=New-Object Tracker
+$held=0
+$fireDown=$false
+$fireDue=0
+$previousBricks=66
+$previousLives=4
+$losses=0
+$total=0
+$log=[IO.StreamWriter]::new("$PSScriptRoot\tracking.csv")
+try {
+    $log.WriteLine('ms,x,y,vx,vy,paddle,target,arrow,hits,bricks,reserves,reward,item,itemX,itemY,balls,exit,fire,assist,width,laser,attached,aim')
+    if ($NewGame) {
+        for ($attempt=0;$attempt -lt 15 -and !$tracker.Active;$attempt++) {
+            Send-GameKey space
+            Start-Sleep -Milliseconds 700
+            $startup=Get-GameFrame
+            try {$tracker.Update($startup,0)} finally {$startup.Dispose()}
+        }
+        if (!$tracker.Active) {Save-GameFrame; throw 'Could not start round 1'}
+    }
+    $timer=[Diagnostics.Stopwatch]::StartNew()
+    while ($timer.Elapsed.TotalSeconds -lt $Seconds) {
+        $bitmap=Get-GameFrame
+        $ms=$timer.ElapsedMilliseconds
+        try {$tracker.Update($bitmap,$ms)} finally {$bitmap.Dispose()}
+        $reward=0
+        if ($tracker.Active) {
+            $lost=[Math]::Max(0,($previousLives-$tracker.Reserves))
+            $losses+=$lost
+            $reward=($previousBricks-$tracker.Bricks)-5*$lost
+            $previousLives=$tracker.Reserves
+            $previousBricks=$tracker.Bricks
+            $total+=$reward
+            if ($Learn) {$net.Reward($reward)}
+            if ($tracker.Reserves -eq 0 -or $tracker.Bricks -eq 0) {break}
+        }
+        if ($tracker.NextRound) {
+            $total+=10
+            if ($Learn) {$net.Reward(10)}
+            "Round changed"
+            Start-Sleep -Milliseconds 350
+            break
+        }
+        $next=if ($Observe) {0} elseif ($Learn) {$net.Sample($tracker.X,$tracker.Y,$tracker.VX,$tracker.VY,$tracker.Paddle,$ms)} elseif ($Neural) {$net.Choose($tracker.X,$tracker.Y,$tracker.VX,$tracker.VY,$tracker.Paddle)} else {$tracker.Direction}
+        $original=$next
+        if ($Items -and !$Observe -and $tracker.Active) {
+            $next=$tracker.Assist($original)
+            if ($Learn -and $next -ne $original -and $tracker.X -ge 0 -and $tracker.Paddle -ge 0) {$net.Override()}
+            if (($fireDown -and $ms -ge $fireDue) -or (!$fireDown -and $tracker.Fire -and $ms -ge $fireDue)) {
+                $fireDown=!$fireDown
+                $msg=if ($fireDown) {256} else {257}
+                $lp=if ($fireDown) {0x390001} else {0xc0390001}
+                [void][ArcWindow]::PostMessage($hw,$msg,32,$lp)
+                $fireDue=$ms+$(if ($fireDown) {45} else {100})
+            }
+        }
+        if ($next -ne $held) {
+            Set-Arrow $held $false
+            $held=$next
+            Set-Arrow $held $true
+        }
+        $log.WriteLine((@($ms,$tracker.X,$tracker.Y,[int]$tracker.VX,[int]$tracker.VY,$tracker.Paddle,$tracker.Target,$held,$tracker.Hits,$tracker.Bricks,$tracker.Reserves,$reward,$tracker.Item,$tracker.ItemX,$tracker.ItemY,$tracker.Balls,[int]$tracker.ExitOpen,[int]$fireDown,[int]($next -ne $original),$tracker.Width,[int]$tracker.Laser,[int]$tracker.Attached,$tracker.Aim) -join ','))
+        Start-Sleep -Milliseconds 8
+    }
+} finally {
+    if ($fireDown) {[void][ArcWindow]::PostMessage($hw,257,32,0xc0390001)}
+    try {Set-Arrow $held $false} finally {$log.Dispose()}
+}
+if ($Learn) {
+    if (!$tracker.Active) {throw 'Board not detected'}
+    "Decisions trained: $($net.Learn($rlPath))"
+}
+"Bricks removed: $(66-$previousBricks), lives lost: $losses, reward: $total"
+"Estimated returns: $($tracker.Hits)"
+Save-GameFrame
