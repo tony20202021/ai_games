@@ -6,7 +6,7 @@
 
 На этом компьютере файл C:\games\Squarex\SQUAREX.EXE запускает отладочную версию. Исходный файл сохранён рядом под именем SQUAREX_old.EXE. Для подготовки рабочей копии использован [Deark](https://entropymine.com/deark/) 1.7.4. Изменено списание жизни после столкновения. Лимит времени уровня, возврат к началу карты и набор уровней shareware сохранены. Файлы игры отсутствуют в Git. При первом запуске -Unlimited копирует игру в local\unlimited\game. Скрипт проверяет контрольную сумму отладочного EXE. Для восстановления обычной версии в C:\games\Squarex достаточно скопировать SQUAREX_old.EXE поверх SQUAREX.EXE.
 
-[До столкновения](results/unlimited/9000.png), [после столкновения](results/unlimited/9500.png) и [на новой попытке](results/unlimited/10000.png) осталось четыре жизни. В отладочном режиме бот распознаёт повтор по возврату на исходную позицию с очищенными дорогами на той же карте. В progress.csv события debug-retry-alternate и debug-retry показывают смену маршрута. В risk.csv неудачная попытка заканчивается меткой loss. Эти партии нельзя засчитывать как обычные победы.
+[До столкновения](results/unlimited/9000.png), [после столкновения](results/unlimited/9500.png) и [на новой попытке](results/unlimited/10000.png) осталось четыре жизни. В отладочном режиме бот распознаёт повтор по возврату на исходную позицию с очищенными дорогами на той же карте. В progress.csv события debug-retry-alternate и debug-retry показывают смену маршрута. В risk.csv неудачная попытка заканчивается меткой loss. Эти партии нельзя засчитывать как обычные победы. После [получения пятой жизни](results/unlimited/extra.png) на панели всё ещё четыре значка. Значение CUBES читается по цифре, значки служат запасным способом.
 
     powershell -NoProfile -ExecutionPolicy Bypass -File .\run.ps1 -Unlimited -Campaign -PolicyFolder results\split75 -Fresh -BonusModel results\bonusSearch\bonus.csv -Folder runs\debug01
 
@@ -418,3 +418,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\run.ps1 -Frames 6000 -Mode
     .\watch.cmd -PolicyFolder results\split75 -Fresh -BonusModel results\bonusSearch\bonus.csv
 
 В [профиле для просмотра](results/split75) зафиксированы веса цикла 75 на седьмой карте. На шестой используется исходная сеть, на четвёртой и пятой прогноз на 24 решения, на первых трёх только планировщик. Обычный watch.cmd продолжает запускать версию, которая уже прошла все семь уровней.
+
+### Дообучение по полным партиям
+
+Скрипт train-campaign.ps1 проверяет, совпадает ли число завершённых попыток в progress.csv и risk.csv, сверяет исходы и границы по кадрам. Он исключает кадры с недорисованной картой и не допускает одинаковые файлы в обучении и контроле. У каждой партии должен быть собственный каталог в runs. Для сравнения прогноза по каждому набору дообучение всегда начинается с одной исходной сети симулятора. В последнем столбце [журнала попыток](results/campaignNet/episodes.csv) указано число исключённых решений.
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\train-campaign.ps1 -Folder runs\studyNet -Train campaign16,campaign24,campaignMix,fresh24,freshWatch,neuralRetry24 -Test split75A
+    .\watch.cmd -NetworkFolder results\campaignNet
+
+При [перекрёстной проверке](results/campaignNet/folds.csv) каждая из шести партий по очереди оставалась за пределами обучения. На 3976 решениях средняя квадратичная ошибка вероятности потери жизни за три решения снизилась с 0,029025 до 0,018023. На [отдельной партии](results/campaignNet/metrics.csv) из 617 решений ошибка снизилась с 0,024423 до 0,020097. Одинаковые положения могут встречаться в разных партиях. Для оценки выигрышей нужны самостоятельные прогоны в DOSBox.

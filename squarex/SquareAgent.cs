@@ -220,6 +220,30 @@ public sealed class LifeCounter {
     public int Count {get;private set;}
     int pending,frames;
     public LifeCounter(){Count=pending=4;}
+    // The four cube icons saturate. The CUBES and LEVEL labels share a font.
+    static readonly int[][] digits={
+        new[]{112,496,112,112,112,508,508},new[]{508,14,14,508,448,448,254},
+        new[]{508,14,14,254,14,14,508},new[]{14,56,224,463,511,14,14},
+        new[]{254,448,448,254,14,14,508},new[]{252,448,508,462,462,462,252},
+        new[]{508,14,14,14,14,14,14}
+    };
+    public static int Digit(int[] p,int x,int y,int color){
+        int options=(1<<digits.Length)-1;
+        for(int i=0;i<7 && options!=0;i++){
+            int row=0;
+            for(int j=0;j<9;j++)row=row*2+((p[(y+2*i)*640+x+j]&0xffffff)==color?1:0);
+            for(int d=0;d<digits.Length;d++)if(digits[d][i]!=row)options&=~(1<<d);
+        }
+        for(int d=0;d<digits.Length;d++)if(options==(1<<d))return d+1;
+        return -1;
+    }
+    public static int Read(int[] p){
+        int label=Digit(p,73,362,0x5555ff);
+        if(label>0)return label;
+        int icons=0;
+        for(int i=0;i<4;i++)if((p[390*640+10+i*23]&0xffffff)==0xffff55)icons++;
+        return icons;
+    }
     public bool Update(int visible){
         if(pending!=visible){pending=visible;frames=0;}
         if(++frames<(visible==0?30:5) || visible==Count)return false;

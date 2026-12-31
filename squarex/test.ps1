@@ -14,14 +14,18 @@ $policy=[Planner]::Load("$PSScriptRoot\results\candidate.csv")
 $current=[Planner]::Load("$PSScriptRoot\results\hunt\candidate.csv")
 $current.AddBonus("$PSScriptRoot\results\extra\bonus.csv")
 $layouts=Get-Content "$PSScriptRoot\results\hunt\candidate.csv"
-foreach($sample in (@(1..7|ForEach-Object {"levels\map$_"})+@('levels\bonus','results\extra\33500','results\extra\38000','results\extra\35500','results\extra\38500','levels\initials','levels\restart','levels\continue','levels\repeat','results\hunt\blue','results\level1','results\level2-16'))){
-    $bmp=[Drawing.Bitmap]::FromFile("$PSScriptRoot\$sample.png")
+function Read-SquareFrame($path){
+    $bmp=[Drawing.Bitmap]::FromFile($path)
     $pixels=[int[]]::new(640*400)
     try{
         $data=$bmp.LockBits([Drawing.Rectangle]::new(0,0,640,400),[Drawing.Imaging.ImageLockMode]::ReadOnly,[Drawing.Imaging.PixelFormat]::Format32bppArgb)
         try{[Runtime.InteropServices.Marshal]::Copy($data.Scan0,$pixels,0,$pixels.Length)}
         finally{$bmp.UnlockBits($data)}
     }finally{$bmp.Dispose()}
+    return ,$pixels
+}
+foreach($sample in (@(1..7|ForEach-Object {"levels\map$_"})+@('levels\bonus','results\extra\33500','results\extra\38000','results\extra\35500','results\extra\38500','levels\initials','levels\restart','levels\continue','levels\repeat','results\hunt\blue','results\level1','results\level2-16'))){
+    $pixels=Read-SquareFrame "$PSScriptRoot\$sample.png"
     if([SquareAgent]::RepeatPractice($pixels) -ne ($sample -like '*repeat')){throw "Repeat practice mismatch $sample"}
     if($sample -like '*repeat'){continue}
     if([SquareAgent]::NewGamePrompt($pixels) -ne ($sample -like '*restart')){throw "New game prompt mismatch $sample"}
@@ -266,3 +270,11 @@ $player.Map.Trail=0
 $null=$respawn.Update($player,0)
 if($respawn.Update($player,33349309)){throw 'New board counted as restart'}
 'Unlimited restart and level boundary passed'
+foreach($n in 1..7){
+    $pixels=Read-SquareFrame "$PSScriptRoot\results\victory\level$n.png"
+    $digit=[LifeCounter]::Digit($pixels,605,242,0xffff55)
+    if($digit -ne $n){throw "Digit $n recognized as $digit"}
+}
+$pixels=Read-SquareFrame "$PSScriptRoot\results\unlimited\extra.png"
+if([LifeCounter]::Read($pixels) -ne 5){throw 'Missed fifth cube'}
+'Cube counter above four and HUD digits passed'

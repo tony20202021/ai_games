@@ -1,0 +1,13 @@
+held,policy,decisions,positive,brier,log_loss
+campaign16,simulation,731,12,0.025152,0.097492
+campaign16,adapted,731,12,0.012572,0.053061
+campaign24,simulation,588,15,0.027834,0.113736
+campaign24,adapted,588,15,0.022517,0.099128
+campaignMix,simulation,837,15,0.035158,0.133312
+campaignMix,adapted,837,15,0.017540,0.077554
+fresh24,simulation,658,12,0.025518,0.100312
+fresh24,adapted,658,12,0.015908,0.063381
+freshWatch,simulation,714,15,0.031454,0.119558
+freshWatch,adapted,714,15,0.021525,0.084034
+neuralRetry24,simulation,448,12,0.026726,0.101711
+neuralRetry24,adapted,448,12,0.019445,0.076263

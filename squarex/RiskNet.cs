@@ -144,7 +144,7 @@ public sealed class RiskNet {
         }
         return string.Join(",",parts);
     }
-    string Evaluate(Dataset set){
+    public string Evaluate(Dataset set){
         double brier=0,entropy=0;
         int n=set.X.Count;
         for(int i=0;i<n;i++){

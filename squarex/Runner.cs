@@ -3,11 +3,6 @@ using System.IO;
 public static class Runner {
     public static bool Motion,Launch,Fresh,NeuralRetry;
     public static string Correction,Control;
-    static int Reserves(int[] p){
-        int count=0;
-        for(int i=0;i<4;i++)if((p[390*640+10+i*23]&0xffffff)==0xffff55)count++;
-        return count;
-    }
     public static int Probes,MotionLayout;
     public static int RedSquares(int[] p){
         int count=0;
@@ -217,7 +212,7 @@ public static class Runner {
                             CompareBonus(folder,model,bonus,p,reverse);
                             return;
                         }
-                        int left=Reserves(p);
+                        int left=LifeCounter.Read(p);
                         string status=restarted?(alternate?"debug-retry-alternate":"debug-retry"):null;
                         // Some level transitions draw the player before all cells have appeared.
                         if(agent.Bonus && agent.X<0 && SquareAgent.Ready(p)){
