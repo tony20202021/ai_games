@@ -8,7 +8,7 @@ public sealed class Board {
     public static readonly ulong[] Borders=new ulong[25];
     public static readonly ulong[,] Road=new ulong[36,4];
     public ulong Trail,Allowed=ulong.MaxValue;
-    public int Open,Layout;
+    public int Open,Layout,WithoutNet;
     public int FirstPink=-1;
     public int NearestPink(){
         int node=-1;
@@ -56,6 +56,20 @@ public sealed class Planner {
     readonly Dictionary<int,Planner> routes=new Dictionary<int,Planner>();
     readonly int[] risk=new int[36];
     public Planner(int finishBonus,int safety,int horizon,int pink=0,int speed=0,int capture=0,int outer=0,int save=0){reserve=save;rim=outer;hunt=capture;forecast=speed;power=pink;finish=finishBonus;avoid=safety;depth=horizon;}
+    public void LoadNetwork(string folder){
+        var net=RiskNet.Load(System.IO.Path.Combine(folder,"risk.txt"));
+        int value=int.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(folder,"strength.txt")));
+        Attach(net,value);
+        string overrides=System.IO.Path.Combine(folder,"by-layout.csv");
+        if(!System.IO.File.Exists(overrides))return;
+        foreach(var line in System.IO.File.ReadAllLines(overrides)){
+            var parts=line.Split(',');
+            int layout=int.Parse(parts[0]),weight=int.Parse(parts[1]);
+            Planner child;
+            if(routes.TryGetValue(layout,out child))child.Attach(net,weight);
+            foreach(var pair in starts)if((pair.Key>>6)==layout)pair.Value.Attach(net,weight);
+        }
+    }
     public override string ToString(){
         int[] values={finish,avoid,depth,power,forecast,hunt,rim,reserve};
         int length=values.Length;
@@ -92,9 +106,9 @@ public sealed class Planner {
         return new Planner(a[0],a[1],a[2],a.Length>=4?a[3]:0,a.Length>=5?a[4]:0,a.Length>=6?a[5]:0,a.Length>=7?a[6]:0,a.Length>=8?a[7]:0);
     }
     ulong wanted,allowed;
-    int targets;
+    int targets,unassisted;
     int Search(int p,ulong trail,int left,int reverse,bool safe,ulong blue,out int best){
-        int score=int.MinValue;
+        int score=int.MinValue,raw=int.MinValue;
         best=0;
         for(int d=0;d<4;d++){
             ulong edge=Board.Road[p,d];
@@ -125,7 +139,10 @@ public sealed class Planner {
                 int unused;
                 now+=Search(q,trail|edge,left-1,(d+2)%4,safe || pickup,blue&~(1UL<<q),out unused)*8/10;
             }
-            if(left==depth)now-=penalty[d];
+            if(left==depth){
+                if(now>raw){raw=now;unassisted=d;}
+                now-=penalty[d];
+            }
             if(now>score){best=d;score=now;}
         }
         return score;
@@ -232,6 +249,7 @@ public sealed class Planner {
             penalty[d]=(int)Math.Round(strength*network.Predict(RiskNet.Features(b,p,d)));
         int best;
         Search(p,b.Trail,depth,previous<0?-1:(previous+2)%4,false,b.Blue,out best);
+        b.WithoutNet=unassisted;
         return best;
     }
 }

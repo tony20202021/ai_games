@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory)][string]$Folder,
     [ValidateRange(1,7)][int[]]$Levels=@(6,7),
     [ValidateRange(0,100000)][int]$Cycles=1,
-    [ValidateRange(100,12000)][int]$Frames=8400
+    [ValidateRange(100,12000)][int]$Frames=8400,[switch]$Calibrated
 )
 $ErrorActionPreference='Stop'
 $root=(New-Item -ItemType Directory -Path $Folder).FullName
@@ -12,6 +12,7 @@ foreach($split in 'train','test'){
     New-Item -ItemType Directory "$data\$split"|Out-Null
     Copy-Item "$seed\$split\*.csv" "$data\$split"
 }
+if($Calibrated){Copy-Item "$PSScriptRoot\results\calibrated\by-layout.csv" $data.FullName}
 # A repeated starting position must stay on the same side of the split.
 $heldout=@{}
 foreach($i in 6,7){

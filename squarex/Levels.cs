@@ -24,11 +24,11 @@ public static class Levels {
     }
     sealed class Score{
         public readonly int[] Trials=new int[36],Cleared=new int[36];
-        public int Wins,Losses,Cells,Steps,Pinks,Full;
+        public int Wins,Losses,Cells,Steps,Pinks,Full,Decisions,Changes,Disagreements;
         public int Value {get{return Wins*150-Losses*60+Cells*8-Steps/6;}}
         public override string ToString(){return string.Join(",",Wins,Losses,Cells,Steps,Pinks,Value);}
     }
-    static Score Series(Planner policy,int seed,int cases,int only,bool shieldMode,bool varied=false,RiskNet.Dataset data=null,bool extra=false){
+    static Score Series(Planner policy,int seed,int cases,int only,bool shieldMode,bool varied=false,RiskNet.Dataset data=null,bool extra=false,Planner compare=null){
         var total=new Score();
         for(int n=0;n<cases;n++){
             int level=only;
@@ -74,6 +74,11 @@ public static class Levels {
                     }
                 }
                 int dir=shieldMode && turn==0?1:policy.Choose(b,player,last);
+                if(turn!=0){
+                    total.Decisions++;
+                    if(b.WithoutNet!=dir)total.Changes++;
+                    if(compare!=null && dir!=compare.Choose(b,player,last))total.Disagreements++;
+                }
                 if(data!=null){
                     if(turn>0 && dynamics.Next(12)==0){
                         do{dir=dynamics.Next(4);}while((Board.Road[player,dir]&b.Allowed)==0);
@@ -168,6 +173,47 @@ public static class Levels {
             }
         }
         File.WriteAllLines(Path.Combine(folder,"candidate.csv"),finalRows);
+    }
+    public static void Audit(string root,string folder){
+        LoadMaps(root);
+        var source=Path.Combine(root,"results","watch.csv");
+        foreach(string file in new[]{"risk.txt","strength.txt"})
+            File.Copy(Path.Combine(root,"results","adaptation","weights",file),Path.Combine(folder,file));
+        using(var byLayout=new StreamWriter(Path.Combine(folder,"by-layout.csv")))
+        using(var log=new StreamWriter(Path.Combine(folder,"audit.csv"))){
+            log.AutoFlush=true;
+            log.WriteLine("level,strength,decisions,changes_vs_planner,changes_vs_original_net,wins,losses,cells,steps,pinks,value");
+            foreach(int i in new[]{6,5,2,3,4,0,1}){
+                int[] weights={0,20,40,80,160};
+                var scores=PolicySearch.Evaluate(weights,k=>{
+                    var policy=Planner.Load(source);
+                    if(k>0)policy.Attach(RiskNet.Load(Path.Combine(root,"results","adaptation","weights","risk.txt")),k);
+                    var other=Planner.Load(source);
+                    other.Attach(RiskNet.Load(Path.Combine(root,"results","network","risk.txt")),40);
+                    return Series(policy,14600000,192,i,true,true,null,false,other);
+                });
+                int selected=PolicySearch.Best(scores,s=>s.Wins);
+                byLayout.WriteLine(boards[i].Open+","+weights[selected]);
+                for(int j=0;j<scores.Length;j++){
+                    var t=scores[j];
+                    string line=string.Join(",",i+1,weights[j],t.Decisions,t.Changes,t.Disagreements,t);
+                    log.WriteLine(line);Console.WriteLine(line);
+                }
+            }
+        }
+        using(var test=new StreamWriter(Path.Combine(folder,"test.csv"))){
+            test.WriteLine("level,policy,wins,losses,cells,steps,pinks,value");
+            for(int i=0;i<7;i++){
+                var labels=new[]{"planner","fixed","per_level"};
+                var results=PolicySearch.Evaluate(labels,label=>{
+                    var policy=Planner.Load(source);
+                    if(label=="fixed")policy.LoadNetwork(Path.Combine(root,"results","adaptation","weights"));
+                    if(label=="per_level")policy.LoadNetwork(folder);
+                    return Series(policy,15800000,512,i,true,true);
+                });
+                for(int j=0;j<labels.Length;j++)test.WriteLine((i+1)+","+labels[j]+","+results[j]);
+            }
+        }
     }
     public static void Neural(string root,string folder){
         LoadMaps(root);

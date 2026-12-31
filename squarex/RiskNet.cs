@@ -70,15 +70,29 @@ public sealed class RiskNet {
         }
         Console.WriteLine("Training moves "+n);
     }
-    static Dataset ReadSet(string root){
+    static Dataset ReadSet(string root,bool collapse=false){
         var files=Directory.GetFiles(root,"*.csv");
         Array.Sort(files,StringComparer.Ordinal);
         var set=new Dataset();
         foreach(string file in files){
             var rows=File.ReadAllLines(file);
             if(rows.Length<2 || !rows[0].StartsWith("episode,frame,layout,dir,outcome,risk,"))throw new FormatException(file);
+            var episodes=new Dictionary<string,List<string>>();
+            for(int row=1;row<rows.Length;row++){
+                string line=rows[row];
+                int split=line.IndexOf(',');
+                string key=line.Substring(0,split);
+                if(!episodes.ContainsKey(key))episodes[key]=new List<string>();
+                episodes[key].Add(line.Substring(split+1));
+            }
+            // Two policies can make exactly the same decisions from a shared start.
+            var seen=new HashSet<string>();
+            var keep=new HashSet<string>();
+            foreach(var episode in episodes)
+                if(!collapse || seen.Add(string.Join("\n",episode.Value)))keep.Add(episode.Key);
             for(int i=1;i<rows.Length;i++){
                 var a=rows[i].Split(',');
+                if(!keep.Contains(a[0]))continue;
                 if(a.Length!=6+Width || (a[5]!="0" && a[5]!="1"))throw new FormatException(file);
                 var x=new double[Width];
                 for(int j=0;j<Width;j++)x[j]=double.Parse(a[6+j],CultureInfo.InvariantCulture);
@@ -99,7 +113,7 @@ public sealed class RiskNet {
         return string.Join(",",n,set.Y.FindAll(x=>x).Count,(brier/n).ToString("F6",CultureInfo.InvariantCulture),(entropy/n).ToString("F6",CultureInfo.InvariantCulture));
     }
     public static void Adapt(string source,string input,string output){
-        var train=ReadSet(Path.Combine(input,"train"));
+        var train=ReadSet(Path.Combine(input,"train"),true);
         var heldout=ReadSet(Path.Combine(input,"test"));
         var model=Load(Path.Combine(source,"risk.txt"));
         string before=model.Evaluate(heldout);
@@ -107,6 +121,8 @@ public sealed class RiskNet {
         string path=Path.Combine(output,"risk.txt");
         model.Save(path);
         File.Copy(Path.Combine(source,"strength.txt"),Path.Combine(output,"strength.txt"));
+        string calibration=Path.Combine(input,"by-layout.csv");
+        if(File.Exists(calibration))File.Copy(calibration,Path.Combine(output,"by-layout.csv"));
         string after=Load(path).Evaluate(heldout);
         File.WriteAllLines(Path.Combine(output,"metrics.csv"),new[]{"policy,decisions,positive,brier,log_loss","simulation,"+before,"adapted,"+after});
         Console.WriteLine(before+" -> "+after);

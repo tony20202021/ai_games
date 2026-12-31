@@ -21,8 +21,7 @@ public static class Runner {
         if(!string.IsNullOrEmpty(openings))planner.AddOpenings(openings);
         if(retry!=null)retry.AddBonus(bonus);
         if(!string.IsNullOrEmpty(neural)){
-            int strength=int.Parse(File.ReadAllText(Path.Combine(neural,"strength.txt")));
-            planner.Attach(RiskNet.Load(Path.Combine(neural,"risk.txt")),strength);
+            planner.LoadNetwork(neural);
         }
         planner.AddBonus(bonus);
         int[] p=new int[640*400];
@@ -60,7 +59,7 @@ public static class Runner {
                             Core.Restore();
                             var policy=name=="previous"?Planner.Load(compare):planner;
                             if(compareNeural && name=="previous")
-                                policy.Attach(RiskNet.Load(Path.Combine(baseNet,"risk.txt")),int.Parse(File.ReadAllText(Path.Combine(baseNet,"strength.txt"))));
+                                policy.LoadNetwork(baseNet);
                             var player=new SquareAgent{Trace=trace,Dodge=dodge && name=="candidate"};
                             Core.Tap(275);
                             long start=Core.Frames;
