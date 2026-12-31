@@ -1,5 +1,26 @@
-param([ValidateRange(1,10000000)][int]$Frames=2400,[string]$Folder,[ValidateRange(0,7)][int]$Level=0,[switch]$Watch,[string]$Model,[string]$Compare,[switch]$Dodge,[string]$RetryModel,[switch]$Campaign,[string]$Openings,[switch]$Neural,[switch]$Reverse,[string]$NetworkFolder,[switch]$CompareNeural,[switch]$Finish,[switch]$Prize,[switch]$Motion,[switch]$Launch,[ValidateSet("current","history")][string]$Correction,[switch]$VsCurrent,[string]$CompareNetworkFolder)
+param([ValidateRange(1,10000000)][int]$Frames=2400,[string]$Folder,[ValidateRange(0,7)][int]$Level=0,[switch]$Watch,[string]$Model,[string]$Compare,[switch]$Dodge,[string]$RetryModel,[switch]$Campaign,[string]$Openings,[switch]$Neural,[switch]$Reverse,[string]$NetworkFolder,[switch]$CompareNeural,[switch]$Finish,[switch]$Prize,[switch]$Motion,[switch]$Launch,[ValidateSet("current","history")][string]$Correction,[switch]$VsCurrent,[string]$CompareNetworkFolder,[ValidateRange(0,100)][int]$Probes=0,[string]$PolicyFolder,[string]$RankWeights)
 $ErrorActionPreference='Stop'
+$motionLayout=0
+if($PolicyFolder){
+    if($Compare -or $Model -or $RetryModel -or $NetworkFolder -or $Motion -or $Correction -or $Probes -or $Neural -or $RankWeights){
+        throw 'Use -PolicyFolder on its own with -Watch, -Campaign or -Level'
+    }
+    $NetworkFolder=(Resolve-Path $PolicyFolder).Path
+    $Model="$NetworkFolder\policy.csv"
+    $RetryModel="$NetworkFolder\retry.csv"
+    if(Test-Path "$NetworkFolder\motion-layout.txt"){
+        $motionLayout=[int](Get-Content "$NetworkFolder\motion-layout.txt" -Raw)
+    }
+}
+if($RankWeights){
+    if($Correction -or $CompareNeural -or $CompareNetworkFolder -or $VsCurrent -or $Probes -or $Neural -or $NetworkFolder){
+        throw 'Rank weights use the fixed network from cycle 16'
+    }
+    $NetworkFolder="$PSScriptRoot\results\cycle16"
+}
+if($Probes -and (!$Level -or $Watch -or $Compare -or $Campaign -or $Motion -or $Launch -or $Correction -or $Dodge)){
+    throw 'Probes require a headless practice level with a stateless agent'
+}
 if($Launch -and !$Level){throw 'Use -Launch with a practice level'}
 if($Campaign -and ($Level -or $Compare -or $Watch)){throw 'Use -Campaign for headless full games only'}
 if($Campaign -and !$PSBoundParameters.ContainsKey('Frames')){$Frames=90000}
@@ -20,7 +41,7 @@ foreach($file in @('SQUAREX.EXE','SQUAREX.JFT')+@(1..3|ForEach-Object {"SQUAREX$
 }
 if (!$Folder) {$Folder=Join-Path $PSScriptRoot ('runs\session-'+(Get-Date -Format yyyyMMdd-HHmmss-fff))}
 $dir=New-Item -ItemType Directory -Path $Folder
-Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\RiskNet.cs","$PSScriptRoot\TurnHistory.cs","$PSScriptRoot\Planner.cs","$PSScriptRoot\SquareAgent.cs","$PSScriptRoot\Runner.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
+Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\RiskNet.cs","$PSScriptRoot\TurnHistory.cs","$PSScriptRoot\Planner.cs","$PSScriptRoot\SquareAgent.cs","$PSScriptRoot\Runner.cs","$PSScriptRoot\BranchStudy.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
 Initialize-GameCore
 if(!$Model){$Model="$PSScriptRoot\results\watch.csv"}
 if($NetworkFolder){$NetworkFolder=(Resolve-Path $NetworkFolder).Path}
@@ -31,6 +52,9 @@ if($CompareNetworkFolder){
     $CompareNeural=$true
 }else{$CompareNetworkFolder="$PSScriptRoot\results\network"}
 if($Compare){$Compare=(Resolve-Path $Compare).Path}
+[Runner]::MotionLayout=$motionLayout
+if($RankWeights){[Runner]::Correction=(Resolve-Path $RankWeights).Path}
+[Runner]::Probes=$Probes
 [Runner]::Motion=[bool]$Motion
 [Runner]::Launch=[bool]$Launch
 if($VsCurrent -and (!$Compare -or $Correction -ne 'history')){throw 'Use -VsCurrent with -Compare and -Correction history'}

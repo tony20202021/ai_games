@@ -174,6 +174,13 @@ public sealed class SquareAgent {
         last=node;dir=move;Turns++;
         return move;
     }
+    public int DecisionNode {get{return last;}}
+    public SquareAgent AfterAction(int action){
+        // Used only by the headless training probe, with the ordinary planner.
+        var clone=new SquareAgent{X=X,Y=Y,Turns=Turns,last=last,dir=action,still=still};
+        clone.Map.FirstPink=Map.FirstPink;
+        return clone;
+    }
     public void ClearHistory(){if(Map.History!=null)Map.History.Reset();}
     public void Reset(){ClearHistory();last=dir=-1;Map.FirstPink=-1;if(Motion)Array.Clear(current,0,current.Length);}
 }

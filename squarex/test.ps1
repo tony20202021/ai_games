@@ -162,3 +162,21 @@ foreach($mask in 31,15,7,3,1){
     if($combo.Choose($probe,0,-1) -ne $expected.Choose($probe,0,-1)){throw 'Unexpected route at threshold'}
 }
 'Route switch passed'
+$profileRoot="$PSScriptRoot\results\strategy24"
+$mix=[Planner]::Load("$profileRoot\policy.csv")
+$mix.LoadNetwork($profileRoot)
+$basePolicy=[Planner]::Load("$PSScriptRoot\results\watch.csv")
+$altPolicy=[Planner]::Load("$PSScriptRoot\results\reserve\candidate.csv")
+foreach($layout in 473536,33343103,33349309,29207007,33080895,4543812,18295249){
+    $expected=if($layout -eq 18295249){$altPolicy}else{$basePolicy}
+    if($mix.ForLayout($layout).ToString() -ne $expected.ForLayout($layout).ToString()){throw "Profile mismatch at $layout"}
+}
+$sourceAgent=[SquareAgent]::new()
+$sourceAgent.X=134
+$sourceAgent.Y=14
+$sourceAgent.Turns=42
+$sourceAgent.Map.FirstPink=12
+$branch=$sourceAgent.AfterAction(2)
+$branch.Map.Enemies.Add(1)
+if($sourceAgent.Map.Enemies.Count -or $branch.Map.FirstPink -ne 12 -or $branch.Turns -ne 42 -or $branch.X -ne 134){throw 'Branch state mismatch'}
+'Policy table and independent training branches passed'

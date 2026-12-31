@@ -8,7 +8,8 @@ public static class Runner {
         for(int i=0;i<4;i++)if((p[390*640+10+i*23]&0xffffff)==0xffff55)count++;
         return count;
     }
-    static int RedSquares(int[] p){
+    public static int Probes,MotionLayout;
+    public static int RedSquares(int[] p){
         int count=0;
         for(int i=0;i<25;i++){
             int x=SquareAgent.CX(i%5)+20,y=SquareAgent.CY(i/5)+20;
@@ -58,6 +59,7 @@ public static class Runner {
                 }
                 Core.Save(Path.Combine(folder,"start.png"));
                 if(!SquareAgent.Ready(p))throw new Exception("No Squarex board");
+                if(Probes>0){BranchStudy.Run(folder,planner,level,frames,Probes);return;}
                 if(!string.IsNullOrEmpty(compare)){
                     if(watch || level==0)throw new ArgumentException("Comparison requires a headless practice level");
                     int[] ready=(int[])p.Clone();
@@ -159,6 +161,7 @@ public static class Runner {
                         }
                         entered=false;
                         agent.Frame=Core.Frames-begin;
+                        if(MotionLayout!=0)agent.Motion=!alternate && layout==MotionLayout;
                         int next=agent.Next(p,alternate?retry:planner);
                         int left=Reserves(p);
                         string status=null;
