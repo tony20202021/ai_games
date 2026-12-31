@@ -149,13 +149,16 @@ public sealed class SquareAgent {
                 break;
             }
         }
-        if(Trace!=null && !Bonus && still==0 && (X!=oldX || Y!=oldY))
-            Trace.Record(Frame,Map,node,move);
+        if(!Bonus && still==0 && (X!=oldX || Y!=oldY)){
+            if(Trace!=null)Trace.Record(Frame,Map,node,move);
+            if(Map.History!=null)Map.History.Remember(RiskNet.Features(Map,node,move));
+        }
         Map.Trail=trail;Map.Open=open;
         last=node;dir=move;Turns++;
         return move;
     }
-    public void Reset(){last=dir=-1;Map.FirstPink=-1;if(Motion)Array.Clear(current,0,current.Length);}
+    public void ClearHistory(){if(Map.History!=null)Map.History.Reset();}
+    public void Reset(){ClearHistory();last=dir=-1;Map.FirstPink=-1;if(Motion)Array.Clear(current,0,current.Length);}
 }
 
 // A single refresh can temporarily hide part or all of the reserve icons.

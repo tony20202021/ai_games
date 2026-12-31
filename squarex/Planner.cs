@@ -7,6 +7,7 @@ public sealed class Board {
     public static readonly int[] Step={-6,1,6,-1};
     public static readonly ulong[] Borders=new ulong[25];
     public static readonly ulong[,] Road=new ulong[36,4];
+    public TurnHistory History;
     public ulong Trail,Allowed=ulong.MaxValue;
     public int Open,Layout,WithoutNet,Prize;
     public int FirstPink=-1;
@@ -93,6 +94,12 @@ public sealed class Planner {
         while(length>3 && values[length-1]==0)length--;
         string row=string.Join(",",Array.ConvertAll(values,x=>x.ToString()),0,length);
         return late==null?row:row+"|"+threshold+"|"+late;
+    }
+    public Planner SwitchAt(int cells,Planner other){
+        if(cells==0)return Parse(ToString());
+        if(cells<1 || cells>25 || late!=null || other.late!=null)
+            throw new ArgumentException("Expected a single switch between two routes");
+        return Parse(ToString()+"|"+cells+"|"+other);
     }
     public Planner Endgame(int cells,int safety,int horizon){
         var start=new Planner(finish,avoid,depth,power,forecast,hunt,rim,reserve);
@@ -272,7 +279,12 @@ public sealed class Planner {
             risk[q]-=nearest*4;
         }
         if(network!=null)for(int d=0;d<4;d++)if((Board.Road[p,d]&allowed)!=0)
-            penalty[d]=(int)Math.Round(strength*network.Predict(RiskNet.Features(b,p,d)));
+        {
+            var features=RiskNet.Features(b,p,d);
+            double riskValue=network.Predict(features);
+            if(b.History!=null)riskValue=b.History.Predict(riskValue,features);
+            penalty[d]=(int)Math.Round(strength*riskValue);
+        }
         int best;
         Search(p,b.Trail,depth,previous<0?-1:(previous+2)%4,false,b.Blue,b.Prize,out best);
         b.WithoutNet=unassisted;

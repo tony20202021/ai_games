@@ -1,4 +1,4 @@
-param([ValidateRange(1,10000000)][int]$Frames=2400,[string]$Folder,[ValidateRange(0,7)][int]$Level=0,[switch]$Watch,[string]$Model,[string]$Compare,[switch]$Dodge,[string]$RetryModel,[switch]$Campaign,[string]$Openings,[switch]$Neural,[switch]$Reverse,[string]$NetworkFolder,[switch]$CompareNeural,[switch]$Finish,[switch]$Prize,[switch]$Motion,[switch]$Launch)
+param([ValidateRange(1,10000000)][int]$Frames=2400,[string]$Folder,[ValidateRange(0,7)][int]$Level=0,[switch]$Watch,[string]$Model,[string]$Compare,[switch]$Dodge,[string]$RetryModel,[switch]$Campaign,[string]$Openings,[switch]$Neural,[switch]$Reverse,[string]$NetworkFolder,[switch]$CompareNeural,[switch]$Finish,[switch]$Prize,[switch]$Motion,[switch]$Launch,[ValidateSet("current","history")][string]$Correction,[switch]$VsCurrent)
 $ErrorActionPreference='Stop'
 if($Launch -and !$Level){throw 'Use -Launch with a practice level'}
 if($Campaign -and ($Level -or $Compare -or $Watch)){throw 'Use -Campaign for headless full games only'}
@@ -20,7 +20,7 @@ foreach($file in @('SQUAREX.EXE','SQUAREX.JFT')+@(1..3|ForEach-Object {"SQUAREX$
 }
 if (!$Folder) {$Folder=Join-Path $PSScriptRoot ('runs\session-'+(Get-Date -Format yyyyMMdd-HHmmss-fff))}
 $dir=New-Item -ItemType Directory -Path $Folder
-Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\RiskNet.cs","$PSScriptRoot\Planner.cs","$PSScriptRoot\SquareAgent.cs","$PSScriptRoot\Runner.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
+Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\RiskNet.cs","$PSScriptRoot\TurnHistory.cs","$PSScriptRoot\Planner.cs","$PSScriptRoot\SquareAgent.cs","$PSScriptRoot\Runner.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
 Initialize-GameCore
 if(!$Model){$Model="$PSScriptRoot\results\watch.csv"}
 if($NetworkFolder){$NetworkFolder=(Resolve-Path $NetworkFolder).Path}
@@ -28,4 +28,11 @@ elseif($Neural){$NetworkFolder="$PSScriptRoot\results\network"}
 if($Compare){$Compare=(Resolve-Path $Compare).Path}
 [Runner]::Motion=[bool]$Motion
 [Runner]::Launch=[bool]$Launch
+if($VsCurrent -and (!$Compare -or $Correction -ne 'history')){throw 'Use -VsCurrent with -Compare and -Correction history'}
+if($Correction){
+    if($CompareNeural -or $Neural){throw 'Correction requires the cycle 16 network'}
+    if(!$NetworkFolder){$NetworkFolder="$PSScriptRoot\results\cycle16"}
+    [Runner]::Correction="$PSScriptRoot\results\history\$Correction.txt"
+    if($VsCurrent){[Runner]::Control="$PSScriptRoot\results\history\current.txt"}
+}
 [Runner]::Play($local,$dir.FullName,(Resolve-Path $Model).Path,$Frames,[bool]$Watch,$Level,$Compare,[bool]$Dodge,$RetryModel,[bool]$Campaign,"$PSScriptRoot\results\extra\bonus.csv",$Openings,$NetworkFolder,[bool]$Reverse,[bool]$CompareNeural,"$PSScriptRoot\results\network",[bool]$Finish,$(if($Prize){"$PSScriptRoot\results\prize\prize.csv"}))

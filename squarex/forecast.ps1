@@ -7,7 +7,7 @@ param(
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path $Folder).Path
 if(!$Checkpoints){$Checkpoints=$root}
-if(!('RiskNet' -as [type])){Add-Type -Path "$PSScriptRoot\RiskNet.cs","$PSScriptRoot\Planner.cs"}
+if(!('RiskNet' -as [type])){Add-Type -Path "$PSScriptRoot\RiskNet.cs","$PSScriptRoot\TurnHistory.cs","$PSScriptRoot\Planner.cs"}
 $base="$PSScriptRoot\results\network\risk.txt"
 $early="$PSScriptRoot\results\adaptation\weights\risk.txt"
 $rows=Import-Csv "$root\matches.csv"|Where-Object {[int]$_.cycle -le $Through}

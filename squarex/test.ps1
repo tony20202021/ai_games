@@ -1,5 +1,5 @@
 $ErrorActionPreference='Stop'
-Add-Type -Path "$PSScriptRoot\RiskNet.cs","$PSScriptRoot\Planner.cs","$PSScriptRoot\SquareAgent.cs" -ReferencedAssemblies System.Drawing
+Add-Type -Path "$PSScriptRoot\RiskNet.cs","$PSScriptRoot\TurnHistory.cs","$PSScriptRoot\Planner.cs","$PSScriptRoot\SquareAgent.cs" -ReferencedAssemblies System.Drawing
 Add-Type -AssemblyName System.Drawing
 $board=[Board]::new()
 $board.Open=1
@@ -131,3 +131,29 @@ $prompt[640*[SquareAgent]::CY(0)+[SquareAgent]::CX(2)]=0
 $prompt[640*([SquareAgent]::CY(0)+38)+[SquareAgent]::CX(0)]=0x0000aa
 if($start.StartKey($prompt) -ne 275){throw 'Blocked launch'}
 'Practice launch passed'
+$memory=[TurnHistory]::Load("$PSScriptRoot\results\history\history.txt")
+$single=[TurnHistory]::Load("$PSScriptRoot\results\history\current.txt")
+$features=[RiskNet]::Features($board,0,2)
+$initial=$memory.Predict(0.3,$features)
+$control=$single.Predict(0.3,$features)
+if($memory.Predict(0.3,$features) -ne $initial){throw 'Predictions changed state'}
+$memory.Remember($features)
+$single.Remember($features)
+if($single.Predict(0.3,$features) -ne $control){throw 'Current model depends on history'}
+if($memory.Predict(0.3,$features) -eq $initial){throw 'History ignored'}
+$memory.Reset()
+if($memory.Predict(0.3,$features) -ne $initial){throw 'History persisted across lives'}
+'History isolation passed'
+$old=[Planner]::new(35,30,5,10,1)
+$backup=[Planner]::new(0,187,5,79,1,237,33)
+if($old.SwitchAt(0,$backup).ToString() -ne $old.ToString()){throw 'Unexpected change to default route'}
+$combo=$old.SwitchAt(4,$backup)
+if($combo.ToString() -ne "$old|4|$backup"){throw 'Switch weights lost'}
+$probe=[Board]::new()
+$probe.Enemies.Add(2)
+foreach($mask in 31,15,7,3,1){
+    $probe.Open=$mask
+    $expected=if($mask -eq 31){$old}else{$backup}
+    if($combo.Choose($probe,0,-1) -ne $expected.Choose($probe,0,-1)){throw 'Unexpected route at threshold'}
+}
+'Route switch passed'

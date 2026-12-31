@@ -1,0 +1,4 @@
+model,train,decisions,positive,brier,log_loss
+frozen,2090,1199,72,0.046748,0.162321
+current,2090,1199,72,0.043406,0.149621
+history,2090,1199,72,0.042907,0.148694

@@ -47,6 +47,7 @@ public sealed class RiskNet {
         return 1/(1+Math.Exp(-z));
     }
     public sealed class Dataset {
+        public readonly HashSet<int> Starts=new HashSet<int>();
         public readonly List<double[]> X=new List<double[]>();
         public readonly List<bool> Y=new List<bool>();
         public void Finish(bool lost){
@@ -75,7 +76,7 @@ public sealed class RiskNet {
         }
         Console.WriteLine("Training moves "+n);
     }
-    static Dataset ReadSet(string root,bool collapse=false,bool single=false){
+    public static Dataset ReadSet(string root,bool collapse=false,bool single=false){
         var files=single?new[]{root}:Directory.GetFiles(root,"*.csv");
         Array.Sort(files,StringComparer.Ordinal);
         var set=new Dataset();
@@ -95,12 +96,15 @@ public sealed class RiskNet {
             var keep=new HashSet<string>();
             foreach(var episode in episodes)
                 if(!collapse || seen.Add(string.Join("\n",episode.Value)))keep.Add(episode.Key);
+            string previous=null;
             for(int i=1;i<rows.Length;i++){
                 var a=rows[i].Split(',');
                 if(!keep.Contains(a[0]))continue;
                 if(a.Length!=6+Width || (a[5]!="0" && a[5]!="1"))throw new FormatException(file);
                 var x=new double[Width];
                 for(int j=0;j<Width;j++)x[j]=double.Parse(a[6+j],CultureInfo.InvariantCulture);
+                if(a[0]!=previous)set.Starts.Add(set.X.Count);
+                previous=a[0];
                 set.X.Add(x);set.Y.Add(a[5]=="1");
             }
         }

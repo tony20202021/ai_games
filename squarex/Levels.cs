@@ -28,7 +28,7 @@ public static class Levels {
         public int Value {get{return Wins*150-Losses*60+Cells*8-Steps/6;}}
         public override string ToString(){return string.Join(",",Wins,Losses,Cells,Steps,Pinks,Value);}
     }
-    static Score Series(Planner policy,int seed,int cases,int only,bool shieldMode,bool varied=false,RiskNet.Dataset data=null,bool extra=false,Planner compare=null,bool strict=false,bool prizes=false){
+    static Score Series(Planner policy,int seed,int cases,int only,bool shieldMode,bool varied=false,RiskNet.Dataset data=null,bool extra=false,Planner compare=null,bool strict=false,bool prizes=false,TurnHistory history=null){
         var total=new Score();
         for(int n=0;n<cases;n++){
             int level=only;
@@ -60,6 +60,7 @@ public static class Levels {
                 var draw=new Random(seed*11+n+level*10000);
                 do{b.Prize=1<<draw.Next(25);}while((b.Open&b.Prize)==0);
             }
+            if(history!=null){history.Reset();b.History=history;}
             b.FirstPink=b.NearestPink();
             if(b.FirstPink>=0)total.Trials[b.FirstPink]++;
             bool extraActive=false;
@@ -90,6 +91,7 @@ public static class Levels {
                     data.X.Add(RiskNet.Features(b,player,dir));
                 }
                 if((Board.Road[player,dir]&b.Allowed)==0)throw new Exception("Illegal turn");
+                if(history!=null)history.Remember(RiskNet.Features(b,player,dir));
                 b.Visit(player,dir);player+=Board.Step[dir];last=dir;total.Steps++;
                 if((b.Pink&(1UL<<player))!=0){
                     b.Pink&=~(1UL<<player);shield=protection;total.Pinks++;
@@ -253,6 +255,55 @@ public static class Levels {
         }
     }
     // Keep the search policy and multiplier fixed to isolate the effect of real experience.
+    public static void SwitchRoutes(string root,string folder){
+        LoadMaps(root);
+        var results=Path.Combine(root,"results");
+        var original=Planner.Load(Path.Combine(results,"watch.csv"));
+        var reserve=Planner.Load(Path.Combine(results,"joint16","candidate.csv"));
+        var rows=new List<string>{original.ToString()};
+        using(var selection=new StreamWriter(Path.Combine(folder,"validation.csv")))
+        using(var report=new StreamWriter(Path.Combine(folder,"test.csv"))){
+            selection.AutoFlush=report.AutoFlush=true;
+            selection.WriteLine("level,remaining,wins,losses,cells,steps,pinks,value");
+            report.WriteLine("level,policy,remaining,wins,losses,cells,steps,pinks,value");
+            for(int i=0;i<7;i++){
+                int layout=boards[i].Open;
+                var start=original.ForLayout(layout);
+                if(i<5){rows.Add(layout+","+start);continue;}
+                var backup=reserve.ForLayout(layout);
+                int[] thresholds={0,1,2,3,4};
+                var scores=PolicySearch.Evaluate(thresholds,k=>Series(start.SwitchAt(k,backup),35100000,384,i,true,true));
+                int best=PolicySearch.Best(scores,s=>s.Wins);
+                for(int j=0;j<thresholds.Length;j++)
+                    selection.WriteLine(string.Join(",",i+1,thresholds[j],scores[j]));
+                var chosen=start.SwitchAt(thresholds[best],backup);
+                rows.Add(layout+","+chosen);
+                var routes=new[]{start,chosen,backup};
+                var labels=new[]{"original","switch","reserve"};
+                int[] cuts={0,thresholds[best],Board.Count(layout)};
+                for(int j=0;j<routes.Length;j++){
+                    var score=Series(routes[j],36600000,1024,i,true,true);
+                    report.WriteLine(string.Join(",",i+1,labels[j],cuts[j],score));
+                }
+            }
+        }
+        File.WriteAllLines(Path.Combine(folder,"candidate.csv"),rows);
+    }
+    public static void CompareHistory(string root,string folder){
+        LoadMaps(root);
+        var results=Path.Combine(root,"results");
+        using(var log=new StreamWriter(Path.Combine(folder,"test.csv"))){
+            log.AutoFlush=true;
+            log.WriteLine("level,correction,cases,wins,losses,cells,steps,pinks,value");
+            foreach(int i in new[]{5,6})foreach(string label in new[]{"none","current","history"}){
+                var policy=Planner.Load(Path.Combine(results,"watch.csv"));
+                policy.LoadNetwork(Path.Combine(results,"cycle16"));
+                var memory=label=="none"?null:TurnHistory.Load(Path.Combine(results,"history",label+".txt"));
+                var score=Series(policy,32600000,1024,i,true,true,history:memory);
+                log.WriteLine(string.Join(",",i+1,label,1024,score));
+            }
+        }
+    }
     public static void Benchmark(string root,string folder,string checkpoint){
         LoadMaps(root);
         var labels=new[]{"planner","original40","original80","adapted80","checkpoint80"};

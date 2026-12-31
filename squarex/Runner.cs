@@ -2,6 +2,7 @@ using System;
 using System.IO;
 public static class Runner {
     public static bool Motion,Launch;
+    public static string Correction,Control;
     static int Reserves(int[] p){
         int count=0;
         for(int i=0;i<4;i++)if((p[390*640+10+i*23]&0xffffff)==0xffff55)count++;
@@ -34,6 +35,7 @@ public static class Runner {
         int[] p=new int[640*400];
         var trace=new RiskTrace(folder);
         var agent=new SquareAgent{Motion=Motion,Dodge=dodge,Trace=trace};
+        agent.Map.History=TurnHistory.Load(Correction);
         Core.Start(local,"SQUAREX.EXE",10000);
         try{
             using(var view=watch?new FrameWindow("Squarex  |  AI Games  |  DOSBox Pure"):null){
@@ -69,6 +71,8 @@ public static class Runner {
                             if(compareNeural && name=="previous")
                                 policy.LoadNetwork(baseNet);
                             var player=new SquareAgent{Trace=trace,Motion=Motion && name=="candidate",Dodge=dodge && name=="candidate"};
+                            if(name=="previous" && !string.IsNullOrEmpty(Correction))policy.LoadNetwork(neural);
+                            player.Map.History=TurnHistory.Load(name=="previous"?Control:Correction);
                             Core.Tap(Launch && name=="candidate"?player.StartKey(ready):275);
                             long start=Core.Frames;
                             int green=0,marked=0,firstCell=0;
@@ -149,12 +153,12 @@ public static class Runner {
                             status=agent.Bonus?"bonus":"start";
                         }
                         if(lives.Update(left) && layout!=0){
-                            trace.Finish("loss");
+                            trace.Finish("loss");agent.ClearHistory();
                             alternate=retry!=null && !alternate;
                             status=alternate?"retry-alternate":"retry";
                         }
                         if(layout!=0 && agent.Map.Open==0 && RedSquares(p)>=5){
-                            trace.Finish("win");
+                            trace.Finish("win");agent.ClearHistory();
                             clears++;
                             status="clear";
                             Core.Save(Path.Combine(folder,"clear-"+clears+".png"));

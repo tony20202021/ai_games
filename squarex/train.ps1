@@ -1,16 +1,18 @@
-param([Parameter(Mandatory)][string]$Folder,[switch]$Levels,[switch]$Predict,[switch]$Hunt,[ValidateRange(0,1000)][int]$Generations=0,[switch]$Varied,[switch]$Perimeter,[switch]$Reserve,[switch]$Endgame,[switch]$Bonus,[switch]$Openings,[switch]$Neural,[switch]$Extra,[string]$Adapt,[switch]$Audit,[switch]$Finish,[switch]$Prize,[string]$Benchmark,[string]$Joint)
+param([Parameter(Mandatory)][string]$Folder,[switch]$Levels,[switch]$Predict,[switch]$Hunt,[ValidateRange(0,1000)][int]$Generations=0,[switch]$Varied,[switch]$Perimeter,[switch]$Reserve,[switch]$Endgame,[switch]$Bonus,[switch]$Openings,[switch]$Neural,[switch]$Extra,[string]$Adapt,[switch]$Audit,[switch]$Finish,[switch]$Prize,[string]$Benchmark,[string]$Joint,[switch]$History,[switch]$SwitchRoutes)
 $ErrorActionPreference='Stop'
 if($Joint){$Joint=(Resolve-Path $Joint).Path;$Varied=$true}
 if($Perimeter){$Varied=$true}
 if($Varied -and !$Generations){throw 'Use -Varied with -Generations'}
 $dir=New-Item -ItemType Directory -Path $Folder
 if($Adapt){
-    Add-Type -Path "$PSScriptRoot\RiskNet.cs","$PSScriptRoot\Planner.cs"
+    Add-Type -Path "$PSScriptRoot\RiskNet.cs","$PSScriptRoot\TurnHistory.cs","$PSScriptRoot\Planner.cs"
     [RiskNet]::Adapt("$PSScriptRoot\results\network",(Resolve-Path $Adapt).Path,$dir.FullName)
     return
 }
-Add-Type -Path "$PSScriptRoot\..\shared\PolicySearch.cs","$PSScriptRoot\RiskNet.cs","$PSScriptRoot\Planner.cs","$PSScriptRoot\Training.cs","$PSScriptRoot\Levels.cs","$PSScriptRoot\SquareAgent.cs" -ReferencedAssemblies System.Drawing
-if($Benchmark){[Levels]::Benchmark($PSScriptRoot,$dir.FullName,(Resolve-Path $Benchmark).Path)}
+Add-Type -Path "$PSScriptRoot\..\shared\PolicySearch.cs","$PSScriptRoot\RiskNet.cs","$PSScriptRoot\TurnHistory.cs","$PSScriptRoot\Planner.cs","$PSScriptRoot\Training.cs","$PSScriptRoot\Levels.cs","$PSScriptRoot\SquareAgent.cs" -ReferencedAssemblies System.Drawing
+if($SwitchRoutes){[Levels]::SwitchRoutes($PSScriptRoot,$dir.FullName)}
+elseif($History){[Levels]::CompareHistory($PSScriptRoot,$dir.FullName)}
+elseif($Benchmark){[Levels]::Benchmark($PSScriptRoot,$dir.FullName,(Resolve-Path $Benchmark).Path)}
 elseif($Prize){[Levels]::Prize($PSScriptRoot,$dir.FullName)}
 elseif($Finish){[Levels]::Finish($PSScriptRoot,$dir.FullName)}
 elseif($Audit){[Levels]::Audit($PSScriptRoot,$dir.FullName)}
