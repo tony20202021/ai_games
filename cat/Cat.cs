@@ -58,7 +58,12 @@ public partial class Cat {
                 if(Color(i,56)==0x00aaaa)water++;
             }
             if(red>350 && green>300 && grass>=3)return "hearts";
-            if(magenta>350 && magenta<1000 && cyan>900 && cyan<2100 && water>=3)return "bonus";
+            if(magenta>350 && magenta<1000 && cyan>900 && cyan<2100 && water>=3){
+                int hearts=0;
+                for(int j=100;j<400;j+=48)for(int i=78;i<580;i+=32)
+                    if(Color(i,j)==0xaa00aa)hearts++;
+                return hearts>=10?"bonus":"aquarium";
+            }
         }
         if(room>500 && walls){
             int lamp=0;

@@ -3,7 +3,7 @@ $shared=Join-Path $PSScriptRoot '..\shared'
 Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Cat.cs","$PSScriptRoot\Practice.cs","$PSScriptRoot\RoomStudy.cs","$PSScriptRoot\Tank.cs","$PSScriptRoot\Motion.cs","$PSScriptRoot\Bird.cs","$PSScriptRoot\Hearts.cs","$PSScriptRoot\Windows.cs","$PSScriptRoot\Dogs.cs","$PSScriptRoot\Series.cs","$PSScriptRoot\Shelf.cs","$PSScriptRoot\ShelfRoute.cs","$PSScriptRoot\Maneuvers.cs","$PSScriptRoot\Tracks.cs","$PSScriptRoot\Bins.cs","$PSScriptRoot\StreetStudy.cs","$PSScriptRoot\WindowNet.cs","$shared\ActionValues.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 $agent=[Cat]::new()
-$frames=@{'top-layout'='shelf';'top-shelf'='shelf';'maneuvers\mouse'='street';'maneuvers\rope-cat'='street';'maneuvers\4-744'='bird';'maneuvers\4-780'='bird';'maneuvers\4-840'='bird';'maneuvers\7-342'='street';'maneuvers\edge-1000'='street';'maneuvers\walk-28-108'='street';'maneuvers\walk-20-108'='street';'maneuvers\window-3849'='street';'maneuvers\3-60'='bird';'maneuvers\3-168'='bird';'dogs\dogs-6666'='dogs';'dogs\dogs-8520'='dogs';climber='shelf';'idle-shelf'='shelf';'upper-heart'='hearts';'dogs\start'='dogs';'dogs\probe-1800'='dogs';'dogs\after-0'='dogs';'dogs\after-1'='dogs';dogs='dogs';dogs2='dogs';jump='street';fall='street';upper='street';ground='street';low='hearts';pair='hearts';shelf='shelf';'flight-15'='bird';'flight-45'='bird';released='bird';bird='bird';'tank\magenta'='aquarium';'tank\blue'='aquarium';street='street';climb='street';fishbowl='fishbowl';aquarium='aquarium';cheese='cheese';'first\sample-12100'='hearts';'first\other-13204'='bonus';'first\other-11960'='tally'}
+$frames=@{bonus='bonus';'tank\fade-a'='aquarium';'tank\fade-b'='aquarium';'top-layout'='shelf';'top-shelf'='shelf';'maneuvers\mouse'='street';'maneuvers\rope-cat'='street';'maneuvers\4-744'='bird';'maneuvers\4-780'='bird';'maneuvers\4-840'='bird';'maneuvers\7-342'='street';'maneuvers\edge-1000'='street';'maneuvers\walk-28-108'='street';'maneuvers\walk-20-108'='street';'maneuvers\window-3849'='street';'maneuvers\3-60'='bird';'maneuvers\3-168'='bird';'dogs\dogs-6666'='dogs';'dogs\dogs-8520'='dogs';climber='shelf';'idle-shelf'='shelf';'upper-heart'='hearts';'dogs\start'='dogs';'dogs\probe-1800'='dogs';'dogs\after-0'='dogs';'dogs\after-1'='dogs';dogs='dogs';dogs2='dogs';jump='street';fall='street';upper='street';ground='street';low='hearts';pair='hearts';shelf='shelf';'flight-15'='bird';'flight-45'='bird';released='bird';bird='bird';'tank\magenta'='aquarium';'tank\blue'='aquarium';street='street';climb='street';fishbowl='fishbowl';aquarium='aquarium';cheese='cheese';'first\sample-12100'='hearts';'first\other-13204'='bonus';'first\other-11960'='tally'}
 $shelfShots=@{}
 foreach($name in $frames.Keys){
     $bmp=[Drawing.Bitmap]::FromFile("$PSScriptRoot\results\$name.png")
@@ -31,7 +31,7 @@ foreach($name in $frames.Keys){
         if($agent.Prints -lt 12 -or [math]::Abs($agent.BroomX-$bx) -gt 12){throw "Floor error $name $($agent.Prints) $($agent.BroomX)"}
         if($bx -eq 16 -and [math]::Abs($agent.FloorCat-212) -gt 16){throw 'Lost cat on floor'}
     }
-    if($name -like 'tank\*'){
+    if($name -in 'tank\blue','tank\magenta'){
         $null=$agent.Dive(0,[int[]](10,180,60,2))
         $target=if($name -like '*blue'){@(232,282)}else{@(128,270)}
         if([math]::Abs($agent.CatX-$target[0]) -gt 24 -or [math]::Abs($agent.CatY-$target[1]) -gt 16){throw "$name cat missing at $($agent.CatX),$($agent.CatY)"}

@@ -1,5 +1,16 @@
 param([string]$ShelfRoutes,[string]$FitRoutes,[switch]$RecordMoves,[string]$CandidateNet,[switch]$Guide,[switch]$UsePairs,[ValidateRange(0,240)][int]$RoomHold=0,[switch]$AvoidHound,[switch]$Evade,[switch]$TraceBins,[switch]$Dodge,[switch]$ValidateBins,[switch]$Route,[switch]$Landing,[switch]$NeuralWindows,[switch]$UseBins,[ValidateRange(0,180)][int]$EdgeHold=0,[switch]$TestBins,[ValidateRange(0,60)][int]$Tracks=0,[switch]$Maneuvers,[string]$Series,[string]$WindowBatch,[string]$ReplayDive,[switch]$CompareRoom,[ValidateSet("cheese","hearts","bird","shelf","dogs","street","aquarium")][string]$LearnRoom,[ValidateRange(0,10000)][int]$Rounds=6,[int]$Seed=481,[string]$Policies,[string]$Practice,[switch]$Compact,[switch]$Collect,[switch]$Watch,[switch]$Train,[ValidateRange(1,100)][int]$Trials=5,[ValidateRange(1,1000000)][int]$Frames=2400,[string]$Folder,[string]$Model)
 $ErrorActionPreference='Stop'
+function Resolve-CatInput([string]$Path,[switch]$Optional) {
+    # Preserve caller-relative paths and also support the examples shipped with cat.
+    $clean=$Path.TrimEnd('\','/')
+    if($Path -eq [IO.Path]::GetPathRoot($Path)){$clean=$Path}
+    if(!(Test-Path -LiteralPath $clean) -and ![IO.Path]::IsPathRooted($clean)){
+        $localPath=Join-Path $PSScriptRoot $clean
+        if(Test-Path -LiteralPath $localPath){$clean=$localPath}
+    }
+    if($Optional -and !(Test-Path -LiteralPath $clean)){return $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)}
+    (Resolve-Path -LiteralPath $clean -ErrorAction Stop).ProviderPath
+}
 if($Watch -and $Train){throw 'Use either -Watch or -Train'}
 $shared=Join-Path $PSScriptRoot '..\shared'
 . "$shared\core.ps1"
@@ -16,11 +27,11 @@ $dir=New-Item -ItemType Directory $Folder
 if(!$Model){$Model="$PSScriptRoot\results\opening.txt"}
 Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Cat.cs","$PSScriptRoot\Practice.cs","$PSScriptRoot\RoomStudy.cs","$PSScriptRoot\Tank.cs","$PSScriptRoot\Motion.cs","$PSScriptRoot\Bird.cs","$PSScriptRoot\Hearts.cs","$PSScriptRoot\Windows.cs","$PSScriptRoot\Dogs.cs","$PSScriptRoot\Series.cs","$PSScriptRoot\Shelf.cs","$PSScriptRoot\ShelfRoute.cs","$PSScriptRoot\Maneuvers.cs","$PSScriptRoot\Tracks.cs","$PSScriptRoot\Bins.cs","$PSScriptRoot\StreetStudy.cs","$PSScriptRoot\WindowNet.cs","$shared\ActionValues.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
 if($FitRoutes){
-    $steps=[Cat]::FitRoutes((Resolve-Path -LiteralPath $FitRoutes).Path,"$($dir.FullName)\routes.csv")
+    $steps=[Cat]::FitRoutes((Resolve-CatInput $FitRoutes),"$($dir.FullName)\routes.csv")
     Write-Output "Saved $steps shelf movements"
     return
 }
-if($ShelfRoutes){[Cat]::RoutesFile=(Resolve-Path -LiteralPath $ShelfRoutes).Path}
+if($ShelfRoutes){[Cat]::RoutesFile=(Resolve-CatInput $ShelfRoutes)}
 Initialize-GameCore
 if($Collect -and ($Watch -or $Train)){throw "Collection requires headless play"}
 if($RecordMoves -and (!$Series -or $LearnRoom -ne "shelf")){throw "Use -RecordMoves with -Series and -LearnRoom shelf"}
@@ -32,7 +43,7 @@ if($ValidateBins){$Route=$true}
 if($Landing -and $Route){throw "Choose one bin experiment"}
 if($NeuralWindows -or ($Watch -and !$PSBoundParameters.ContainsKey("NeuralWindows"))){[Cat]::WindowModel="$PSScriptRoot\results\window-net-v2\tuned.net"}
 if($CandidateNet){
-    $candidate=(Resolve-Path -LiteralPath $CandidateNet).Path
+    $candidate=(Resolve-CatInput $CandidateNet)
     if($CompareRoom){
         if(!$WindowBatch -and $LearnRoom -ne "street"){throw "Compare window models with -WindowBatch or -LearnRoom street"}
         [Cat]::WindowModel="$PSScriptRoot\results\window-net\windows.net"
@@ -47,11 +58,11 @@ if($RoomHold -and $Tracks){throw "Select either -Tracks or -RoomHold"}
 [Cat]::Tracks=$Tracks
 [Cat]::Collect=[bool]$Collect
 [Cat]::Compact=[bool]$Compact
-if($CompareRoom -and !$LearnRoom -and !$WindowBatch){throw 'Use -CompareRoom with -LearnRoom'}
+if($CompareRoom -and !$LearnRoom -and !$WindowBatch -and !$Evade){throw 'Use -CompareRoom with -LearnRoom'}
 if($ReplayDive -and (!$Practice -or $LearnRoom)){throw 'Use -ReplayDive with -Practice only'}
 if($LearnRoom -and !$Practice -and !$Series){throw 'Use -LearnRoom with a local -Practice checkpoint'}
 if(!$Policies){$Policies="$PSScriptRoot\results\rooms"}
-[Cat]::Policies=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Policies)
+[Cat]::Policies=Resolve-CatInput $Policies -Optional
 if($TestBins -and !$Practice){[Cat]::TestBins($local,$dir.FullName,$Trials,[bool]$Landing,[bool]$Route,[bool]$ValidateBins,"");return}
 if($Series){
     if($LearnRoom -notin 'hearts','cheese','shelf','bird' -or $Practice -or $WindowBatch -or $Train -or $Watch -or $Collect){throw 'Use -Series with -LearnRoom hearts, cheese, shelf or bird'}
@@ -68,7 +79,7 @@ if($Series){
 }
 if($WindowBatch){
     if($Train -or $Watch -or $Collect -or $Practice -or $LearnRoom){throw 'Use -WindowBatch on its own'}
-    $path=(Resolve-Path -LiteralPath $WindowBatch).Path
+    $path=(Resolve-CatInput $WindowBatch)
     if(!$path.StartsWith("$PSScriptRoot\runs\",[StringComparison]::OrdinalIgnoreCase) -or !(Test-Path -LiteralPath $path -PathType Container)){throw 'Only local training folders under runs are supported'}
     [Cat]::StudyWindow($local,$dir.FullName,$path,$Rounds,$Seed,[bool]$CompareRoom)
     return
@@ -76,13 +87,14 @@ if($WindowBatch){
 if(($Dodge -or $TraceBins -or $Evade) -and !$Practice){throw "Specify a street checkpoint"}
 if($Practice){
     if($Train -or $Watch -or ($Collect -and !$TestBins)){throw 'Use practice on its own'}
-    $path=(Resolve-Path -LiteralPath $Practice).Path
+    $path=(Resolve-CatInput $Practice)
     if(!$path.StartsWith("$PSScriptRoot\runs\",[StringComparison]::OrdinalIgnoreCase) -or $path -notlike '*.gz'){throw 'Only local training checkpoints under runs are supported'}
     if($TestBins){[Cat]::TestBins($local,$dir.FullName,$Trials,[bool]$Landing,[bool]$Route,[bool]$ValidateBins,$path);return}
+    if($Evade -and $CompareRoom){[Cat]::AvoidHound=$true;[Cat]::CompareEscape($local,$dir.FullName,$path,$Trials);return}
     if($Evade){[Cat]::Evade($local,$dir.FullName,$path,$Trials);return}
     if($TraceBins -or $Dodge){[Cat]::StreetStudy($local,$dir.FullName,$path,[bool]$Dodge);return}
     if($Maneuvers){[Cat]::Maneuvers($local,$dir.FullName,$path);return}
-    if($ReplayDive){[Cat]::ReplayDive($local,$dir.FullName,$path,(Resolve-Path -LiteralPath $ReplayDive).Path);return}
+    if($ReplayDive){[Cat]::ReplayDive($local,$dir.FullName,$path,(Resolve-CatInput $ReplayDive));return}
     if($LearnRoom -eq 'dogs'){
         [Cat]::StudyDogs($local,$dir.FullName,$path,$Rounds,$Seed,[bool]$CompareRoom)
         return
@@ -100,4 +112,4 @@ if($Practice){
     return
 }
 if($Maneuvers){[Cat]::Maneuvers($local,$dir.FullName,"");return}
-[Cat]::Run($local,$dir.FullName,[bool]$Watch,[bool]$Train,$Trials,$Frames,$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Model))
+[Cat]::Run($local,$dir.FullName,[bool]$Watch,[bool]$Train,$Trials,$Frames,(Resolve-CatInput $Model -Optional))
