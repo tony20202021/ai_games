@@ -117,8 +117,8 @@ public partial class Digger {
             for(int d=0;d<4;d++){
                 int b=Next(a,d);
                 if(b<0 || bags[b] || done[b])continue;
-                int v=cost[a]+20+Danger(b)*2+(b>=15 && bags[b-15]?90:0)
-                    +(gems[b]?0:3)+(a==here && d!=heading?3:0)+(blocked>=5 && a==here && d==heading?140:0);
+                int v=cost[a]+20+Danger(b)*w[3]/4+(b>=15 && bags[b-15]?w[6]:0)
+                    +(gems[b]?0:3)+(a==here && d!=heading?w[4]/8:0)+(blocked>=5 && a==here && d==heading?140:0);
                 if(v<cost[b]){cost[b]=v;first[b]=a==here?d:first[a];}
             }
         }

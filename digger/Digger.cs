@@ -132,16 +132,42 @@ public partial class Digger {
         }
         return false;
     }
+    // Digit ink area and first scanline width. Reject incomplete HUD redraws.
+    static int Digit(int area,int top){
+        switch(area*10+top){
+            case 788:return 0; case 312:return 1; case 738:return 2;
+            case 706:return 3; case 522:return 4; case 737:return 5;
+            case 838:return 6; case 438:return 7; case 735:return 8;
+            case 698:return 9; default:return -1;
+        }
+    }
+    int Points(){
+        int value=0;
+        for(int pos=0;pos<6;pos++){
+            int ink=0,top=0;
+            for(int j=0;j<12;j++)for(int i=0;i<10;i++)
+                if(map[j*320+pos*12+i]==2){ink++;if(j==0)top++;}
+            if(pos==0 && ink==0)continue;
+            int digit=Digit(ink,top);
+            if(digit<0)return -1;
+            value=value*10+digit;
+        }
+        return value;
+    }
     int Play(int frames,int[] weights,int trial){
         plan=new Plan();ignoreBag=-1;retryAfter=0;
         w=weights;goal=-1;heading=0;missing=dead=blocked=0;
         int min=150,first=-1,shots=0,fireWait=0,decisions=0,prev=150,older=150;
+        int confirmed=-1,lastReading=-1;
         x=y=-1;
         string label=trial<0?"play":"trial-"+trial;
         using(TextWriter log=view==null?(TextWriter)new StreamWriter(Path.Combine(folder,label+".csv")):TextWriter.Null){
-            log.WriteLine("frame,x,y,gems,enemies,goal,direction,fire,strategy,phase,reason,bagCount,goldCount");
+            log.WriteLine("frame,x,y,gems,enemies,goal,direction,fire,strategy,phase,reason,bagCount,goldCount,points");
             for(int t=0;!closed && (view!=null || t<frames);t+=3){
                 Read();
+                int reading=Points();
+                if(reading>=0 && reading==lastReading && reading%25==0)confirmed=Math.Max(confirmed,reading);
+                lastReading=reading;
                 bool shoot=false;
                 if(x>=0){
                     missing=0;decisions++;
@@ -161,7 +187,7 @@ public partial class Digger {
                         shoot=ready && CanShoot();
                     }
                     Hold(keys[heading]);
-                    if(shoot){shots++;fireWait=50;}
+                    if(shoot){shots++;fireWait=layered?w[5]:50;}
                 }else{
                     missing++;
                     reason="unseen";
@@ -169,45 +195,48 @@ public partial class Digger {
                     if(missing>8)Hold(0);
                 }
                 if(view==null)log.WriteLine(string.Join(",",t,x,y,remaining,enemies.Count,goal,heading,shoot?1:0,
-                    layered?plan.aim.ToString():"Direct",plan.phase,reason,Array.FindAll(bags,b=>b).Length,Array.FindAll(gold,b=>b).Length));
+                    layered?plan.aim.ToString():"Direct",plan.phase,reason,Array.FindAll(bags,b=>b).Length,Array.FindAll(gold,b=>b).Length,confirmed));
                 if(shoot)Core.Press(Fire,true);
                 Tick(3);fireWait-=3;
                 if(shoot)Core.Press(Fire,false);
             }
         }
         Hold(0);if(view==null)Core.Save(Path.Combine(folder,label+"-end.png"));
-        int score=first<0?-100000:(first-min)*100-dead*150;
-        Console.WriteLine("trial={0} first={1} min={2} lostTrack={3} shots={4} decisions={5} value={6}",trial,first,min,dead,shots,decisions,score);
+        int score=confirmed;
+        if(view==null && frames>=500 && confirmed<0)throw new InvalidDataException("No stable score on screen");
+        Console.WriteLine("trial={0} first={1} min={2} lostTrack={3} shots={4} decisions={5} points={6}",trial,first,min,dead,shots,decisions,score);
         return score;
     }
-    public static void Run(string root,string folder,bool watch,int frames,int trials,int seed,string policy,string model,bool layered){
+    public static void Run(string root,string folder,bool watch,int frames,int trials,int seed,string policy,string model,bool layered,int delay){
         var bot=new Digger{folder=folder,layered=layered};
         if(!string.IsNullOrEmpty(model))bot.LoadModel(model);
-        int[] best=File.Exists(policy)?Array.ConvertAll(File.ReadAllText(policy).Trim().Split(','),int.Parse):new[]{25,4,50,8,24,200,75};
+        if(!File.Exists(policy))throw new FileNotFoundException("Missing Digger policy",policy);
+        int[] best=Array.ConvertAll(File.ReadAllText(policy).Trim().Split(','),int.Parse);
         if(best.Length!=7)throw new InvalidDataException("Expected seven policy parameters");
+
         Core.Start(root,"DIGGER.COM",800);
         try{
             if(watch)bot.view=new FrameWindow("Digger | AI Games");
-            bot.Tick(500);if(bot.closed)return;
+            bot.Tick(500+delay);if(bot.closed)return;
             bot.Hold(32);bot.Tick(6);bot.Hold(0);bot.Tick(65);
             if(trials==0){bot.Play(frames,best,-1);return;}
             Core.Snapshot();
             var rng=new Random(seed);
             int record=int.MinValue;
             string report=Path.Combine(folder,"search.csv");
-            File.WriteAllText(report,"trial,value,weights"+Environment.NewLine);
+            File.WriteAllText(report,"trial,points,weights"+Environment.NewLine);
             for(int i=0;i<trials;i++){
                 Core.Restore();Core.Copy(bot.pixels);
                 int[] weights=(int[])best.Clone();
                 if(i>0){
-                    int[] range={100,12,200,22,80,480,250};
-                    for(int j=0;j<2;j++){int k=rng.Next(7);weights[k]=rng.Next(range[k]+1);}
+                    int[] range=layered?new[]{100,12,200,24,80,110,250}:new[]{100,12,200,22,80,480,250};
+                    for(int j=0;j<2;j++){int k=rng.Next(7);weights[k]=rng.Next(layered && k==5?18:0,range[k]+1);}
                 }
                 int score=bot.Play(frames,weights,i);
                 File.AppendAllText(report,i+","+score+","+string.Join("/",weights)+Environment.NewLine);
                 if(score>record){
                     record=score;best=weights;
-                    File.WriteAllText(Path.Combine(folder,"policy.txt"),string.Join(",",best)+Environment.NewLine);
+                    File.WriteAllText(Path.Combine(folder,layered?"policy.plan":"policy.txt"),string.Join(",",best)+Environment.NewLine);
                 }
             }
         }finally{if(bot.view!=null)bot.view.Dispose();Core.Close();}

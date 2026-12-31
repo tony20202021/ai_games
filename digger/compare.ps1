@@ -1,0 +1,37 @@
+param([Parameter(Mandatory)][string]$Folder,[string]$Candidate,[string]$Baseline,
+    [ValidateRange(500,100000)][int]$Frames=4500,[string]$Starts='0,7,19,33,48,64',[switch]$SkipNeural)
+$ErrorActionPreference='Stop'
+if(!$Baseline){$Baseline="$PSScriptRoot\results\baseline.plan"}
+$root=(New-Item $Folder -ItemType Directory).FullName
+$delays=@($Starts.Split(',')|ForEach-Object {[int]$_})
+$names=@('rules')
+Copy-Item -LiteralPath $Baseline -Destination "$root\rules.plan"
+if(!$SkipNeural){
+    $names+='neural'
+    Copy-Item -LiteralPath $Baseline -Destination "$root\neural.plan"
+}
+if($Candidate){
+    $names+='candidate'
+    Copy-Item -LiteralPath $Candidate -Destination "$root\candidate.plan"
+}
+if($names.Count -lt 2){throw 'Select two or more variants'}
+'start,delay,order,variant,frames,points,shots'|Set-Content "$root\comparison.csv" -Encoding ASCII
+for($i=0;$i -lt $delays.Count;$i++){
+    for($order=0;$order -lt $names.Count;$order++){
+        $name=$names[($i+$order)%$names.Count]
+        $dir="$root\$i-$name"
+        $options=@('-Folder',$dir,'-Policy',"$root\$name.plan",'-Frames',"$Frames",'-Delay',"$($delays[$i])")
+        if($name -eq 'neural'){$options+='-Neural'}
+        $output=& powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\run.ps1" @options
+        if($LASTEXITCODE){throw "Failed $dir $output"}
+        $data=@(Import-Csv "$dir\play.csv")
+        if($data.Count -ne [Math]::Ceiling($Frames/3) -or [int]$data[-1].points -lt 0){throw "Incomplete $dir"}
+        $shots=@($data|Where-Object fire -eq 1).Count
+        $result="$i,$($delays[$i]),$order,$name,$Frames,$($data[-1].points),$shots"
+        Add-Content "$root\comparison.csv" $result -Encoding ASCII
+        Write-Output $result
+    }
+}
+Import-Csv "$root\comparison.csv"|Group-Object variant|ForEach-Object {
+    [pscustomobject]@{variant=$_.Name;games=$_.Count;mean=($_.Group|Measure-Object points -Average).Average}
+}

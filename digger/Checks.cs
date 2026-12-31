@@ -14,7 +14,33 @@ public partial class Digger {
         Check(b.plan.aim==expected,"Expected "+expected+" got "+b.plan.aim);
         return b;
     }
+    public static int ReadScore(string file){
+        var b=new Digger();
+        using(var image=new System.Drawing.Bitmap(file)){
+            for(int j=0;j<24;j+=2)for(int i=0;i<144;i+=2)
+                b.pixels[j*640+i]=image.GetPixel(i,j).ToArgb();
+        }
+        b.Read();
+        return b.Points();
+    }
+    static void CheckScore(){
+        var bot=new Digger();
+        Check(bot.Points()==-1,"no HUD");
+        int[] area={78,31,73,70,52,73,83,43,73,69};
+        int[] top={8,2,8,6,2,7,8,8,5,8};
+        for(int i=0;i<10;i++)Check(Digit(area[i],top[i])==i,"digit "+i);
+        int[] digits={0,3,3,2,5};
+        for(int i=0;i<digits.Length;i++){
+            int d=digits[i],offset=(i+1)*12;
+            for(int j=0;j<top[d];j++)bot.map[offset+j]=2;
+            for(int j=0;j<area[d]-top[d];j++)bot.map[offset+320*(1+j/10)+j%10]=2;
+        }
+        Check(bot.Points()==3325,"HUD composition");
+        bot.map[12]=0;
+        Check(bot.Points()==-1,"incomplete redraw");
+    }
     public static void Checks(string root){
+        CheckScore();
         string model=Path.Combine(root,"results","scenes.net");
         char[] board=Parse(Path.Combine(root,"trap.txt"));
         bool fire;
