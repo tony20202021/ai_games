@@ -268,6 +268,7 @@ public partial class Digger {
         return "";
     }
     int MenuKey(string screen,int t){
+        if(screen=="transition")return 0;
         if(screen=="initials"){
             if(t==0)return 98; // B
             if(t==12)return 111; // O
@@ -300,8 +301,11 @@ public partial class Digger {
                 if(TrackLoot)MaskMovingLoot(t);
                 if(SettledGold)ConfirmGold();
                 if(record!=null)record.Write(map,0,map.Length);
-                if(view!=null || AutoStart){
+                {
                     string menu=Screen();
+                    // A partially drawn title can look like the player near the top.
+                    if(menu=="" && remaining==0 && (lastMenu=="initials" ||
+                       (lastMenu=="transition" && t-menuStart<60)))menu="transition";
                     if(menu!=lastMenu){
                         if(lastMenu!=""){
                             Array.Clear(goldAge,0,goldAge.Length);Array.Clear(bagSeenUntil,0,bagSeenUntil.Length);overhead=-1;dodgeUntil=sideRetry=sideUntil=0;
@@ -309,12 +313,12 @@ public partial class Digger {
                             boardStraight=false;routeBoard=RouteRows==null && book.Count==0;previousGems=-1;earlyLayout=false;routeStarted=-1000;escapeUntil=adviceUntil=0;heading=0;seenAt=-100;
                             if(memory!=null)memory=new RouteMemory();
                         }
-                        if(view==null && menu!="")Core.Save(Path.Combine(folder,menu+"-"+t+".png"));
+                        if(view==null && menu!="" && trial<0)Core.Save(Path.Combine(folder,menu+"-"+t+".png"));
                         lastMenu=menu;menuStart=t;
                     }
                     if(menu!=""){
-                        if(view==null && menu=="initials" && t-menuStart==33)Core.Save(Path.Combine(folder,"entered-"+t+".png"));
-                        int key=MenuKey(menu,(t-menuStart)%120);
+                        if(view==null && AutoStart && menu=="initials" && t-menuStart==33)Core.Save(Path.Combine(folder,"entered-"+t+".png"));
+                        int key=(view!=null || AutoStart)?MenuKey(menu,(t-menuStart)%120):0;
                         Hold(key);
                         if(view==null)log.WriteLine(string.Join(",",t,-1,-1,0,0,-1,-1,0,"Menu",menu,key,0,0,confirmed,0,0,-1));
                         Tick(3);continue;

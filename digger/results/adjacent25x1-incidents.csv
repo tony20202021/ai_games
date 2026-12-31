@@ -1,0 +1,17 @@
+run,grave,x,y,lastControl,aim,command,fireAt,peakCrowd,nearestPixels,bagAt,bagRow,nearGemTicks,adviceAt,reversals,reason,target,gems,points,priorGrave,repeatCount
+0-rules,189,239,55,129,Escape,U,102,1,14,-1,-1,0,-1,2,threat,10,2,16500,-1,0
+0-rules,456,207,79,396,Mine,U,399,1,24,-1,-1,0,-1,0,keep,38,2,16500,-1,0
+0-rules,759,259,61,699,Escape,L,663,2,16,-1,-1,0,-1,0,keep,54,2,16500,-1,0
+0-rules,1032,179,61,972,Shoot,R,975,1,11,-1,-1,0,-1,1,clear_shot,39,2,16500,-1,0
+0-candidate,192,199,43,132,Escape,L,81,1,2,-1,-1,6,-1,1,keep,22,1,16525,-1,0
+0-candidate,456,203,79,396,Mine,R,405,1,20,-1,-1,0,-1,0,keep,38,1,16525,-1,0
+0-candidate,759,147,61,699,Shoot,R,702,1,12,-1,-1,0,-1,3,clear_shot,37,1,16775,-1,0
+0-candidate,1182,71,97,1122,Escape,L,1119,2,16,-1,-1,0,-1,4,threat,31,1,17025,-1,0
+1-candidate,192,199,43,132,Escape,L,81,1,2,-1,-1,6,-1,1,keep,22,1,16525,-1,0
+1-candidate,456,203,79,396,Mine,R,405,1,20,-1,-1,0,-1,0,keep,38,1,16525,-1,0
+1-candidate,759,147,61,699,Shoot,R,702,1,12,-1,-1,0,-1,3,clear_shot,37,1,16775,-1,0
+1-candidate,1182,71,97,1122,Escape,L,1119,2,16,-1,-1,0,-1,4,threat,31,1,17025,-1,0
+1-rules,189,239,55,129,Escape,U,102,1,14,-1,-1,0,-1,2,threat,10,2,16500,-1,0
+1-rules,456,211,79,396,Shoot,U,396,1,28,-1,-1,0,-1,0,clear_shot,39,2,16500,-1,0
+1-rules,759,259,67,699,Escape,L,663,2,22,-1,-1,0,-1,0,keep,55,2,16500,-1,0
+1-rules,1026,187,61,963,Emerald,R,-1,1,19,-1,-1,0,-1,0,keep,25,3,16500,-1,0

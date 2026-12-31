@@ -177,6 +177,47 @@ public partial class Digger {
             }finally{RestoreInput(bot.held);}
         };
     }
+    // Compare reactions at a vertical crossing against an enemy coming from the right.
+    public static void RetreatTest(){
+        TimingComplete=false;
+        Examine=delegate(Digger bot,int t,bool shoot,int cooldown){
+            if(TimingComplete || bot.moving!=1 || bot.heading!=1 || bot.y<141 || bot.y>150 || bot.Points()<0)return;
+            int enemy=bot.enemies.Find(p=>p%320-bot.x>=40 && p%320-bot.x<=70 && bot.y-p/320>=40 && bot.y-p/320<=60);
+            if(enemy==0)return;
+            Core.Save(Path.Combine(bot.folder,"cross.png"));
+            Core.CaptureDecision();
+            try{
+                using(var log=new StreamWriter(Path.Combine(bot.folder,"retreat.csv"))){
+                    log.WriteLine("tick,x,y,enemyX,enemyY,repeat,delay,action,x39,y39,grave,gain");
+                    for(int r=0;r<2;r++)for(int i=0;i<31;i++){
+                        int option=r==0?i:30-i;
+                        int d=option==0?1:new[]{3,2,0}[(option-1)%3];
+                        int delay=option==0?0:3*((option-1)/3);
+                        RestoreInput(bot.held);
+                        var b=new Digger{held=bot.held,w=bot.w,heading=1};
+                        b.Hold(keys[1]);
+                        int grave=-1,gain=0,last=-1,x39=-1,y39=-1,ready=cooldown;
+                        bool firing=false;
+                        for(int f=0;f<240;f+=3){
+                            if(f==delay){b.heading=d;b.Hold(keys[d]);}
+                            b.Tick(3);
+                            if(firing){Core.Press(Fire,false);firing=false;}
+                            b.Read();
+                            if(f==36){x39=b.x;y39=b.y;}
+                            int value=b.Points();
+                            if(value>=0 && value==last && value%25==0)gain=Math.Max(gain,value-bot.Points());
+                            last=value;
+                            if(Review.Grave(b.map)>=0){grave=f+3;break;}
+                            if(f+3>=54 && f+3<240)b.ContinuePlan(f+3,ref ready,ref firing);
+                        }
+                        log.WriteLine(string.Join(",",t,bot.x,bot.y,enemy%320,enemy/320,r,delay,"RULD"[d],x39,y39,grave,gain));
+                        log.Flush();
+                    }
+                }
+                TimingComplete=true;
+            }finally{RestoreInput(bot.held);}
+        };
+    }
     public static bool ContinueCases;
     // Keep the initial action for one crossing, then let the ordinary planner
     // react to the new observations. Start a fresh plan per alternative.

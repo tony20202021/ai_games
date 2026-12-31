@@ -211,9 +211,16 @@ public partial class Digger {
             // Prefer a route leading through more than one gem in a column.
             if(target<0 || (i<135 && gems[i+15]))target=i;
         }
-        if(target<0)return;
-        var choices=finishRoutes[target];
-        int[] route=choices[Math.Min(routeAttempts[target],choices.Count-1)];
+        int[] route;
+        if(target<0){
+            // Exact-only plans must never become defaults for a different ending.
+            if(clusterRoutes.Count==0 || !clusterRoutes.TryGetValue(VisibleTargets(),out route))return;
+            target=route[0];
+            if(routeAttempts[target]!=0)return;
+        }else{
+            var choices=finishRoutes[target];
+            route=choices[Math.Min(routeAttempts[target],choices.Count-1)];
+        }
         int[] recovery;
         if(stalled && routeAttempts[target]>=2 && recoveries.TryGetValue(target,out recovery)){
             recovered.Add(lastSet);

@@ -97,6 +97,7 @@ public partial class Digger {
         Check(menu.Screen()=="","partially drawn level is not initials");
         menu.Box(0,18,320,2,0xff5555);menu.Box(0,179,320,2,0xff5555);
         menu.Box(100,0,120,6,0xffff55);menu.Read();
+        Check(menu.MenuKey("transition",0)==0,"no keys during title redraw");
         Check(menu.Screen()=="title" && menu.MenuKey("title",0)==32,"start next game");
         Console.WriteLine("Initials and restart passed");
         var mem=new RouteMemory();
@@ -302,6 +303,16 @@ public partial class Digger {
         clustered.ArmFinish(900);
         Check(!clustered.sweep,"same count with different positions");
         FinishCluster=false;
+        ParseRoutes(new[]{"28,13,6,183","25,9,4,135,1|25-26"});
+        var adjacent=new Digger{x=160,y=187,remaining=2};
+        adjacent.gems[25]=adjacent.gems[26]=true;
+        FinishCluster=true;adjacent.ArmFinish(0);
+        Check(adjacent.routeStarted==0 && FinishTarget==25,"exact route with no general approach");
+        adjacent.ArmFinish(300);
+        Check(adjacent.routeStarted<0,"one attempt for exact-only route");
+        adjacent.ResetApproaches();adjacent.gems[26]=false;adjacent.remaining=1;
+        adjacent.ArmFinish(600);
+        Check(adjacent.routeStarted<0,"no general approach to single 25");
         ParseRoutes(new[]{"28,13,6,183","28,9,4,135,1|28"});
         var single=new Digger{x=160,y=187,remaining=2};
         FinishCluster=true;

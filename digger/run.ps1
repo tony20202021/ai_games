@@ -54,6 +54,7 @@ param(
     [switch]$SkipAimLast,
     [int]$TimeShot=-1,
     [switch]$SideShot,
+    [switch]$RetreatTest,
     [switch]$ShotControls,
     [switch]$ApproachCases,
     [switch]$FinishStraight,
@@ -222,11 +223,12 @@ if($DropCases){
     [Digger]::DropCases=$true
 }
 if($SideShot -and $TimeShot -lt 0){throw "SideShot needs TimeShot"}
-if($TimeShot -ge 0){
-    if($Watch -or $Cases -or $FinishCases -or $LaneTest -or $Trials -or $Direct -or $TimeShot%3 -or $TimeShot -ge $Frames -or $StraightPairs -or $RoutePairs -or $BridgePairs -or $InterceptPairs){
+if($RetreatTest -and $TimeShot -ge 0){throw "Choose one experiment"}
+if($RetreatTest -or $TimeShot -ge 0){
+    if($Watch -or $Cases -or $FinishCases -or $LaneTest -or $Trials -or $Direct -or (!$RetreatTest -and $TimeShot%3) -or $TimeShot -ge $Frames -or $StraightPairs -or $RoutePairs -or $BridgePairs -or $InterceptPairs){
         throw 'TimeShot needs one headless run and a valid observation tick'
     }
-    [Digger]::TimeShots($TimeShot,[bool]$SideShot)
+    if($RetreatTest){[Digger]::RetreatTest()}else{[Digger]::TimeShots($TimeShot,[bool]$SideShot)}
 }
 if($ShotControls -and !$ApproachCases){throw "Use ShotControls with ApproachCases"}
 [Digger]::SkipAimLast=[bool]$SkipAimLast
@@ -274,4 +276,4 @@ if($Cases){
 Initialize-GameCore
 $model=if($Neural){"$PSScriptRoot\results\scenes.net"}else{""}
 [Digger]::Run($local,$dir.FullName,[bool]$Watch,$Frames,$Trials,$Seed,$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Policy),$model,(!$Direct),$Delay)
-if($TimeShot -ge 0 -and ![Digger]::TimingComplete){throw "Requested shot observation was never reached"}
+if(($RetreatTest -or $TimeShot -ge 0) -and ![Digger]::TimingComplete){throw "Requested observation was never reached"}
