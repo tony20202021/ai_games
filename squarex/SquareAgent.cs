@@ -6,6 +6,14 @@ public sealed class SquareAgent {
     public int X=-1,Y=-1,Turns,Green;
     public bool Dodge,Bonus,Motion;
     public int Projections;
+    // SQUARES reads 21 even when the award banner hides completed cells.
+    public static bool ExtraEarned(int[] p){
+        return Pixel(p,564,122)==0xffffff && Pixel(p,573,128)==0xffffff &&
+            Pixel(p,561,140)==0xffffff && Pixel(p,573,144)==0xffffff &&
+            Pixel(p,586,122)==0xffffff && Pixel(p,586,138)==0xffffff &&
+            Pixel(p,581,138)!=0xffffff && Pixel(p,593,138)!=0xffffff &&
+            Pixel(p,590,144)==0xffffff;
+    }
     public int LaunchDirection=-1;
     public int StartKey(int[] ready){
         Read(ready);

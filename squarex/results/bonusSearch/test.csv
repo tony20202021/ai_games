@@ -1,0 +1,5 @@
+dynamics,policy,cases,full,wins,losses,cells,steps,pinks,value
+original,previous,1024,441,385,616,14665,57932,1694,128455
+original,candidate,1024,628,527,453,16047,68711,1777,168795
+varied_speed,previous,1024,334,247,767,14506,56611,1761,97643
+varied_speed,candidate,1024,506,357,636,16276,70296,1847,133882

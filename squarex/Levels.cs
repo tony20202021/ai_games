@@ -500,6 +500,44 @@ public static partial class Levels {
             }
         }
     }
+    public static void BonusSearch(string root,string folder,int generations){
+        LoadMaps(root);
+        var routes=Planner.Load(Path.Combine(root,"results","watch.csv"));
+        routes.AddBonus(Path.Combine(root,"results","extra","bonus.csv"));
+        var original=routes.ForLayout(boards[7].Open);
+        var current=original;
+        var rng=new Random(46235);
+        using(var log=new StreamWriter(Path.Combine(folder,"search.csv"))){
+            log.AutoFlush=true;
+            log.WriteLine("generation,old_full,new_full,old_extra,new_extra,accepted,proposal");
+            for(int g=1;g<=generations;g++){
+                var pool=new List<Planner>{current};
+                var seen=new HashSet<string>{current.ToString()};
+                while(pool.Count<12){
+                    var next=current.MutateBonus(rng);
+                    if(seen.Add(next.ToString()))pool.Add(next);
+                }
+                int seed=46800000+g*1000;
+                var scores=PolicySearch.Evaluate(pool,p=>Series(p,seed,64,7,true,true,extra:true,strict:true,robust:true));
+                int best=PolicySearch.Best(scores,s=>s.Wins*500+s.Full*80+s.Cells-s.Steps/50);
+                if(best==0)continue;
+                var pair=new[]{current,pool[best]};
+                var check=PolicySearch.Evaluate(pair,p=>Series(p,seed+200,192,7,true,true,extra:true,strict:true,robust:true));
+                bool accept=check[1].Wins>=check[0].Wins+4 && check[1].Full>=check[0].Full-2;
+                log.WriteLine(string.Join(",",g,check[0].Full,check[1].Full,check[0].Wins,check[1].Wins,accept,pair[1].ToString().Replace(',','/')));
+                if(accept)current=pair[1];
+                if(File.Exists(Path.Combine(folder,"STOP")))break;
+            }
+        }
+        File.WriteAllText(Path.Combine(folder,"bonus.csv"),boards[7].Open+","+current+Environment.NewLine);
+        using(var log=new StreamWriter(Path.Combine(folder,"test.csv"))){
+            log.WriteLine("dynamics,policy,cases,full,wins,losses,cells,steps,pinks,value");
+            foreach(bool robust in new[]{false,true}){
+                var results=PolicySearch.Evaluate(new[]{original,current},p=>Series(p,robust?49100000:48200000,1024,7,true,true,extra:true,strict:true,robust:robust));
+                for(int i=0;i<2;i++)log.WriteLine(string.Join(",",robust?"varied_speed":"original",i==0?"previous":"candidate",1024,results[i].Full,results[i]));
+            }
+        }
+    }
     public static void Extra(string root,string folder){
         LoadMaps(root);
         var original=Planner.Load(Path.Combine(root,"results","live.csv"));

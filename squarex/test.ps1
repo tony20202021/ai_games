@@ -14,7 +14,7 @@ $policy=[Planner]::Load("$PSScriptRoot\results\candidate.csv")
 $current=[Planner]::Load("$PSScriptRoot\results\hunt\candidate.csv")
 $current.AddBonus("$PSScriptRoot\results\extra\bonus.csv")
 $layouts=Get-Content "$PSScriptRoot\results\hunt\candidate.csv"
-foreach($sample in (@(1..7|ForEach-Object {"levels\map$_"})+@('levels\bonus','results\extra\33500','results\extra\38000','levels\initials','levels\restart','levels\continue','levels\repeat','results\hunt\blue','results\level1','results\level2-16'))){
+foreach($sample in (@(1..7|ForEach-Object {"levels\map$_"})+@('levels\bonus','results\extra\33500','results\extra\38000','results\extra\35500','results\extra\38500','levels\initials','levels\restart','levels\continue','levels\repeat','results\hunt\blue','results\level1','results\level2-16'))){
     $bmp=[Drawing.Bitmap]::FromFile("$PSScriptRoot\$sample.png")
     $pixels=[int[]]::new(640*400)
     try{
@@ -28,6 +28,9 @@ foreach($sample in (@(1..7|ForEach-Object {"levels\map$_"})+@('levels\bonus','re
     if([SquareAgent]::ContinuePrompt($pixels) -ne ($sample -like '*continue')){throw "Continue mismatch $sample"}
     if($sample -like '*continue'){continue}
     $agent.Read($pixels)
+    $won=$sample -like '*35500' -or $sample -like '*38500'
+    if([SquareAgent]::ExtraEarned($pixels) -ne $won){throw "SQUARES reading failed on $sample"}
+    if($won){continue}
     if($sample -like '*initials'){
         if(![SquareAgent]::Initials($pixels)){throw 'Missing score prompt'}
         continue
@@ -229,3 +232,15 @@ foreach($layout in 29207007,33080895,4543812,18295249){
     }
 }
 'Horizon boundaries and per-map network selection passed'
+$bonusRoute=[Planner]::Load("$PSScriptRoot\results\watch.csv")
+$normal=$bonusRoute.ForLayout(4543812)
+$bonusRoute.AddBonus("$PSScriptRoot\results\bonusSearch\bonus.csv")
+$loaded=$bonusRoute.ForLayout(15724526)
+if("15724526,$loaded" -ne (Get-Content "$PSScriptRoot\results\bonusSearch\bonus.csv" -First 1)){throw 'Bonus parameters lost'}
+if($normal -ne $bonusRoute.ForLayout(4543812)){throw 'Bonus changed a regular level'}
+$rng=[Random]::new(46235)
+1..50|ForEach-Object {
+    $mutant=$loaded.MutateBonus($rng)
+    if($mutant.ToString() -notmatch '\|[1-6]\|'){throw 'Missing bonus endgame'}
+}
+'Bonus policy isolation and switch thresholds passed'

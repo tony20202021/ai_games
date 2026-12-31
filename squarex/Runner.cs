@@ -17,6 +17,43 @@ public static class Runner {
         }
         return count;
     }
+    public static string BonusDuel;
+    static void CompareBonus(string folder,string model,string original,int[] pixels,bool reverse){
+        Core.CaptureDecision();
+        Core.Save(Path.Combine(folder,"bonus-start.png"));
+        using(var log=new StreamWriter(Path.Combine(folder,"bonus.csv"))){
+            log.AutoFlush=true;
+            log.WriteLine("policy,pink,green,earned,frames,result");
+            foreach(string name in reverse?new[]{"candidate","previous"}:new[]{"previous","candidate"}){
+                Core.RestoreDecision();
+                var player=new SquareAgent();
+                var policy=Planner.Load(model);
+                policy.AddBonus(name=="previous"?original:BonusDuel);
+                var screen=(int[])pixels.Clone();
+                long start=Core.Frames;
+                int green=0,ended=0;
+                bool earned=false;
+                string result="limit";
+                ulong pink=0;
+                while(Core.Frames-start<10000){
+                    int move=player.Next(screen,policy);
+                    if(pink==0)pink=player.Map.Pink;
+                    if(player.Bonus){
+                        ended=0;
+                        green=Math.Max(green,player.Green);
+                        if(green>=18 && SquareAgent.ExtraEarned(screen)){
+                            green=21; earned=true;result="extra";break;
+                        }
+                        if(RedSquares(screen)>=5){result="tally";break;}
+                        if(move>=0)Core.Tap(Board.Keys[move],2);
+                    }else if(++ended>=8){result="left";break;}
+                    Core.Tick(4);Core.Copy(screen);
+                }
+                Core.Save(Path.Combine(folder,"bonus-"+name+".png"));
+                log.WriteLine(string.Join(",",name,pink,green,earned,Core.Frames-start,result));
+            }
+        }
+    }
     public static void Play(string local,string folder,string model,int frames,bool watch,int level,string compare,bool dodge,string retryModel,bool campaign,string bonus,string openings,string neural,bool reverse,bool compareNeural,string baseNet,bool finish,string prizes){
         var planner=Planner.Load(model);
         var retry=string.IsNullOrEmpty(retryModel)?null:Planner.Load(retryModel);
@@ -164,6 +201,10 @@ public static class Runner {
                         agent.Frame=Core.Frames-begin;
                         if(MotionLayout!=0)agent.Motion=!alternate && layout==MotionLayout;
                         int next=agent.Next(p,alternate?retry:planner);
+                        if(!string.IsNullOrEmpty(BonusDuel) && agent.Bonus && agent.X>=0 && agent.Green==0 && agent.Map.Pink!=0 && agent.Map.Open==agent.Map.Layout){
+                            CompareBonus(folder,model,bonus,p,reverse);
+                            return;
+                        }
                         int left=Reserves(p);
                         string status=null;
                         // Some level transitions draw the player before all cells have appeared.

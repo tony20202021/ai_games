@@ -1,4 +1,4 @@
-param([ValidateRange(1,10000000)][int]$Frames=2400,[string]$Folder,[ValidateRange(0,7)][int]$Level=0,[switch]$Watch,[string]$Model,[string]$Compare,[switch]$Dodge,[string]$RetryModel,[switch]$Campaign,[string]$Openings,[switch]$Neural,[switch]$Reverse,[string]$NetworkFolder,[switch]$CompareNeural,[switch]$Finish,[switch]$Prize,[switch]$Motion,[switch]$Launch,[ValidateSet("current","history")][string]$Correction,[switch]$VsCurrent,[string]$CompareNetworkFolder,[ValidateRange(0,100)][int]$Probes=0,[string]$PolicyFolder,[string]$RankWeights,[switch]$Fresh,[switch]$NeuralRetry)
+param([ValidateRange(1,10000000)][int]$Frames=2400,[string]$Folder,[ValidateRange(0,7)][int]$Level=0,[switch]$Watch,[string]$Model,[string]$Compare,[switch]$Dodge,[string]$RetryModel,[switch]$Campaign,[string]$Openings,[switch]$Neural,[switch]$Reverse,[string]$NetworkFolder,[switch]$CompareNeural,[switch]$Finish,[switch]$Prize,[switch]$Motion,[switch]$Launch,[ValidateSet("current","history")][string]$Correction,[switch]$VsCurrent,[string]$CompareNetworkFolder,[ValidateRange(0,100)][int]$Probes=0,[string]$PolicyFolder,[string]$RankWeights,[switch]$Fresh,[switch]$NeuralRetry,[string]$BonusModel,[string]$BonusDuel)
 $ErrorActionPreference='Stop'
 $motionLayout=0
 if($PolicyFolder){
@@ -69,4 +69,9 @@ if($Correction){
     [Runner]::Correction="$PSScriptRoot\results\history\$Correction.txt"
     if($VsCurrent){[Runner]::Control="$PSScriptRoot\results\history\current.txt"}
 }
-[Runner]::Play($local,$dir.FullName,(Resolve-Path $Model).Path,$Frames,[bool]$Watch,$Level,$Compare,[bool]$Dodge,$RetryModel,[bool]$Campaign,"$PSScriptRoot\results\extra\bonus.csv",$Openings,$NetworkFolder,[bool]$Reverse,[bool]$CompareNeural,$CompareNetworkFolder,[bool]$Finish,$(if($Prize){"$PSScriptRoot\results\prize\prize.csv"}))
+if($BonusDuel){
+    if(!$Campaign -or $BonusModel){throw 'Use -BonusDuel in a headless campaign without -BonusModel'}
+    [Runner]::BonusDuel=(Resolve-Path $BonusDuel).Path
+}
+if(!$BonusModel){$BonusModel="$PSScriptRoot\results\extra\bonus.csv"}
+[Runner]::Play($local,$dir.FullName,(Resolve-Path $Model).Path,$Frames,[bool]$Watch,$Level,$Compare,[bool]$Dodge,$RetryModel,[bool]$Campaign,(Resolve-Path $BonusModel).Path,$Openings,$NetworkFolder,[bool]$Reverse,[bool]$CompareNeural,$CompareNetworkFolder,[bool]$Finish,$(if($Prize){"$PSScriptRoot\results\prize\prize.csv"}))

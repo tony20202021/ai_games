@@ -203,6 +203,19 @@ public sealed class Planner {
             else if(distance[p]<5)bonus[p]+=power*(5-distance[p])/5;
         }
     }
+    public Planner MutateBonus(Random rng){
+        if(late==null)throw new InvalidOperationException("Bonus strategy needs an endgame");
+        var start=new Planner(finish,avoid,depth,power,forecast,hunt,rim,reserve);
+        var end=late;
+        int cut=threshold;
+        switch(rng.Next(5)){
+            case 0:cut=rng.Next(1,7);break;
+            case 1:end=late.Mutate(rng,true,true);break;
+            case 2:cut=rng.Next(1,7);end=late.Mutate(rng,true,true);break;
+            default:start=start.Mutate(rng,true,true);break;
+        }
+        return start.SwitchAt(cut,end);
+    }
     public Planner WithReserve(int penalty){
         return new Planner(finish,avoid,depth,power,forecast,hunt,rim,penalty);
     }
