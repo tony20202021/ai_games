@@ -49,7 +49,7 @@ public static partial class FastRunner {
                 action=shot.Steer(ms,action,t.X,t.Y,t.VX,t.VY,t.Paddle,t.Width,t.Target,t.Layout,
                     t.Balls==1&&!t.ExitOpen&&!t.Attached&&t.Item=="");
                 int next=t.Assist(action);
-                if(t.Boss && dodge!=null)next=dodge.Choose(t,next);
+                if(t.Boss && dodge!=null)next=dodge.Choose(t,next,ms);
                 if(next!=held){
                     if(held!=0)Core.Press(held<0?276:275,false);
                     if(next!=0)Core.Press(next<0?276:275,true);
@@ -189,7 +189,7 @@ public static partial class FastRunner {
                     return 0;
                 }
                 int next=t.Assist(action);
-                if(t.Boss && dodge!=null)next=dodge.Choose(t,next);
+                if(t.Boss && dodge!=null)next=dodge.Choose(t,next,ms);
                 if(learn && next!=action && t.X>=0 && t.Paddle>=0)policy.Override();
                 if(next!=direction){
                     if(direction!=0)Core.Press(direction<0?276:275,false);

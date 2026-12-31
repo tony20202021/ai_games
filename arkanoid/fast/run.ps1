@@ -66,4 +66,4 @@ if ($CompareStairs -or $CompareThird) {
     $refModel=$opener
 }
 if ($ContactModel -and !$ContactTraining) {$contactMode=-1} else {$contactMode=$ContactTraining}
-[FastRunner]::Batch($local,$folder,"$folder\weights.bin","$folder\shots.bin",$Mode,$Episodes,$Seconds,$Seed,$Step,$opener,$refModel,$board,$Train,$aims,$contactMode,$FinishThird.IsPresent,"$root\results\boss\policy.csv")
+[FastRunner]::Batch($local,$folder,"$folder\weights.bin","$folder\shots.bin",$Mode,$Episodes,$Seconds,$Seed,$Step,$opener,$refModel,$board,$Train,$aims,$contactMode,$FinishThird.IsPresent,"$root\results\boss-timing\policy.csv")

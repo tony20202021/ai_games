@@ -3,7 +3,7 @@ using System.IO;
 using System.Threading.Tasks;
 
 // Local encounter model. Does not read the emulator or predict level completion.
-public static class DodgeTrials {
+public static partial class DodgeTrials {
     struct Result {
         public int hit,miss,safe,changes;
         public int Score {get{return 6*safe-4*hit-9*miss;}}
@@ -13,7 +13,7 @@ public static class DodgeTrials {
         double u=Math.Abs(x-83)%692;
         return (int)(83+Math.Min(u,692-u));
     }
-    static Result Trial(int seed,Policy net,ShotPolicy shot,BossDodge guard){
+    static Result Trial(int seed,Policy net,ShotPolicy shot,BossDodge guard,bool noisy=false){
         var rng=new Random(seed);
         double paddle=rng.Next(151,362),vy=rng.Next(285,610);
         double x=rng.Next(190,325),vx=vy*(rng.Next(2)==0?-1:1)*(rng.Next(4)==0?1:0.25);
@@ -24,16 +24,25 @@ public static class DodgeTrials {
         double slope=(paddle-256+rng.Next(-65,66))/176;
         double speed=rng.Next(230,480),start=rng.Next(191,254),step=rng.Next(26,52)*0.001;
         double movement=rng.Next(430,690);
+        var noise=noisy?new Random(seed+800000):null;
         double time=0;
         bool hit=false,miss=false,returned=false;
         int changes=0;
         shot.BeginTrial(-1);
+        if(guard!=null)guard.Reset();
         while(time<Math.Max(catchTime,(380-start+spacing*(n-1))/speed)){
             double elapsed=time-fall;
             int y=returned?-1:(int)(232+vy*elapsed);
             int ballX=returned?-1:Fold(x+elapsed*vx);
             double dir=elapsed<0 || returned?-vy:vy;
             int target=elapsed<0?ballX:goal;
+            if(noisy){
+                step=noise.Next(24,68)*0.001;
+                if(elapsed>=0 && !returned){
+                    target+=noise.Next(-9,10);
+                    dir*=noise.Next(80,121)*0.01;
+                }
+            }
             int raw=net.Choose(ballX,y,vx,dir,(int)paddle);
             int action=shot.Steer((long)(time*1000),raw,ballX,y,vx,dir,(int)paddle,48,target,empty,!returned);
             if(guard!=null){
@@ -41,9 +50,11 @@ public static class DodgeTrials {
                 for(int i=0;i<n;i++){
                     double py=start+speed*time-spacing*i;
                     if(py<200 || py>368)continue;
+                    if(noisy && noise.Next(100)<8)continue;
                     guard.X[guard.Count]=(int)Math.Round(256+slope*(py-180))+rng.Next(-2,3);
-                    guard.Y[guard.Count++]=(int)Math.Round(py);
+                    guard.Y[guard.Count++]=(int)Math.Round(py)+(noisy?noise.Next(-3,4):0);
                 }
+                guard.Observe((long)(time*1000));
                 int next=guard.Decide((int)paddle,48,target,y,dir,action);
                 if(next!=action)changes++;
                 action=next;
