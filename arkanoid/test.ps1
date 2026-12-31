@@ -75,6 +75,19 @@ if ($t.CanShoot(350) -or !$t.CanShoot(113)) {throw 'Blocked right or missing lef
 if (($t.Layout -replace '[^2]','').Length -ne 24) {throw 'Wall labels'}
 $t=Read-Sample Round3 $t 200
 if ($t.Aim -ge 178) {throw 'Opening serve should aim left'}
+# The transition frame has no ball. Supply the attached ball and paddle from Held.
+$board=[Drawing.Bitmap]::FromFile("$PSScriptRoot\tests\Round3.png")
+$held=[Drawing.Bitmap]::FromFile("$PSScriptRoot\tests\Held.png")
+$graphics=[Drawing.Graphics]::FromImage($board)
+try {
+    $graphics.DrawImage($held,[Drawing.Rectangle]::new(78,330,355,50),78,330,355,50,[Drawing.GraphicsUnit]::Pixel)
+    $t.Update($board,400)
+    $t.Update($board,600)
+    if (!$t.Attached -or $t.Aim -ne 129) {throw 'Default third round serve'}
+    $t.OpeningAim=193
+    $t.Update($board,800)
+    if ($t.Aim -ne 193) {throw 'Experimental serve target ignored'}
+} finally {$graphics.Dispose();$held.Dispose();$board.Dispose()}
 function Test-LaserLine([int]$column,[bool]$blocked) {
     $b=[Drawing.Bitmap]::FromFile("$PSScriptRoot\tests\Laser.png")
     $g=[Drawing.Graphics]::FromImage($b)

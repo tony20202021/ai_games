@@ -60,7 +60,7 @@ public static class FastRunner {
         }
         throw new Exception("Could not reach round "+round);
     }
-    static Tracker BoardStart(int seed,int round){
+    static Tracker BoardStart(int seed,int round,int aim){
         Core.Restore();
         Tracker t=null;
         for(int i=0;i<60;i++){
@@ -77,6 +77,11 @@ public static class FastRunner {
             Core.Run();Core.Copy(t.FramePixels);t.Analyze(0);
         }
         if(t.Y<339)throw new Exception("Missing ball on serve");
+        if(aim!=0){
+            Tick(seed%20);
+            t.OpeningAim=aim;
+            return t;
+        }
         int arrow=round==3?276:seed%2==0?275:276;
         Core.Press(arrow,true);Tick(round==3?2+seed%32:2+(seed/2)%10);Core.Press(arrow,false);
         Core.Press(32,true);Tick(2);Core.Press(32,false);
@@ -87,7 +92,7 @@ public static class FastRunner {
         t.Round=round;
         return t;
     }
-    public static void Batch(string local,string folder,string weights,string shots,string mode,int episodes,int seconds,int seed,int step,string opener=null,string reference=null,int board=2,int train=0){
+    public static void Batch(string local,string folder,string weights,string shots,string mode,int episodes,int seconds,int seed,int step,string opener=null,string reference=null,int board=2,int train=0,int[] aims=null){
         CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
         Core.Start(local);
         try{
@@ -98,6 +103,15 @@ public static class FastRunner {
             File.WriteAllText(csv,"Episode,Reward,Lost,Removed,Round,Returns,Seconds,WallMs,Updates,AboveMs,Choices,Seed\n");
             if(!String.IsNullOrEmpty(opener)){
                 ReachRound(folder,weights,opener,board);
+                if(aims!=null && aims.Length>0){
+                    for(int i=0;i<episodes;i++){
+                        for(int j=0;j<aims.Length;j++){
+                            int index=(i+j)%aims.Length;
+                            Play(folder,weights,reference,"Strategy",i*aims.Length+j+1,seconds,seed+i,step,csv,3,aims[index]);
+                        }
+                    }
+                    return;
+                }
                 string header=File.ReadAllText(csv);
                 for(int e=1;e<=train;e++)
                     Play(folder,weights,shots,"TrainStrategy",e,seconds,seed+episodes+e-1,step,csv,board);
@@ -118,11 +132,11 @@ public static class FastRunner {
             }
         }finally{Core.Close();}
     }
-    static void Play(string folder,string weights,string shots,string mode,int episode,int seconds,int seed,int step,string csv,int board=1){
+    static void Play(string folder,string weights,string shots,string mode,int episode,int seconds,int seed,int step,string csv,int board=1,int aim=0){
         bool learn=mode=="Learn"||mode=="FineTune", strategy=mode=="Strategy"||mode=="TrainStrategy";
         var policy=new Policy();policy.Load(weights);
         var shot=strategy?new ShotPolicy(shots,mode=="TrainStrategy",seed):null;
-        var t=board==1?StartRound(seed):BoardStart(seed,board);
+        var t=board==1?StartRound(seed):BoardStart(seed,board,aim);
         double fps=Core.Fps;
         int direction=0,removed=0,lives=t.Reserves,lost=0,reward=0,updates=0;
         bool pressed=false;
@@ -167,6 +181,7 @@ public static class FastRunner {
             File.Copy(weights,prefix+"rl.bin");
         }
         if(strategy)shot.Finish(shots,prefix+"shots.csv");
+        if(aim!=0)File.AppendAllText(Path.Combine(folder,"aims.csv"),episode+","+aim+"\n");
         Core.Save(prefix+"frame.png");
         File.AppendAllText(csv,string.Join(",",episode,reward,lost,removed,t.Round,t.Hits,ms/1000.0,timer.ElapsedMilliseconds,updates,
             strategy?shot.AboveMs:0,strategy?shot.Decisions:0,seed)+"\n");

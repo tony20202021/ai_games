@@ -77,6 +77,7 @@ public sealed class Tracker {
     public bool Laser,Attached,Fire;
     long stuckSince=-1;
     int[] columns=new int[11];
+    public int OpeningAim=129;
     void AimShot(long ms){
         Laser=X>=0 && Paddle>=0 && Width<=50 && !White(356*640+Paddle-16) && White(352*640+Paddle-16);
         if(Y>=339 && Paddle>=0 && Math.Abs(X-Paddle)<Width/2+6) {
@@ -91,7 +92,7 @@ public sealed class Tracker {
             if(value>best){best=value; Aim=center;}
         }
         Aim=Math.Max(104,Math.Min(406,Aim));
-        if(Permanent>0 && Attached && glyph==RoundThreeGlyph)Aim=129;
+        if(Permanent>0 && Attached && glyph==RoundThreeGlyph)Aim=Bricks==42?OpeningAim:129;
         int laserTarget=Laser?LaserAim():-1;
         HasLaserTarget=laserTarget>=0;
         if(HasLaserTarget)Aim=laserTarget;
