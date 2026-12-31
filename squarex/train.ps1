@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Folder,[switch]$Levels,[switch]$Predict,[switch]$Hunt,[ValidateRange(0,1000)][int]$Generations=0,[switch]$Varied,[switch]$Perimeter,[switch]$Reserve,[switch]$Endgame,[switch]$Bonus,[switch]$Openings,[switch]$Neural,[switch]$Extra,[string]$Adapt,[switch]$Audit,[switch]$Finish,[switch]$Prize,[string]$Benchmark,[string]$Joint,[switch]$History,[switch]$SwitchRoutes,[switch]$Robust,[switch]$Horizons,[switch]$BonusSearch)
+param([Parameter(Mandatory)][string]$Folder,[switch]$Levels,[switch]$Predict,[switch]$Hunt,[ValidateRange(0,1000)][int]$Generations=0,[switch]$Varied,[switch]$Perimeter,[switch]$Reserve,[switch]$Endgame,[switch]$Bonus,[switch]$Openings,[switch]$Neural,[switch]$Extra,[string]$Adapt,[switch]$Audit,[switch]$Finish,[switch]$Prize,[string]$Benchmark,[string]$Joint,[switch]$History,[switch]$SwitchRoutes,[switch]$Robust,[switch]$Horizons,[switch]$BonusSearch,[switch]$AfterPower)
 $ErrorActionPreference='Stop'
 if($Robust -and !$Joint){throw "Use -Robust with -Joint and -Generations"}
 if($Joint){$Joint=(Resolve-Path $Joint).Path;$Varied=$true}
@@ -11,7 +11,8 @@ if($Adapt){
     return
 }
 Add-Type -Path "$PSScriptRoot\..\shared\PolicySearch.cs","$PSScriptRoot\RiskNet.cs","$PSScriptRoot\TurnHistory.cs","$PSScriptRoot\Planner.cs","$PSScriptRoot\Training.cs","$PSScriptRoot\Levels.cs","$PSScriptRoot\Calibration.cs","$PSScriptRoot\SquareAgent.cs" -ReferencedAssemblies System.Drawing
-if($BonusSearch){[Levels]::BonusSearch($PSScriptRoot,$dir.FullName, $(if($Generations){$Generations}else{16}))}
+if($AfterPower){[Levels]::AfterPower($PSScriptRoot,$dir.FullName, $(if($Generations){$Generations}else{16}))}
+elseif($BonusSearch){[Levels]::BonusSearch($PSScriptRoot,$dir.FullName, $(if($Generations){$Generations}else{16}))}
 elseif($Horizons){[Levels]::Horizons($PSScriptRoot,$dir.FullName)}
 elseif($SwitchRoutes){[Levels]::SwitchRoutes($PSScriptRoot,$dir.FullName)}
 elseif($History){[Levels]::CompareHistory($PSScriptRoot,$dir.FullName)}

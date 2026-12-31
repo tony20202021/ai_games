@@ -500,6 +500,47 @@ public static partial class Levels {
             }
         }
     }
+    public static void AfterPower(string root,string folder,int generations){
+        LoadMaps(root);
+        var results=Path.Combine(root,"results");
+        var baseline=Planner.Load(Path.Combine(results,"watch.csv"));
+        var prior=Planner.Load(Path.Combine(results,"robust16","candidate.csv"));
+        var reserve=Planner.Load(Path.Combine(results,"reserve","candidate.csv"));
+        var rows=new List<string>{baseline.ToString()};
+        var rng=new Random(771136);
+        using(var log=new StreamWriter(Path.Combine(folder,"search.csv")))
+        using(var test=new StreamWriter(Path.Combine(folder,"test.csv"))){
+            log.AutoFlush=test.AutoFlush=true;
+            log.WriteLine("level,generation,previous,candidate,accepted,late");
+            test.WriteLine("level,dynamics,policy,cases,wins,losses,cells,steps,pinks,value");
+            for(int i=0;i<7;i++){
+                int layout=boards[i].Open;
+                var opening=baseline.ForLayout(layout);
+                if(i<5){rows.Add(layout+","+opening);continue;}
+                var current=opening;
+                for(int g=1;g<=generations;g++){
+                    var pool=new List<Planner>{current,prior.ForLayout(layout),reserve.ForLayout(layout)};
+                    while(pool.Count<10)pool.Add(current.Mutate(rng,true,true));
+                    int seed=53100000+g*1000;
+                    var fit=PolicySearch.Evaluate(pool,end=>Series(opening.AfterPower(end),seed,72,i,true,true,strict:true,robust:true));
+                    int best=PolicySearch.Best(fit,s=>s.Wins*500+s.Cells);
+                    if(best==0)continue;
+                    var pair=new[]{current,pool[best]};
+                    var check=PolicySearch.Evaluate(pair,end=>Series(opening.AfterPower(end),seed+200,192,i,true,true,strict:true,robust:true));
+                    bool accept=check[1].Wins>=check[0].Wins+3;
+                    log.WriteLine(string.Join(",",i+1,g,check[0].Wins,check[1].Wins,accept,pair[1].ToString().Replace(',','/')));
+                    if(accept)current=pair[1];
+                }
+                var chosen=opening.AfterPower(current);
+                rows.Add(layout+","+chosen);
+                foreach(bool robust in new[]{false,true}){
+                    var scores=PolicySearch.Evaluate(new[]{opening,chosen},route=>Series(route,robust?57100000:56100000,1024,i,true,true,strict:true,robust:robust));
+                    for(int j=0;j<2;j++)test.WriteLine(string.Join(",",i+1,robust?"varied":"standard",j==0?"previous":"candidate",1024,scores[j]));
+                }
+            }
+        }
+        File.WriteAllLines(Path.Combine(folder,"candidate.csv"),rows.ToArray());
+    }
     public static void BonusSearch(string root,string folder,int generations){
         LoadMaps(root);
         var routes=Planner.Load(Path.Combine(root,"results","watch.csv"));

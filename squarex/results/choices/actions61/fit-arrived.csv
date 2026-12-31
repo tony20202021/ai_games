@@ -1,0 +1,7 @@
+split,policy,junctions,actions,contrasts,changed,losses,green,pairs,concordance
+train,planner,117,353,57,0,19,580,0,
+train,network,117,353,57,59,24,567,136,0.7022
+train,ranked,117,353,57,59,17,572,136,0.7316
+test,planner,85,266,36,0,12,421,0,
+test,network,85,266,36,44,16,412,88,0.6761
+test,ranked,85,266,36,39,14,416,88,0.7102

@@ -94,13 +94,17 @@ public sealed class Planner {
         int length=values.Length;
         while(length>3 && values[length-1]==0)length--;
         string row=string.Join(",",Array.ConvertAll(values,x=>x.ToString()),0,length);
-        return late==null?row:row+"|"+threshold+"|"+late;
+        return late==null?row:row+"|"+(threshold<0?"empty":threshold.ToString())+"|"+late;
     }
     public Planner SwitchAt(int cells,Planner other){
         if(cells==0)return Parse(ToString());
         if(cells<1 || cells>25 || late!=null || other.late!=null)
             throw new ArgumentException("Expected a single switch between two routes");
         return Parse(ToString()+"|"+cells+"|"+other);
+    }
+    public Planner AfterPower(Planner other){
+        if(late!=null || other.late!=null)throw new ArgumentException("Expected two plain routes");
+        return Parse(ToString()+"|empty|"+other);
     }
     public Planner Endgame(int cells,int safety,int horizon){
         var start=new Planner(finish,avoid,depth,power,forecast,hunt,rim,reserve);
@@ -121,8 +125,8 @@ public sealed class Planner {
         var parts=row.Split('|');
         if(parts.Length==3){
             var start=Parse(parts[0]);
-            start.threshold=int.Parse(parts[1]);
-            if(start.threshold<1 || start.threshold>25)throw new FormatException("Invalid endgame threshold");
+            start.threshold=parts[1]=="empty"?-1:int.Parse(parts[1]);
+            if(parts[1]!="empty" && (start.threshold<1 || start.threshold>25))throw new FormatException("Invalid endgame threshold");
             start.late=Parse(parts[2]);
             return start;
         }
@@ -265,7 +269,7 @@ public sealed class Planner {
         Planner route;
         if(b.FirstPink>=0 && starts.TryGetValue(((long)b.Layout<<6)+b.FirstPink,out route))return route.Choose(b,p,previous);
         if(routes.TryGetValue(b.Layout,out route))return route.Choose(b,p,previous);
-        if(late!=null && Board.Count(b.Open)<=threshold)return late.Choose(b,p,previous);
+        if(late!=null && (threshold<0?b.Pink==0 && b.Blue==0:Board.Count(b.Open)<=threshold))return late.Choose(b,p,previous);
         protecting=b.Blue!=0 && b.Enemies.Count==0;
         powers=b.Pink;wanted=0;targets=b.Open;allowed=b.Allowed;
         for(int i=0;i<25;i++)if((targets&(1<<i))!=0)wanted|=Board.Borders[i];

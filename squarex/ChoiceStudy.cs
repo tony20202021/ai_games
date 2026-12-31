@@ -16,24 +16,37 @@ public static class ChoiceStudy {
             return s;
         }
     }
-    static List<List<Sample>> Read(string prefix,int first,int last,RiskNet model){
+    static List<List<Sample>> Read(string prefix,int first,int last,RiskNet model,bool allActions,bool motion=false){
         var groups=new List<List<Sample>>();
         for(int batch=first;batch<=last;batch++){
             string[] lines=File.ReadAllLines(Path.Combine(prefix+batch,"probes.csv"));
             if(lines.Length==0 || !lines[0].StartsWith("level,turn,node,choice,dir,expected,first,"))throw new FormatException("Invalid probe file");
             var byTurn=new Dictionary<int,List<Sample>>();
-            foreach(string line in lines){
+            string[] context=motion?File.ReadAllLines(Path.Combine(prefix+batch,"motion.csv")):null;
+            if(motion && context.Length!=lines.Length)throw new FormatException("Incomplete motion log");
+            for(int index=1;index<lines.Length;index++){
+                string line=lines[index];
                 if(line==lines[0])continue;
                 string[] cells=line.Split(',');
                 if(cells.Length!=26)throw new FormatException("Truncated action");
                 int turn=int.Parse(cells[1]);
                 if(!byTurn.ContainsKey(turn))byTurn.Add(turn,new List<Sample>());
                 // The input may be too late to steer, especially during the death animation.
-                if(cells[5]!=cells[6])continue;
+                if(!allActions && cells[5]!=cells[6])continue;
                 var row=new Sample{Move=int.Parse(cells[4]),Green=int.Parse(cells[7]),Lost=cells[8]=="loss",Played=cells[3]==cells[4]};
                 for(int j=0;j<16;j++)row.X[j]=double.Parse(cells[10+j],CultureInfo.InvariantCulture);
                 double p=model.Predict(row.X);
                 row.Initial=Math.Log(Math.Max(1e-10,p)/Math.Max(1e-10,1-p));
+                if(motion){
+                    string[] m=context[index].Split(',');
+                    if(m.Length!=11 || m[0]!=cells[0] || m[1]!=cells[1] || m[2]!=cells[2] || m[3]!=cells[4])
+                        throw new FormatException("Motion log and probe differ");
+                    Array.Resize(ref row.X,22);
+                    for(int j=0;j<4;j++)row.X[16+j]=int.Parse(m[j+7]);
+                    int entry=int.Parse(m[4]),node=int.Parse(m[2]);
+                    row.X[20]=entry>=0 && entry==node+Board.Step[row.Move]?1:0;
+                    row.X[21]=entry>=0 && entry==node-Board.Step[row.Move]?1:0;
+                }
                 byTurn[turn].Add(row);
             }
             foreach(var group in byTurn.Values)if(group.Count>=2 && group.Exists(x=>x.Played))groups.Add(group);
@@ -41,8 +54,9 @@ public static class ChoiceStudy {
         return groups;
     }
     static double[] Fit(List<List<Sample>> groups){
-        var weights=new double[16];
-        var gradient=new double[16];
+        int width=groups.Count==0?16:groups[0][0].X.Length;
+        var weights=new double[width];
+        var gradient=new double[width];
         for(int epoch=0;epoch<160;epoch++){
             Array.Clear(gradient,0,gradient.Length);
             int useful=0;
@@ -89,11 +103,17 @@ public static class ChoiceStudy {
         }
     }
     public static void Train(string prefix,int first,int split,int last,string source,string folder){
+        Train(prefix,first,split,last,source,folder,false);
+    }
+    public static void Train(string prefix,int first,int split,int last,string source,string folder,bool allActions){
+        Train(prefix,first,split,last,source,folder,allActions,false);
+    }
+    public static void Train(string prefix,int first,int split,int last,string source,string folder,bool allActions,bool motion){
         var model=RiskNet.Load(source);
-        var train=Read(prefix,first,split,model);
-        var test=Read(prefix,split+1,last,model);
+        var train=Read(prefix,first,split,model,allActions,motion);
+        var test=Read(prefix,split+1,last,model,allActions,motion);
         var weights=Fit(train);
-        File.WriteAllLines(Path.Combine(folder,"ranked.txt"),Array.ConvertAll(weights,x=>x.ToString("R",CultureInfo.InvariantCulture)));
+        File.WriteAllLines(Path.Combine(folder,motion?"motion.txt":"ranked.txt"),Array.ConvertAll(weights,x=>x.ToString("R",CultureInfo.InvariantCulture)));
         using(var log=new StreamWriter(Path.Combine(folder,"metrics.csv"))){
             log.WriteLine("split,policy,junctions,actions,contrasts,changed,losses,green,pairs,concordance");
             Evaluate(log,"train",train,weights);

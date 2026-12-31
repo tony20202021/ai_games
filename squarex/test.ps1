@@ -129,6 +129,7 @@ if($tracker.Project(0,30,0) -ne 0){throw 'Stale forecast'}
 [void]$tracker.Project(6,0,-12)
 $tracker.BeginSample()
 if($tracker.Project(6,0,-24) -ne 0){throw 'Wrong vertical forecast'}
+if(!$tracker.Approaching(0,2) -or $tracker.Approaching(6,0)){throw 'Opposite traffic direction'}
 $tracker.BeginSample()
 $tracker.BeginSample()
 if($tracker.Project(6,0,-30) -ne 6){throw 'Forecast after occlusion'}
@@ -287,3 +288,22 @@ if($respawn.Update($player,33349309,$true)){throw 'Duplicate banner'}
 $player.Map.Trail=0
 if($respawn.Update($player,33349309)){throw 'Duplicate restart after banner'}
 'Loss banner grouping passed'
+$after=[Planner]::Load("$PSScriptRoot\results\afterPower\candidate.csv")
+$before=[Planner]::Load("$PSScriptRoot\results\watch.csv")
+$spent=[Planner]::Load("$PSScriptRoot\results\reserve\candidate.csv")
+$diff=0
+foreach($state in 'pink','blue','empty'){
+    $b=[Board]::new()
+    $b.Layout=$b.Open=4543812
+    if($state -eq 'pink'){$b.Pink=256}
+    if($state -eq 'blue'){$b.Blue=256}else{$b.Enemies.Add(13)}
+    foreach($node in 1,4,8,11,14,18,23,26,32){
+        $opening=$before.Choose($b,$node,-1)
+        $late=$spent.Choose($b,$node,-1)
+        if($late -ne $opening){$diff++}
+        $want=if($state -eq 'empty'){$late}else{$opening}
+        if($after.Choose($b,$node,-1) -ne $want){throw "Wrong power phase $state"}
+    }
+}
+if(!$diff){throw 'No contrasting power phase'}
+'Power phases passed'

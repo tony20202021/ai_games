@@ -1,0 +1,9 @@
+level,dynamics,policy,cases,wins,losses,cells,steps,pinks,value
+6,standard,previous,1024,124,900,4838,27264,661,-1240
+6,standard,candidate,1024,164,848,4833,42228,661,5346
+6,varied,previous,1024,65,959,4516,26486,669,-16076
+6,varied,candidate,1024,106,909,4533,38310,669,-8761
+7,standard,previous,1024,213,811,8757,42027,1809,46342
+7,standard,candidate,1024,264,750,8778,52586,1809,56060
+7,varied,previous,1024,176,848,8336,40908,1839,35390
+7,varied,candidate,1024,197,826,8269,48088,1839,38128

@@ -42,6 +42,15 @@ public sealed class SquareAgent {
         current[key]=-offset;
         return node+Board.Step[d];
     }
+    public bool Occupied(int node,int d){return (traffic&Board.Road[node,d])!=0;}
+    public bool Approaching(int node,int d){
+        // Is an enemy moving toward node along its d-th road?
+        int from=node+Board.Step[d];
+        int far=from*4+(d+2)%4;
+        int near=node*4+d;
+        int now=Math.Abs(current[near]),before=Math.Abs(previous[near]);
+        return current[far]<0 || (now>0 && before>now && before-now<=18);
+    }
     public RiskTrace Trace;
     public long Frame;
     public int Detours;
