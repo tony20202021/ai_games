@@ -17,13 +17,14 @@ public static class Runner {
     public static void Play(string local,string folder,string model,int frames,bool watch,int level,string compare,bool dodge,string retryModel,bool campaign,string bonus,string openings,string neural){
         var planner=Planner.Load(model);
         var retry=string.IsNullOrEmpty(retryModel)?null:Planner.Load(retryModel);
-        planner.AddBonus(bonus);
+
         if(!string.IsNullOrEmpty(openings))planner.AddOpenings(openings);
         if(retry!=null)retry.AddBonus(bonus);
         if(!string.IsNullOrEmpty(neural)){
             int strength=int.Parse(File.ReadAllText(Path.Combine(neural,"strength.txt")));
             planner.Attach(RiskNet.Load(Path.Combine(neural,"risk.txt")),strength);
         }
+        planner.AddBonus(bonus);
         int[] p=new int[640*400];
         var agent=new SquareAgent{Dodge=dodge};
         Core.Start(local,"SQUAREX.EXE",10000);

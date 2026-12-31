@@ -24,11 +24,11 @@ public static class Levels {
     }
     sealed class Score{
         public readonly int[] Trials=new int[36],Cleared=new int[36];
-        public int Wins,Losses,Cells,Steps,Pinks;
+        public int Wins,Losses,Cells,Steps,Pinks,Full;
         public int Value {get{return Wins*150-Losses*60+Cells*8-Steps/6;}}
         public override string ToString(){return string.Join(",",Wins,Losses,Cells,Steps,Pinks,Value);}
     }
-    static Score Series(Planner policy,int seed,int cases,int only,bool shieldMode,bool varied=false,RiskNet.Dataset data=null){
+    static Score Series(Planner policy,int seed,int cases,int only,bool shieldMode,bool varied=false,RiskNet.Dataset data=null,bool extra=false){
         var total=new Score();
         for(int n=0;n<cases;n++){
             int level=only;
@@ -58,12 +58,13 @@ public static class Levels {
             }
             b.FirstPink=b.NearestPink();
             if(b.FirstPink>=0)total.Trials[b.FirstPink]++;
+            bool extraActive=false;
             int player=0,last=-1,shield=0;
             var enemies=shieldMode?new List<int>():b.Enemies;
             enemies.Add(35);
             if(!varied && level>=3)enemies.Add(35);
             var rng=new Random(seed+n+level*10000);
-            for(int turn=0;turn<(level==7?63:150);turn++){
+            for(int turn=0;turn<(level==7?(extra?120:63):150);turn++){
                 if(turn>0 && (turn%refresh==0 || (turn%2==0 && turn<=reinforcements*2)))enemies.Add(35);
                 if(shieldMode){
                     b.Blue=0;b.Enemies.Clear();
@@ -84,7 +85,20 @@ public static class Levels {
                 if((b.Pink&(1UL<<player))!=0){
                     b.Pink&=~(1UL<<player);shield=protection;total.Pinks++;
                 }
-                if(b.Open==0){total.Wins++;if(b.FirstPink>=0)total.Cleared[b.FirstPink]++;break;}
+                if(b.Open==0){
+                    if(extra && !extraActive){
+                        // Once all 20 cells are closed, one becomes a new four-edge target.
+                        int cell;
+                        do{cell=layout.Next(25);}while((map.Open&(1<<cell))==0);
+                        b.Open=1<<cell;
+                        b.Trail&=~Board.Borders[cell];
+                        extraActive=true;total.Full++;
+                    }else{
+                        total.Wins++;
+                        if(b.FirstPink>=0)total.Cleared[b.FirstPink]++;
+                        break;
+                    }
+                }
                 if(shield>0)enemies.RemoveAll(e=>e==player);
                 if(enemies.Contains(player)){total.Losses++;break;}
                 if(turn%2==1 || fast){
@@ -227,6 +241,30 @@ public static class Levels {
                     string line=(i+1)+","+(k==0?"single":"openings")+","+Series(k==0?pool[all]:split,9400000,768,i,true,true);
                     test.WriteLine(line);Console.WriteLine(line);
                 }
+            }
+        }
+    }
+    public static void Extra(string root,string folder){
+        LoadMaps(root);
+        var original=Planner.Load(Path.Combine(root,"results","live.csv"));
+        original.AddBonus(Path.Combine(root,"results","bonus","bonus.csv"));
+        var policy=original.ForLayout(boards[7].Open);
+        var pool=new List<Planner>{policy};
+        foreach(int safety in new[]{10,35,75,150,240})
+        foreach(int horizon in new[]{3,4,5,6})pool.Add(policy.Endgame(1,safety,horizon));
+        using(var log=new StreamWriter(Path.Combine(folder,"train.csv")))
+        using(var test=new StreamWriter(Path.Combine(folder,"test.csv"))){
+            var scores=PolicySearch.Evaluate(pool,p=>Series(p,12100000,224,7,true,true,null,true));
+            int best=PolicySearch.Best(scores,s=>s.Wins*1000+s.Full*10-s.Losses);
+            log.WriteLine("policy,full,wins,losses,cells,steps,pinks,value");
+            for(int i=0;i<pool.Count;i++)log.WriteLine(pool[i].ToString().Replace(',','/')+","+scores[i].Full+","+scores[i]);
+            File.WriteAllText(Path.Combine(folder,"bonus.csv"),boards[7].Open+","+pool[best]+Environment.NewLine);
+            test.WriteLine("policy,full,wins,losses,cells,steps,pinks,value");
+            var pair=new[]{policy,pool[best]};
+            var results=PolicySearch.Evaluate(pair,p=>Series(p,12200000,1024,7,true,true,null,true));
+            for(int i=0;i<2;i++){
+                string line=(i==0?"previous":"candidate")+","+results[i].Full+","+results[i];
+                Console.WriteLine(line);test.WriteLine(line);
             }
         }
     }

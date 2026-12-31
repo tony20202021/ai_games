@@ -22,4 +22,4 @@ Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\RiskNet
 Initialize-GameCore
 if(!$Model){$Model="$PSScriptRoot\results\watch.csv"}
 if($Compare){$Compare=(Resolve-Path $Compare).Path}
-[Runner]::Play($local,$dir.FullName,(Resolve-Path $Model).Path,$Frames,[bool]$Watch,$Level,$Compare,[bool]$Dodge,$RetryModel,[bool]$Campaign,"$PSScriptRoot\results\bonus\bonus.csv",$Openings,$(if($Neural){"$PSScriptRoot\results\network"}))
+[Runner]::Play($local,$dir.FullName,(Resolve-Path $Model).Path,$Frames,[bool]$Watch,$Level,$Compare,[bool]$Dodge,$RetryModel,[bool]$Campaign,"$PSScriptRoot\results\extra\bonus.csv",$Openings,$(if($Neural){"$PSScriptRoot\results\network"}))

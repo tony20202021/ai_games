@@ -1,10 +1,11 @@
-param([Parameter(Mandatory)][string]$Folder,[switch]$Levels,[switch]$Predict,[switch]$Hunt,[ValidateRange(0,1000)][int]$Generations=0,[switch]$Varied,[switch]$Perimeter,[switch]$Reserve,[switch]$Endgame,[switch]$Bonus,[switch]$Openings,[switch]$Neural)
+param([Parameter(Mandatory)][string]$Folder,[switch]$Levels,[switch]$Predict,[switch]$Hunt,[ValidateRange(0,1000)][int]$Generations=0,[switch]$Varied,[switch]$Perimeter,[switch]$Reserve,[switch]$Endgame,[switch]$Bonus,[switch]$Openings,[switch]$Neural,[switch]$Extra)
 $ErrorActionPreference='Stop'
 if($Perimeter){$Varied=$true}
 if($Varied -and !$Generations){throw 'Use -Varied with -Generations'}
 $dir=New-Item -ItemType Directory -Path $Folder
 Add-Type -Path "$PSScriptRoot\..\shared\PolicySearch.cs","$PSScriptRoot\RiskNet.cs","$PSScriptRoot\Planner.cs","$PSScriptRoot\Training.cs","$PSScriptRoot\Levels.cs","$PSScriptRoot\SquareAgent.cs" -ReferencedAssemblies System.Drawing
-if($Neural){[Levels]::Neural($PSScriptRoot,$dir.FullName)}
+if($Extra){[Levels]::Extra($PSScriptRoot,$dir.FullName)}
+elseif($Neural){[Levels]::Neural($PSScriptRoot,$dir.FullName)}
 elseif($Openings){[Levels]::Openings($PSScriptRoot,$dir.FullName)}
 elseif($Bonus){[Levels]::Bonus($PSScriptRoot,$dir.FullName)}
 elseif($Endgame){[Levels]::Endgame($PSScriptRoot,$dir.FullName)}

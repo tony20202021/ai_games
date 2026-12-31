@@ -1,0 +1,7 @@
+"pair","level","policy","pink","frames","green","result","detours"
+"A","2","previous","67108864","4208","17","win","0"
+"A","2","candidate","67108864","4208","17","win","0"
+"B","2","previous","4096","4292","17","win","0"
+"B","2","candidate","4096","4644","17","win","0"
+"C","2","previous","128","3554","17","win","0"
+"C","2","candidate","128","3566","17","win","0"

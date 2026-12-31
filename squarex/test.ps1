@@ -12,7 +12,7 @@ if($board.Open -ne 0){throw 'Failed to close square'}
 $agent=[SquareAgent]::new()
 $policy=[Planner]::Load("$PSScriptRoot\results\candidate.csv")
 $current=[Planner]::Load("$PSScriptRoot\results\hunt\candidate.csv")
-$current.AddBonus("$PSScriptRoot\results\bonus\bonus.csv")
+$current.AddBonus("$PSScriptRoot\results\extra\bonus.csv")
 $layouts=Get-Content "$PSScriptRoot\results\hunt\candidate.csv"
 foreach($sample in (@(1..7|ForEach-Object {"levels\map$_"})+@('levels\bonus','levels\initials','results\hunt\blue','results\level1','results\level2-16'))){
     $bmp=[Drawing.Bitmap]::FromFile("$PSScriptRoot\$sample.png")
