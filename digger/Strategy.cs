@@ -107,6 +107,7 @@ public partial class Digger {
     static int FinishLimit {get{return FinishCluster?5:FinishFew?2:1;}}
     readonly int[] routeAttempts=new int[150];
     public static bool AvoidRepeat;
+    public static bool RetryProgress;
     int routeGems;
     void ArmFinish(int now){
         routeStarted=-1000;
@@ -115,7 +116,7 @@ public partial class Digger {
         int target=-1;
         for(int i=0;i<150;i++){
             if(!gems[i] || !finishRoutes.ContainsKey(i))continue;
-            if(routeAttempts[i]>=2)continue;
+            if(routeAttempts[i]>=2 && !(RetryProgress && FinishTarget==i && remaining<routeGems))continue;
             // Prefer a route leading through more than one gem in a column.
             if(target<0 || (i<135 && gems[i+15]))target=i;
         }

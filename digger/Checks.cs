@@ -220,6 +220,15 @@ public partial class Digger {
         Check(pair.routeStarted==1800 && FinishTarget==28,"route through cluster");
         pair.ArmFinish(2200);
         Check(pair.routeStarted<0,"attempt limit holds across cluster sizes");
+        RetryProgress=true;
+        pair.ArmFinish(2300);
+        Check(pair.routeStarted<0,"no retry without progress");
+        pair.gems[25]=false;pair.remaining=2;
+        pair.ArmFinish(2500);
+        Check(pair.routeStarted==2500,"retry after collecting another gem");
+        pair.ArmFinish(2800);
+        Check(pair.routeStarted<0,"no duplicate retry");
+        RetryProgress=false;
         FinishCluster=false;
         LoadRoutes(Path.Combine(root,"results","dual6.route"));
         var retry=new Digger{x=160,y=187,remaining=1};
