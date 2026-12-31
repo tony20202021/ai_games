@@ -49,6 +49,15 @@ public partial class Digger {
     }
     public static void Checks(string root){
         CheckScore();
+        var sprint=new Digger{x=256,y=79,moving=0,remaining=1};
+        sprint.gems[59]=true;sprint.bags[44]=true;sprint.enemies.Add(79*320+228);
+        Check(sprint.StraightTarget(57)==59,"keep moving with pursuer behind");
+        sprint.enemies.Add(79*320+286);
+        Check(sprint.StraightTarget(57)<0,"no sprint through an enemy");
+        sprint.enemies.RemoveAt(1);sprint.bags[58]=true;
+        Check(sprint.StraightTarget(57)<0,"bag blocks last gem");
+        sprint.bags[58]=false;sprint.remaining=2;
+        Check(sprint.StraightTarget(57)<0,"last gem only");
         var eye=new Digger();
         int centre=40*320+100;
         foreach(int sign in new[]{-1,1}){

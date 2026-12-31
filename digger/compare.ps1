@@ -29,6 +29,7 @@ param(
     [switch]$SafeCandidate,
     [switch]$LastCandidate,
     [switch]$RetryCandidate,
+    [switch]$StraightCandidate,
     [switch]$BothHobbins,
     [switch]$HobbinCandidate,
     [switch]$SweepCandidate,
@@ -36,6 +37,7 @@ param(
     [switch]$PairCandidate,
     [switch]$ChainCandidate,
     [switch]$DelayCandidate,
+    [switch]$BothEarlyRisk,
     [switch]$EarlyRiskOnly,
     [switch]$BagVetoCandidate,
     [switch]$CrowdRisk,
@@ -108,10 +110,11 @@ for($i=0;$i -lt $delays.Count;$i++){
         if($BothFalling -or ($FallingPath -and $name -eq "candidate")){$options+="-FallingPath"}
         if($HoldAdvice -and ($name -eq "candidate" -or $RiskBaseline)){$options+="-HoldAdvice"}
         if($CrowdRisk -and (($RiskCandidate -and $name -eq "candidate") -or ($RiskBaseline -and $name -eq "rules"))){$options+="-CrowdRisk"}
-        if($EarlyRiskOnly -and $name -eq "candidate"){$options+="-EarlyRiskOnly"}
+        if($BothEarlyRisk -or ($EarlyRiskOnly -and $name -eq "candidate")){$options+="-EarlyRiskOnly"}
         if($BagVetoCandidate -and $name -eq "candidate"){$options+="-BagVeto"}
         if($LastCandidate -and $name -eq "candidate"){$options+="-LastGemFirst"}
         if($RetryCandidate -and $name -eq "candidate"){$options+="-RetryProgress"}
+        if($StraightCandidate -and $name -eq "candidate"){$options+="-FinishStraight"}
         if($BothHobbins -or ($HobbinCandidate -and $name -eq "candidate")){$options+="-DetectHobbins"}
         if($SweepCandidate -and $name -eq "candidate"){$options+="-LeadSweep"}
         if($DipCandidate -and $name -eq "candidate"){$options+="-DipFinish"}

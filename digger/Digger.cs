@@ -362,7 +362,7 @@ public partial class Digger {
                     bool ready=fireWait<=0;
                     int axis=heading%2==0?Math.Abs(x-20-Col(x)*20):Math.Abs(y-25-Row(y)*18);
                     if(layered){
-                        if(Forecast || BreakAway || KeepLead || CrossSafe || DodgeDrop || finishRoutes.Count>0 || AimLast || SafeDescent || Guard || EarlyTurns || ShaftOnly || GroupEscape || RiskEstimate!=null)Track(t);
+                        if(FinishStraight || Forecast || BreakAway || KeepLead || CrossSafe || DodgeDrop || finishRoutes.Count>0 || AimLast || SafeDescent || Guard || EarlyTurns || ShaftOnly || GroupEscape || RiskEstimate!=null)Track(t);
                         if(FallingPath || DodgeDrop)NoteBag(here,t);
                         Strategy(here,t,ready);
                         if(memory!=null && plan.aim==Aim.Emerald)memory.target=plan.target;

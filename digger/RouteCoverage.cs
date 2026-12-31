@@ -4,6 +4,17 @@ using System.IO.Compression;
 using System.Collections.Generic;
 
 public partial class Digger {
+    public static string InitialRows(string dir){
+        var b=new Digger();
+        using(var src=new GZipStream(File.OpenRead(Path.Combine(dir,"play.frames.gz")),CompressionMode.Decompress)){
+            if(!Review.ReadFrame(src,b.map))throw new InvalidDataException("Empty recording");
+        }
+        b.ReadMap();
+        if(b.remaining<10 || Math.Abs(b.x-160)>6 || Math.Abs(b.y-187)>5)throw new InvalidDataException("Start on a fresh board");
+        int[] counts=new int[10];
+        for(int i=0;i<150;i++)if(b.gems[i])counts[i/15]++;
+        return string.Join(",",counts);
+    }
     public static void Coverage(string root,TextWriter output){
         foreach(var line in File.ReadLines(Path.Combine(root,"comparison.csv"))){
             if(line.StartsWith("start,"))continue;

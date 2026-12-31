@@ -562,6 +562,25 @@ public partial class Digger {
             (result<0 || Dist(i,here)<Dist(result,here)))result=i;
         return result;
     }
+    public static bool FinishStraight;
+    int StraightTarget(int here){
+        if(remaining!=1 || moving<0 || blocked>=3 || FallCost(here)>0)return -1;
+        int g=Array.IndexOf(gems,true);
+        if(g<0)return -1;
+        int a=20+20*(g%15)-x,b=25+18*(g/15)-y;
+        int along=a*dx[moving]+b*dy[moving];
+        if(along<=0 || along>60 || Math.Abs(a*dy[moving]-b*dx[moving])>4)return -1;
+        for(int p=here;p!=g;){
+            p=Next(p,moving);
+            if(p<0 || bags[p] || FallCost(p)>0 || (p!=g && p>=15 && bags[p-15]))return -1;
+        }
+        foreach(int e in enemies){
+            int ex=e%320-x,ey=e/320-y;
+            int forward=ex*dx[moving]+ey*dy[moving];
+            if(forward>=-5 && forward<=along+13 && Math.Abs(ex*dy[moving]-ey*dx[moving])<17)return -1;
+        }
+        return g;
+    }
     void Strategy(int here,int now,bool ready){
         reason="keep";
         int enemy=Nearest(here);
@@ -578,6 +597,10 @@ public partial class Digger {
             if(side>=0){
                 Select(Aim.Escape,Next(here,side),now,"falling_bag",21);return;
             }
+        }
+        if(FinishStraight){
+            int last=StraightTarget(here);
+            if(last>=0){Select(Aim.Emerald,last,now,"finish_straight",3);return;}
         }
         if(Guard || GroupEscape){
             bool shot=ready && enemy>=0 && ClearShot(here,enemy) && moving==heading && CanShoot();
@@ -661,6 +684,7 @@ public partial class Digger {
     }
     int Tactics(int here,int now,bool aligned,out bool fire){
         fire=false;goal=plan.target;
+        if(reason=="finish_straight")return moving;
         if(FollowShot>0 && now<followUntil && remaining==1 && gems[FinishTarget] && blocked<4){
             int forward=Next(here,followDir);
             if(forward>=0 && !bags[forward] && FallCost(forward)==0){
