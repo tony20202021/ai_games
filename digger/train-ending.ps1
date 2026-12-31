@@ -1,0 +1,35 @@
+param(
+    [Parameter(Mandatory)][string]$Jobs,
+    [Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Name,
+    [ValidatePattern('^[0-9]+(-[0-9]+)*$')][string]$Cells,
+    [ValidateSet('Right','Wide','Center')][string]$Approach='Right',
+    [ValidateRange(500,5000)][int]$Frames=810,
+    [ValidateRange(500,15000)][int]$TestFrames=2400
+)
+$ErrorActionPreference='Stop'
+$selected=@(Import-Csv $Jobs|Where-Object {!$Cells -or $_.cells -eq $Cells}|Select-Object -First 1)
+if(!$selected.Count){throw 'No matching training job'}
+$job=$selected[0]
+if($job.cells -notmatch '^[0-9]+(-[0-9]+)*$' -or $job.target -notin $job.cells.Split('-')){throw 'Invalid target'}
+$paths=@{}
+$files=foreach($relative in (@($job.training)+$job.validation.Split(','))){
+    if($relative -notmatch '^[a-zA-Z0-9_-]+/ending-[0-9-]+\.gz$' -or !$relative.EndsWith("/ending-$($job.cells).gz")){throw 'Unexpected checkpoint name'}
+    $file=(Resolve-Path -LiteralPath "$PSScriptRoot\runs\$relative").Path
+    $digest=(Get-FileHash -LiteralPath $file).Hash
+    if($paths.ContainsKey($digest)){throw 'Duplicate checkpoint in training or validation'}
+    $paths[$digest]=$true
+    $file
+}
+if($files.Count -lt 2){throw 'Provide separate training and validation games'}
+$folder="$PSScriptRoot\runs\$Name"
+$policy="$PSScriptRoot\results\memory1.plan"
+$search=@{Right='-RouteSearch';Wide='-WideSearch';Center='-SweepSearch'}[$Approach]
+$choice=@($search,'-SearchTarget',$job.target)
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\run.ps1" -Folder $folder -LoadBoard $files[0] -Frames $Frames -Policy $policy -EarlyTurns -FallingPath @choice
+if($LASTEXITCODE){throw 'Route search failed'}
+$job|Export-Csv "$folder\job.csv" -NoTypeInformation -Encoding ASCII
+& "$PSScriptRoot\summarize-lanes.ps1" -Runs $Name -OutputFile "$folder\moves.csv"|Out-Null
+& "$PSScriptRoot\learn-routes.ps1" -Data "$folder\moves.csv" -Target ([int]$job.target) -Folder "$folder\fit" -Alternative
+$held=$files[1..($files.Count-1)] -join ','
+& "$PSScriptRoot\compare.ps1" -Folder "$folder\validation" -BoardFiles $held -Baseline $policy -Candidate $policy -BothFalling -BothEarly -SkipNeural -Frames $TestFrames -RouteCandidate "$folder\fit\selected.route" -ClusterCandidate -Review
+& "$PSScriptRoot\route-report.ps1" -Folder "$folder\validation"

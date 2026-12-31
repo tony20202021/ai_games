@@ -54,36 +54,57 @@ public partial class Digger {
     public static int FinishColumn=-1,FinishTarget=29,FinishBend=-1;
     public static int FollowShot;
     public static bool RouteSearch,FinishFew;
-    static readonly Dictionary<int,int[]> finishRoutes=new Dictionary<int,int[]>();
+    static readonly Dictionary<int,List<int[]>> finishRoutes=new Dictionary<int,List<int[]>>();
     public static void LoadRoutes(string path){
         finishRoutes.Clear();
         foreach(string line in System.IO.File.ReadLines(path)){
             if(string.IsNullOrWhiteSpace(line))continue;
             int[] a=Array.ConvertAll(line.Split(','),int.Parse);
-            if(a.Length!=4 || a[0]<0 || a[0]>=120 || a[0]%15<7 || a[1]<7 || a[1]>14 ||
+            if((a.Length!=4 && (a.Length!=5 || a[4]!=1)) || a[0]<0 || a[0]>=120 || a[0]%15<7 || a[1]<7 || a[1]>14 ||
                a[2]<a[0]/15+2 || a[2]>8 || a[3]<25 || a[3]>187)
                 throw new System.IO.InvalidDataException("Invalid route "+line);
-            finishRoutes.Add(a[0],a);
+            List<int[]> options;
+            if(!finishRoutes.TryGetValue(a[0],out options)){
+                options=new List<int[]>();finishRoutes.Add(a[0],options);
+            }
+            if(options.Count>=2)throw new System.IO.InvalidDataException("Only two attempts per gem");
+            options.Add(a);
         }
     }
-    int routeAttempts,routeTarget=-1;
+    public static bool FinishCluster;
+    public static int[] RouteRows;
+    bool routeBoard;
+    bool MatchRouteBoard(){
+        if(RouteRows==null)return true;
+        for(int row=0;row<10;row++){
+            int count=0;
+            for(int col=0;col<15;col++)if(gems[row*15+col])count++;
+            if(count!=RouteRows[row])return false;
+        }
+        return true;
+    }
+    static int FinishLimit {get{return FinishCluster?5:FinishFew?2:1;}}
+    readonly int[] routeAttempts=new int[150];
     void ArmFinish(int now){
         routeStarted=-1000;
-        if(remaining>2){routeAttempts=0;routeTarget=-1;}
-        if((remaining!=1 && !(FinishFew && remaining==2)) || Math.Abs(x-160)>8 || Math.Abs(y-187)>8)return;
-        int target=Array.IndexOf(gems,true);
-        int[] route;
-        if(!finishRoutes.TryGetValue(target,out route)){
-            if(!FinishFew || remaining!=2)return;
-            target=Array.LastIndexOf(gems,true);
-            if(!finishRoutes.TryGetValue(target,out route))return;
+        if(remaining>FinishLimit)Array.Clear(routeAttempts,0,routeAttempts.Length);
+        if(remaining<1 || remaining>FinishLimit || Math.Abs(x-160)>8 || Math.Abs(y-187)>8)return;
+        int target=-1;
+        for(int i=0;i<150;i++){
+            if(!gems[i] || !finishRoutes.ContainsKey(i))continue;
+            if(routeAttempts[i]>=2)continue;
+            // Prefer a route leading through more than one gem in a column.
+            if(target<0 || (i<135 && gems[i+15]))target=i;
         }
-        if(routeTarget!=target){routeTarget=target;routeAttempts=0;}
-        if(routeAttempts>=2)return;
-        routeAttempts++;
+        if(target<0)return;
+        var choices=finishRoutes[target];
+        int[] route=choices[Math.Min(routeAttempts[target],choices.Count-1)];
+        routeAttempts[target]++;
+        sweep=route.Length==5;
         FinishTarget=target;routeColumn=route[1];exitY=25+18*route[2];openingShot=route[3];
         leg=0;routeStarted=now;
     }
+    bool sweep;
     int routeColumn;
     int leg,exitY,openingShot,routeStarted;
     // Follow two vertical segments connected by a short lateral crossing.
@@ -92,13 +113,13 @@ public partial class Digger {
         fire=false;
         int tx=20+20*(FinishTarget%15),ty=25+18*(FinishTarget/15);
         int lane=20+routeColumn*20;
-        if(leg==0 && x>=291)leg=1;
+        if(leg==0 && (sweep || x>=291))leg=1;
         if(leg==1 && y<=exitY+8)leg=2;
-        if(leg==2 && x<=lane+9)leg=3;
+        if(leg==2 && (sweep?x>=lane-9:x<=lane+9))leg=3;
         if(leg==3 && y<=ty+8)leg=4;
-        int d=leg==0?0:leg==2?2:leg==4?(x<tx?0:2):1;
+        int d=leg==0?0:leg==2?(sweep?0:2):leg==4?(x<tx?0:2):1;
         if(leg==4 && Math.Abs(x-tx)<8)d=1;
-        if(ready && d==1 && moving==1 && heading==1 && y<=openingShot && CanShoot())fire=true;
+        if(ready && (d==1 || (sweep && d==0)) && moving==d && heading==d && y<=openingShot && CanShoot())fire=true;
         reason="route_"+leg;
         return d;
     }

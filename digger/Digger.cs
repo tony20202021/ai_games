@@ -47,7 +47,8 @@ public partial class Digger {
         return false;
     }
     public static bool RecordDecisions;
-    public static bool SaveBoards,SaveEndings,LaneTest,BendTest,ShotTest,WideSearch;
+    public static int SearchTarget=-1;
+    public static bool SaveBoards,SaveEndings,LaneTest,BendTest,ShotTest,WideSearch,SweepSearch;
     public static string LoadBoard;
     public static Action<Digger,int,bool,int> Examine;
     string folder;
@@ -62,13 +63,16 @@ public partial class Digger {
         if(held!=0)Core.Press(held,false);
         held=key;if(key!=0)Core.Press(key,true);
     }
-    public static int CountGems(string file){
+    public static int CountGems(string file){return GemCells(file).Length;}
+    public static int[] GemCells(string file){
         var bot=new Digger();
         using(var b=new System.Drawing.Bitmap(file)){
             if(b.Width!=640 || b.Height!=400)throw new InvalidDataException("Expected 640x400 observation");
             for(int j=0;j<400;j+=2)for(int i=0;i<640;i+=2)bot.pixels[j*640+i]=b.GetPixel(i,j).ToArgb();
         }
-        bot.Read();return bot.remaining;
+        bot.Read();var cells=new List<int>();
+        for(int i=0;i<150;i++)if(bot.gems[i])cells.Add(i);
+        return cells.ToArray();
     }
     public void Read(){
         for(int j=0;j<200;j++)for(int i=0;i<320;i++){
@@ -223,11 +227,12 @@ public partial class Digger {
     }
     int Play(int frames,int[] weights,int trial){
         Array.Clear(fallingUntil,0,fallingUntil.Length);
-        routeAttempts=0;routeTarget=-1;leg=0;routeStarted=RouteSearch?0:-1000;followUntil=adviceUntil=escapeUntil=0;escapeDir=moving=-1;seenAt=-100;
+        Array.Clear(routeAttempts,0,routeAttempts.Length);leg=0;routeStarted=RouteSearch?0:-1000;followUntil=adviceUntil=escapeUntil=0;escapeDir=moving=-1;seenAt=-100;
         memory=layered && weights.Length==8?new RouteMemory():null;
         plan=new Plan();ignoreBag=-1;retryAfter=0;
         w=weights;goal=-1;heading=0;missing=dead=blocked=0;
         int min=150,first=-1,shots=0,fireWait=0,decisions=0,prev=150,older=150;
+        routeBoard=RouteRows==null;
         int confirmed=-1,lastReading=-1,board=0,previousGems=-1;
         var endings=new HashSet<string>();
         x=y=-1;
@@ -244,7 +249,7 @@ public partial class Digger {
                     if(menu!=lastMenu){
                         if(lastMenu!=""){
                             Hold(0);goal=-1;plan=new Plan();fireWait=missing=blocked=0;
-                            escapeUntil=adviceUntil=0;heading=0;seenAt=-100;
+                            routeBoard=RouteRows==null;previousGems=-1;routeStarted=-1000;escapeUntil=adviceUntil=0;heading=0;seenAt=-100;
                             if(memory!=null)memory=new RouteMemory();
                         }
                         if(view==null && menu!="")Core.Save(Path.Combine(folder,menu+"-"+t+".png"));
@@ -264,13 +269,15 @@ public partial class Digger {
                 bool shoot=false;
                 if(x>=0){
                     int absent=missing;
-                    if(SaveBoards && held==0 && remaining>=10 && Math.Abs(x-160)<=6 && Math.Abs(y-187)<=5 &&
-                       (previousGems<0 || (absent>=10 && remaining>previousGems+8))){
+                    bool boardStart=held==0 && remaining>=10 && Math.Abs(x-160)<=6 && Math.Abs(y-187)<=5 &&
+                       (previousGems<0 || (absent>=10 && remaining>previousGems+8));
+                    if(boardStart){routeBoard=MatchRouteBoard();routeStarted=-1000;}
+                    if(SaveBoards && boardStart){
                         string path=Path.Combine(folder,"board-"+(++board)+".gz");
                         Core.SavePractice(path);
                         File.AppendAllText(Path.Combine(folder,"starts.csv"),string.Join(",",board,t,x,y,remaining,Points())+Environment.NewLine);
                     }
-                    if(SaveEndings && held==0 && absent>=10 && remaining>=1 && remaining<=3 &&
+                    if(SaveEndings && held==0 && absent>=10 && remaining>=1 && remaining<=5 &&
                        Math.Abs(x-160)<=6 && Math.Abs(y-187)<=5 && reading>=0){
                         var cells=new List<int>();
                         for(int g=0;g<150;g++)if(gems[g])cells.Add(g);
@@ -301,8 +308,8 @@ public partial class Digger {
                         heading=Tactics(here,t,axis<=4 || blocked>=4,out shoot);
                         if(RiskEstimate!=null)heading=Advise(here,t,heading,shoot);
                         if(SafeDescent)heading=CheckDescent(here,t,heading);
-                        if(finishRoutes.Count>0 && (t==0 || absent>=10))ArmFinish(t);
-                        if((RouteSearch || finishRoutes.Count>0) && (remaining==1 || (FinishFew && remaining==2)) && gems[FinishTarget]){
+                        if(routeBoard && finishRoutes.Count>0 && (t==0 || absent>=10))ArmFinish(t);
+                        if((RouteSearch || (routeBoard && finishRoutes.Count>0)) && remaining<=FinishLimit && gems[FinishTarget]){
                             if(RouteSearch && absent>=10){leg=0;routeStarted=t;}
                             if(!RouteSearch && (blocked>=6 || FallCost(here)>0))routeStarted=-1000;
                             if(t-routeStarted<270 && blocked<6){
@@ -372,8 +379,12 @@ public partial class Digger {
                 }
             }
             if(LaneTest){
-                if(bot.remaining!=1)throw new InvalidDataException("Expected a single final gem");
-                FinishTarget=Array.IndexOf(bot.gems,true);
+                int initialCount=bot.remaining;
+                if(initialCount!=1 && (!RouteSearch || SearchTarget<0 || initialCount>5))
+                    throw new InvalidDataException("Provide SearchTarget for a group of up to five gems");
+                FinishTarget=SearchTarget>=0?SearchTarget:Array.IndexOf(bot.gems,true);
+                if(FinishTarget<0 || !bot.gems[FinishTarget])throw new InvalidDataException("Missing search target");
+                if(initialCount>1)FinishCluster=true;
                 if(FinishTarget%15<7 || FinishTarget/15>=8)throw new InvalidDataException("Expected a gem in the upper right");
                 // Keep the exact validated image synchronized with the
                 // emulator snapshot. RestoreDecision does not advance it.
@@ -395,26 +406,26 @@ public partial class Digger {
                     var routes=new List<int>();
                     foreach(int h in new[]{183,159,135})
                         for(int row=8;row>=FinishTarget/15+2;row--)
-                            for(int col=WideSearch?7:11;col<=(WideSearch?10:14);col++)routes.Add(h*150+row*15+col);
+                            for(int col=SweepSearch?9:WideSearch?7:11;col<=(SweepSearch?12:WideSearch?10:14);col++)routes.Add(h*150+row*15+col);
                     columns=routes.ToArray();
                 }
                 string result=Path.Combine(folder,"lanes.csv");
-                File.WriteAllText(result,"trial,column,points,bend,follow,shotY"+Environment.NewLine);
+                File.WriteAllText(result,"trial,column,points,bend,follow,shotY,sweep,target,initialGems"+Environment.NewLine);
                 for(int trial=0;trial<2*columns.Length;trial++){
                     Core.RestoreDecision();Array.Copy(initial,bot.pixels,initial.Length);bot.Read();
-                    if(bot.remaining!=1 || !bot.gems[FinishTarget] || Math.Abs(bot.x-160)>8 || Math.Abs(bot.y-187)>8)
+                    if(bot.remaining!=initialCount || !bot.gems[FinishTarget] || Math.Abs(bot.x-160)>8 || Math.Abs(bot.y-187)>8)
                         throw new InvalidDataException("Mismatched lane start "+trial);
                     FinishColumn=columns[trial<columns.Length?trial:columns.Length*2-1-trial];
                     if(ShotTest){FollowShot=FinishColumn/100;FinishColumn=FinishColumn%100-1;}
                     if(BendTest){FinishBend=FinishColumn/15;FinishColumn%=15;}
                     if(RouteSearch){
-                        bot.openingShot=FinishColumn/150;
+                        bot.sweep=SweepSearch;bot.openingShot=FinishColumn/150;
                         FinishBend=(FinishColumn%150)/15;
                         bot.exitY=25+18*FinishBend;
                         bot.routeColumn=FinishColumn%15;FinishColumn=-1;
                     }
                     int points=bot.Play(frames,best,trial);
-                    File.AppendAllText(result,string.Join(",",trial,RouteSearch?bot.routeColumn:FinishColumn,points,FinishBend,FollowShot,bot.openingShot)+Environment.NewLine);
+                    File.AppendAllText(result,string.Join(",",trial,RouteSearch?bot.routeColumn:FinishColumn,points,FinishBend,FollowShot,bot.openingShot,bot.sweep?1:0,FinishTarget,initialCount)+Environment.NewLine);
                 }
                 return;
             }

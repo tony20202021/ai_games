@@ -10,18 +10,19 @@ $report=foreach($name in $Runs.Split(',')){
     if(($timed -and $entries.Count -ne 88) -or ($search -and $entries.Count -notin 24,48,72,96,120,144,168) -or ($bent -and !$search -and $entries.Count -notin 10,20,30,40,50) -or (!$timed -and !$bent -and $entries.Count -ne 18)){throw "Incomplete lane test $name"}
     for($i=0;$i -lt $entries.Count;$i++){
         $mirror=$entries[$entries.Count-1-$i]
-        if([int]$entries[$i].trial -ne $i -or $mirror.column -ne $entries[$i].column -or $mirror.bend -ne $entries[$i].bend -or $mirror.follow -ne $entries[$i].follow -or $mirror.shotY -ne $entries[$i].shotY){
+        if([int]$entries[$i].trial -ne $i -or $mirror.column -ne $entries[$i].column -or $mirror.bend -ne $entries[$i].bend -or $mirror.follow -ne $entries[$i].follow -or $mirror.shotY -ne $entries[$i].shotY -or $mirror.sweep -ne $entries[$i].sweep){
             throw "Check lane pair $name/$i"
         }
     }
     foreach($row in $entries){
         $trial=[int]$row.trial
+        $expected=if($row.initialGems){[int]$row.initialGems}else{1}
         $start=-1;$next=-1;$respawns=0;$shots=0;$moves=0;$followed=0
         foreach($line in [IO.File]::ReadLines("$folder\trial-$trial.csv")){
             $a=$line.Split(',')
             if($a[0] -eq 'frame' -or $a[1] -eq '-1'){continue}
             if($start -lt 0){
-                if([int]$a[3] -ne 1 -or [Math]::Abs([int]$a[1]-160) -gt 8 -or [Math]::Abs([int]$a[2]-187) -gt 8){throw "Unexpected start $name/$trial"}
+                if([int]$a[3] -ne $expected -or [Math]::Abs([int]$a[1]-160) -gt 8 -or [Math]::Abs([int]$a[2]-187) -gt 8){throw "Unexpected start $name/$trial"}
                 $start=[int]$a[0]
             }
             if([int]$a[3] -ge 10 -and [Math]::Abs([int]$a[1]-160) -le 8 -and [Math]::Abs([int]$a[2]-187) -le 8){$next=[int]$a[0];break}
@@ -31,7 +32,7 @@ $report=foreach($name in $Runs.Split(',')){
             $shots+=[int]$a[7]
         }
         if($start -lt 0){throw "No observations $name/$trial"}
-        [pscustomobject]@{series=$name;trial=$trial;column=$row.column;bend=if($bent){$row.bend}else{-1};first=$start;next=$next;beforeRespawns=$respawns;shots=$shots;laneDecisions=$moves;shotY=$row.shotY;follow=$row.follow;followDecisions=$followed;points=$row.points}
+        [pscustomobject]@{series=$name;trial=$trial;column=$row.column;bend=if($bent){$row.bend}else{-1};first=$start;next=$next;beforeRespawns=$respawns;shots=$shots;laneDecisions=$moves;target=$row.target;initialGems=$expected;shotY=$row.shotY;sweep=[int]$row.sweep;follow=$row.follow;followDecisions=$followed;points=$row.points}
     }
 }
 $report|Export-Csv $OutputFile -NoTypeInformation -Encoding ASCII

@@ -1,5 +1,46 @@
 [CmdletBinding()]
-param([switch]$WideSearch,[switch]$FinishFew,[string]$RouteFile,[switch]$RouteSearch,[switch]$ShotTest,[switch]$BendTest,[ValidateRange(0,14)][int]$FinishColumn,[switch]$LaneTest,[switch]$SaveEndings,[switch]$EarlyCorner,[switch]$SaveBoards,[string]$LoadBoard,[switch]$AimLast,[switch]$FallingPath,[switch]$ContinueCases,[switch]$HoldAdvice,[switch]$SafeDescent,[string]$RiskModel,[ValidateRange(0,1)][double]$RiskThreshold=0.18,[switch]$AutoStart,[ValidateRange(0,200)][int]$Cases=0,[switch]$ShaftOnly,[switch]$GroupEscape,[switch]$EarlyTurns,[switch]$PreciseBags,[switch]$Guard,[switch]$Review,[ValidateRange(0,600)][int]$Delay=0,[switch]$Direct,[switch]$Neural,[switch]$Watch,[ValidateRange(1,1000000)][int]$Frames=2200,[ValidateRange(0,200)][int]$Trials=0,[int]$Seed=391,[string]$Folder,[string]$Policy)
+param(
+    [ValidateRange(0,119)][int]$SearchTarget,
+    [switch]$SweepSearch,
+    [switch]$FinishCluster,
+    [switch]$WideSearch,
+    [switch]$FinishFew,
+    [string]$RouteRows,
+    [string]$RouteFile,
+    [switch]$RouteSearch,
+    [switch]$ShotTest,
+    [switch]$BendTest,
+    [ValidateRange(0,14)][int]$FinishColumn,
+    [switch]$LaneTest,
+    [switch]$SaveEndings,
+    [switch]$EarlyCorner,
+    [switch]$SaveBoards,
+    [string]$LoadBoard,
+    [switch]$AimLast,
+    [switch]$FallingPath,
+    [switch]$ContinueCases,
+    [switch]$HoldAdvice,
+    [switch]$SafeDescent,
+    [string]$RiskModel,
+    [ValidateRange(0,1)][double]$RiskThreshold=0.18,
+    [switch]$AutoStart,
+    [ValidateRange(0,200)][int]$Cases=0,
+    [switch]$ShaftOnly,
+    [switch]$GroupEscape,
+    [switch]$EarlyTurns,
+    [switch]$PreciseBags,
+    [switch]$Guard,
+    [switch]$Review,
+    [ValidateRange(0,600)][int]$Delay=0,
+    [switch]$Direct,
+    [switch]$Neural,
+    [switch]$Watch,
+    [ValidateRange(1,1000000)][int]$Frames=2200,
+    [ValidateRange(0,200)][int]$Trials=0,
+    [int]$Seed=391,
+    [string]$Folder,
+    [string]$Policy
+)
 $ErrorActionPreference='Stop'
 if($Watch -and $Trials){throw 'Choose training or watch mode'}
 $shared="$PSScriptRoot\..\shared"
@@ -23,7 +64,15 @@ if($RiskModel){
 [Digger]::EarlyTurns=[bool]$EarlyTurns
 if(($SaveEndings -or $SaveBoards -or $LoadBoard) -and ($Watch -or $Trials)){throw 'Use practice boards in a single headless run'}
 [Digger]::EarlyCorner=[bool]$EarlyCorner
+if($SweepSearch){
+    if($WideSearch){throw 'Choose a single search direction'}
+    $RouteSearch=$true;[Digger]::SweepSearch=$true
+}
 if($WideSearch){$RouteSearch=$true;[Digger]::WideSearch=$true}
+if($PSBoundParameters.ContainsKey('SearchTarget')){
+    if(!$RouteSearch){throw 'SearchTarget needs RouteSearch'}
+    [Digger]::SearchTarget=$SearchTarget
+}
 if($RouteSearch){
     if($ShotTest -or $BendTest -or $RiskModel){throw 'Use RouteSearch separately'}
     $LaneTest=$true;[Digger]::RouteSearch=$true;[Digger]::EarlyTurns=$true
@@ -32,8 +81,14 @@ if($ShotTest -and $BendTest){throw 'Choose one route experiment'}
 if($ShotTest){$LaneTest=$true;[Digger]::ShotTest=$true}
 if($BendTest){$LaneTest=$true;[Digger]::BendTest=$true}
 if($LaneTest -and (!$LoadBoard -or $Cases -or $Direct -or $SaveEndings -or $SaveBoards)){throw 'Lane test needs a single ending checkpoint'}
-if($FinishFew -and !$RouteFile){throw 'FinishFew requires a route file'}
+[Digger]::FinishCluster=[bool]$FinishCluster
+if(($FinishFew -or $FinishCluster) -and !$RouteFile){throw 'Endgame selection requires a route file'}
 [Digger]::FinishFew=[bool]$FinishFew
+if($RouteRows){
+    $counts=[int[]]$RouteRows.Split(',')
+    if(!$RouteFile -or $counts.Count -ne 10 -or @($counts|Where-Object {$_ -lt 0 -or $_ -gt 15}).Count){throw 'Use a route file and ten row counts'}
+    [Digger]::RouteRows=$counts
+}
 if($RouteFile){
     if($LaneTest -or $Direct){throw 'Use a route file with a layered game'}
     [Digger]::LoadRoutes((Resolve-Path $RouteFile).Path)
