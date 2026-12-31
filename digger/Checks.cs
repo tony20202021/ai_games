@@ -218,6 +218,14 @@ public partial class Digger {
         retry.ArmFinish(900);Check(retry.FinishRoute(true,out fire)==1,"start in center");
         retry.y=151;Check(retry.FinishRoute(true,out fire)==0,"turn right on sweep");
         finishRoutes.Clear();FinishTarget=29;
+        var approach=new Digger{x=260,y=79,remaining=1,w=new[]{60,4,178,8,24,80,244,360}};
+        approach.Select(Aim.Emerald,42,0,"test",100);
+        approach.gems[42]=approach.bags[27]=approach.tunnel[41]=approach.tunnel[43]=true;
+        SideGem=true;
+        Check(approach.SideApproach(42) && approach.PathStep(57,42)!=1,"go around to enter under bag from side");
+        approach.bags[43]=true;
+        Check(!approach.SideApproach(42),"no lateral approach into blocked exit");
+        SideGem=false;
         var layout=new Digger();
         RouteRows=new[]{0,6,6,6,6,6,6,6,10,0};
         for(int j=0;j<10;j++)for(int i=0;i<RouteRows[j];i++)layout.gems[j*15+i]=true;

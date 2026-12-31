@@ -148,6 +148,14 @@ public partial class Digger {
         }
     }
     int FallCost(int cell){return FallingPath && fallingUntil[cell]>pathTime?350:0;}
+    public static bool SideGem;
+    bool SideApproach(int id){
+        if(!SideGem || remaining>2 || id<15 || !gems[id] || !bags[id-15] ||
+           id%15==0 || id%15==14 || FallCost(id)>0)return false;
+        for(int p=id-1;p<=id+1;p+=2)
+            if(!tunnel[p] || bags[p] || bags[p-15] || FallCost(p)>0 || Danger(p)>16)return false;
+        return true;
+    }
     int EnterGem(int here){
         if(moving<0 || !gems[goal] || Crowd(here,2)>0)return -1;
         int a=20+20*(goal%15)-x,b=25+18*(goal/15)-y;
@@ -156,6 +164,7 @@ public partial class Digger {
         // Hold the turn before the next junction, not after passing it.
         if(ahead<1 || ahead>14 || cross<12 || cross>25)return -1;
         int dir=moving%2==0?(b>0?3:1):(a>0?0:2);
+        if(dir==1 && SideApproach(goal))return -1;
         int turn=Next(goal,(dir+2)%4);
         if(turn<0 || FallCost(turn)>0 || FallCost(goal)>0 || bags[turn] || (turn>=15 && bags[turn-15]) || Danger(turn)>15)return -1;
         return dir;
@@ -359,6 +368,8 @@ public partial class Digger {
     }
     int PathStep(int here,int target){
         if(here==target)return heading;
+        bool side=plan.aim==Aim.Emerald && SideApproach(target);
+        if(side)reason="side_gem";
         var cost=new int[150];var first=new int[150];var done=new bool[150];
         for(int i=0;i<150;i++)cost[i]=100000;
         cost[here]=0;
@@ -371,6 +382,7 @@ public partial class Digger {
             for(int d=0;d<4;d++){
                 int b=Next(a,d);
                 if(b<0 || bags[b] || done[b])continue;
+                if(side && b==target && d==1)continue;
                 int v=cost[a]+20+FallCost(b)+(memory==null?0:memory.avoid[b]*w[7]/10)+Danger(b)*w[3]/4+(b>=15 && bags[b-15]?w[6]:0)
                     +(gems[b]?0:3)+(a==here && d!=heading?w[4]/8:0)+(blocked>=5 && a==here && d==heading?140:0);
                 if(v<cost[b]){cost[b]=v;first[b]=a==here?d:first[a];}

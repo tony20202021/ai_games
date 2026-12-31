@@ -1,0 +1,45 @@
+param([Parameter(Mandatory)][string]$Folder)
+$ErrorActionPreference='Stop'
+$root=(Resolve-Path -LiteralPath $Folder).Path
+$shared="$PSScriptRoot\..\shared"
+Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Digger.cs","$PSScriptRoot\Scenes.cs","$PSScriptRoot\Strategy.cs","$shared\ActionValues.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
+$incidents=@(Import-Csv "$root\incidents.csv")
+$games=@(Import-Csv "$root\comparison.csv")
+$boards=@(Import-Csv "$root\boards.csv")
+if($games.Count -ne $boards.Count){throw 'Regenerate boards.csv for the completed comparison'}
+$report=for($i=0;$i -lt $games.Count;$i++){
+    $game=$games[$i];$board=$boards[$i]
+    if($board.delay -ne $game.delay -or $board.variant -ne $game.variant){throw 'Mismatched board report'}
+    $name="$($game.start)-$($game.variant)"
+    $lastCells=[Digger]::GemCells("$root\$name\play-end.png")
+    $lines=[IO.File]::ReadAllLines("$root\$name\play.csv")
+    $starts=@($board.frames.Split('/')|ForEach-Object {[int]$_})
+    $initial=$board.gems.Split('/')
+    # A practice snapshot may already have fewer than ten gems.
+    if([int]$board.boards -eq 0){$starts=@();$initial=@()}
+    if(!$starts.Count -or $starts[0] -gt 0){
+        $starts=@(0)+$starts
+        $initial=@($lines[1].Split(',')[3])+$initial
+    }
+    $deaths=@($incidents|Where-Object run -eq $name)
+    if($deaths.Count -ne @(Import-Csv "$root\$name\play-events.csv").Count){throw "Incomplete death report for $name"}
+    for($j=0;$j -lt $starts.Count;$j++){
+        $begin=$starts[$j];$cleared=($j+1 -lt $starts.Count)
+        $end=if($cleared){$starts[$j+1]}else{[int]$game.frames}
+        $first=-1;$goal=-1;$uses=0;$last=-100;$gems=-1
+        for($t=$begin;$t -lt $end;$t+=3){
+            $a=$lines[1+[int]($t/3)].Split(',')
+            if([int]$a[0] -ne $t){throw "Missing decision in $name at $t"}
+            if($a[10] -notlike 'route_*'){continue}
+            if($first -lt 0){$first=$t;$goal=[int]$a[5];$gems=[int]$a[3]}
+            if($t-$last -gt 60){$uses++}
+            $last=$t
+        }
+        $here=@($deaths|Where-Object {[int]$_.grave -ge $begin -and [int]$_.grave -lt $end})
+        $after=@($here|Where-Object {$first -ge 0 -and [int]$_.grave -ge $first})
+        $visible=if($cleared){''}else{$lastCells -join '-'}
+        [pscustomobject]@{run=$name;delay=$game.delay;stage=$j+1;initial=$initial[$j];start=$begin;duration=$end-$begin;cleared=[int]$cleared;firstRoute=$first;target=$goal;remaining=$gems;attempts=$uses;graves=$here.Count;afterRoute=$after.Count;endVisible=$visible;repeats=@($here|Where-Object {[int]$_.repeatCount -gt 0}).Count}
+    }
+}
+$report|Export-Csv "$root\stages.csv" -NoTypeInformation -Encoding ASCII
+$report|Format-Table -AutoSize

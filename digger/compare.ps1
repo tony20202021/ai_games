@@ -1,5 +1,6 @@
 [CmdletBinding()]
 param(
+    [switch]$SideCandidate,
     [switch]$AvoidRepeatCandidate,
     [switch]$ClusterCandidate,
     [switch]$FewCandidate,
@@ -56,6 +57,7 @@ for($i=0;$i -lt $delays.Count;$i++){
         $options=@('-Folder',$dir,'-Policy',"$root\$name.plan",'-Frames',"$Frames",'-Delay',"$($delays[$i])")
         if($RouteRows -and (($RouteCandidate -and $name -eq "candidate") -or ($RouteBaseline -and $name -eq "rules"))){$options+=@("-RouteRows",$RouteRows)}
         if($RouteBaseline -and $name -eq "rules"){$options+=@("-RouteFile",$RouteBaseline)}
+        if($SideCandidate -and $name -eq "candidate"){$options+="-SideGem"}
         if($AvoidRepeatCandidate -and $name -eq "candidate"){$options+="-AvoidRepeat"}
         if($ClusterCandidate -and ($name -eq "candidate" -or ($RouteBaseline -and $name -eq "rules"))){$options+="-FinishCluster"}
         if($FewCandidate -and $name -eq "candidate"){$options+="-FinishFew"}
