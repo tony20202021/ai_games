@@ -1,0 +1,199 @@
+using System;
+using System.IO;
+
+
+public class Cat {
+    const int Up=273,Right=275,Left=276,Alt=308;
+    readonly int[] pixels=new int[640*400];
+    readonly int[] sums=new int[321*201];
+    FrameWindow view;
+    string folder;
+    int x,y,windows,side;
+    bool stopped;
+    int Color(int a,int b){return pixels[b*640+a]&0xffffff;}
+    public string Observe(int[] frame){
+        if(frame!=pixels)Array.Copy(frame,pixels,pixels.Length);
+        int purple=0,cyan=0,room=0;
+        for(int j=0;j<400;j+=8)for(int i=0;i<640;i+=12){
+            int c=Color(i,j);
+            if(c==0xaa00aa)purple++;
+            if(c==0x00aaaa)cyan++;
+            if(c==0xaa0000 || c==0x00aa00 || c==0xaaaa00)room++;
+        }
+        windows=0;x=y=-1;side=0;
+        bool walls=Color(32,120)==0 && Color(606,120)==0 && Color(600,112)==0;
+        if(walls && purple>1150 && cyan>50)return "fishbowl";
+        if(room>500)return "room";
+        if(cyan>2100)return "aquarium";
+        if(purple>1150 && cyan<650)return "title";
+        if(purple<600 || cyan<500)return "other";
+        for(int row=0;row<3;row++)for(int col=0;col<4;col++){
+            int dark=0;
+            for(int i=54;i<110;i+=6)for(int j=52;j<80;j+=4)
+                if(Color(i+col*160,j+row*64)==0)dark++;
+            if(dark>54)windows|=1<<(row*4+col);
+        }
+        // Integral image of the black silhouette, at native CGA resolution.
+        for(int j=0;j<200;j++){
+            int n=0;
+            for(int i=0;i<320;i++){
+                if(Color(i*2,j*2)==0)n++;
+                int k=j*321+i+1;
+                sums[k+321]=sums[k]+n;
+            }
+        }
+        int best=72;
+        for(int j=0;j<=190;j++)for(int i=0;i<=308;i++){
+            int k=j*321+i;
+            int n=sums[k+3222]-sums[k+3210]-sums[k+12]+sums[k];
+            if(n<=best)continue;
+            int cx=i*2+12,cy=j*2+10;
+            bool hole=false;
+            for(int w=0;w<12;w++)if((windows&(1<<w))!=0 && Math.Abs(cx-80-w%4*160)<44 && Math.Abs(cy-64-w/4*64)<25)hole=true;
+            if(hole)continue;
+            best=n;x=cx;y=cy;
+        }
+        if(y>=350 && (x<46 || x>594))side=x<320?1:-1;
+        return "street";
+    }
+    void Step(int frames,params int[] keys){
+        foreach(int key in keys)Core.Press(key,true);
+        if(view==null)Core.Tick(frames);
+        else for(int i=0;i<frames && !stopped;i++){
+            Core.Run();Core.Copy(pixels);stopped=!view.Present(pixels);
+        }
+        foreach(int key in keys)Core.Press(key,false);
+        Core.Copy(pixels);
+    }
+    void Save(string name){Core.Save(Path.Combine(folder,name+".png"));}
+    void Train(int trials){
+        Core.Snapshot();
+        int[] walks={0,14,17,20,17},jumps={0,90,100,110,125};
+        int[] scores=new int[walks.Length];
+        using(var log=new StreamWriter(Path.Combine(folder,"search.csv"))){
+            log.AutoFlush=true;
+            log.WriteLine("trial,walk,jump,side,height,room,score");
+            for(int t=0;t<trials;t++){
+                Core.Restore();Step(9+17*t);Step(5,32);Step(60);
+                if(Observe(pixels)!="street")throw new Exception("Street not found");
+                int dir=side<0?Left:Right;
+                Save("start-"+t);Core.CaptureDecision();
+                for(int a=0;a<walks.Length;a++){
+                    Core.RestoreDecision();
+                    int height=0,inside=0;
+                    long start=Core.Frames;
+                    if(walks[a]>0)Step(walks[a],dir);
+                    if(jumps[a]>0)Step(jumps[a],Up);
+                    while(Core.Frames-start<520){
+                        int elapsed=(int)(Core.Frames-start);
+                        if(elapsed<310)Step(12,dir,Up);else Step(12,Up);
+                        string scene=Observe(pixels);
+                        if(scene=="street" && y>=0 && 380-y>height){
+                            height=380-y;
+                            if(height>=200 && height<240)Save("climb-"+t+"-"+a);
+                        }
+                        inside=scene=="room" || scene=="fishbowl" || scene=="aquarium"?inside+1:0;
+                        if(inside>=4){Save("room-"+t+"-"+a);break;}
+                    }
+                    int score=(inside>=4?1000:0)+Math.Min(250,height);
+                    scores[a]+=score;
+                    log.WriteLine(string.Join(",",t,walks[a],jumps[a],dir,height,inside>=4,score));
+                }
+            }
+        }
+        int best=Array.IndexOf(scores,Max(scores));
+        File.WriteAllText(Path.Combine(folder,"opening.txt"),walks[best]+","+jumps[best]+Environment.NewLine);
+    }
+    static int Max(int[] a){int n=0;foreach(int v in a)n=Math.Max(n,v);return n;}
+    int[] AimAtWindow(int fallback){
+        if(windows==0 || x<0 || y>235)return new[]{fallback,Up};
+        int best=int.MaxValue,dx=0;
+        for(int w=0;w<12;w++)if((windows&(1<<w))!=0){
+            int offset=80+160*(w%4)-x,dy=64+64*(w/4)-y;
+            int distance=Math.Abs(offset)+Math.Abs(dy)+(dy>36?110:0);
+            if(distance<best){best=distance;dx=offset;}
+        }
+        if(Math.Abs(dx)<24)return new[]{Up};
+        return new[]{dx>0?Right:Left,Up};
+    }
+    int[] Swim(int t){
+        int count=0,sx=0,sy=0;
+        // The cat is the only tall black sprite in the tank.
+        for(int j=4;j<392;j+=2)for(int i=4;i<636;i+=2)
+            if(Color(i,j)==0 && Color(i,j+4)==0 && Color(i+2,j+2)==0){
+                count++;sx+=i;sy+=j;
+            }
+        if(count==0)return new[]{Up};
+        x=sx/count;y=sy/count;
+        if(t%250>185 && y>20)return new[]{Up};
+        int tx=320,ty=0,best=int.MaxValue;
+        for(int j=26;j<396;j+=4)for(int i=0;i<636;i+=4)
+            if(Color(i,j)==0xaa00aa && Color(i+2,j)==0xaa00aa){
+                int distance=Math.Abs(i-x)+Math.Abs(j-y);
+                if(distance<best){best=distance;tx=i;ty=j;}
+            }
+        if(Math.Abs(x-tx)<12)return new[]{ty>y?274:Up};
+        return new[]{tx>x?Right:Left,ty>y?274:Up};
+    }
+    void Play(int frames,string model){
+        int walk=17,jump=100;
+        if(File.Exists(model)){
+            string[] values=File.ReadAllText(model).Trim().Split(',');
+            walk=int.Parse(values[0]);jump=int.Parse(values[1]);
+            if(walk<0 || walk>120 || jump<0 || jump>240)throw new FormatException("Invalid opening");
+        }
+        Step(60);Step(5,32);Step(60);
+        long start=Core.Frames,phase=start;
+        int[] walks={walk,17,14,17},jumps={jump,100,90,125};
+        int dir=Right;string last="";int rooms=0,stuck=0,attempt=0;
+        using(var log=new StreamWriter(Path.Combine(folder,"play.csv"))){
+            log.WriteLine("frame,scene,x,y,windows,keys");
+            while(!stopped && (view!=null || Core.Frames-start<frames)){
+                string scene=Observe(pixels);
+                int t=(int)(Core.Frames-phase);
+                if(scene!=last){
+                    if(scene=="street"){dir=side<0?Left:Right;phase=Core.Frames;t=0;}
+                    if(scene=="room" || scene=="fishbowl" || scene=="aquarium"){rooms++;phase=Core.Frames;t=0;}
+                    last=scene;
+                }
+                int[] keys=new int[0];int ticks=6;
+                if(scene=="street"){
+                    if(t>310 && side!=0){dir=side>0?Right:Left;t=0;phase=Core.Frames;}
+                    if(y>300 && t>520)stuck++;else stuck=0;
+                    if(stuck>=8){dir=x>320?Left:Right;t=0;phase=Core.Frames;stuck=0;}
+                    if(t==0){
+                        int slot=attempt++%walks.Length;
+                        walk=walks[slot];jump=jumps[slot];
+                    }
+                    if(t<walk){keys=new[]{dir};ticks=walk-t;}
+                    else if(t<walk+jump){keys=new[]{Up};ticks=walk+jump-t;}
+                    else if(t<310){keys=new[]{dir,Up};ticks=12;}
+                    else if(t<520){keys=windows!=0 && y>=0 && y<210?AimAtWindow(dir):new[]{Up};ticks=12;}
+                    else keys=AimAtWindow((t/150)%2==0?Left:Right);
+                }else if(scene=="room")keys=new[]{(t/110)%2==0?Left:Right,Up,Alt};
+                else if(scene=="fishbowl")keys=t<70?new[]{274}:new[]{(t/90)%2==0?Right:Left,Up};
+                else if(scene=="aquarium")keys=Swim(t);
+                else if(scene=="title" && t>300){
+                    Step(5,32);Step(35);Step(5,110);Step(35);Step(5,107);Step(60);Step(5,32);Step(60);
+                    phase=Core.Frames;last="";continue;
+                }
+                log.WriteLine(string.Join(",",Core.Frames-start,scene,x,y,windows,string.Join("+",keys)));
+                if(view==null && t==0 && scene!="other")Save(scene+"-"+(Core.Frames-start));
+                Step(ticks,keys);
+            }
+        }
+        Save("end");Console.WriteLine("Room transitions: "+rooms);
+    }
+    public static void Run(string local,string folder,bool watch,bool train,int trials,int frames,string model){
+        var bot=new Cat{folder=folder};
+        Core.Start(local,"CAT.EXE",3000);
+        try{
+            using(bot.view=watch?new FrameWindow("Alley Cat | AI Games | Kitten"):null){
+                bot.Step(300);if(bot.stopped)return;
+                bot.Step(5,32);bot.Step(35);bot.Step(5,110);bot.Step(35);bot.Step(5,107);
+                if(bot.stopped)return;
+                if(train)bot.Train(trials);else bot.Play(frames,model);
+            }
+        }finally{Core.Close();}
+    }
+}

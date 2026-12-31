@@ -1,0 +1,4 @@
+@echo off
+setlocal
+powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File "%~dp0run.ps1" -Watch %*
+if errorlevel 1 pause
