@@ -92,7 +92,7 @@ public static partial class FastRunner {
         t.Round=round;
         return t;
     }
-    public static void Batch(string local,string folder,string weights,string shots,string mode,int episodes,int seconds,int seed,int step,string opener=null,string reference=null,int board=2,int train=0,int[] aims=null,int contacts=0){
+    public static void Batch(string local,string folder,string weights,string shots,string mode,int episodes,int seconds,int seed,int step,string opener=null,string reference=null,int board=2,int train=0,int[] aims=null,int contacts=0,bool finishThird=false){
         CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
         Core.Start(local);
         try{
@@ -104,7 +104,7 @@ public static partial class FastRunner {
             if(!String.IsNullOrEmpty(opener)){
                 ReachRound(folder,weights,opener,board);
                 if(contacts!=0){
-                    Contacts(folder,weights,reference,Math.Max(0,contacts),episodes,seconds,seed,step,csv);
+                    Contacts(folder,weights,reference,Math.Max(0,contacts),episodes,seconds,seed,step,csv,finishThird);
                     return;
                 }
                 if(aims!=null && aims.Length>0){
@@ -136,7 +136,7 @@ public static partial class FastRunner {
             }
         }finally{Core.Close();}
     }
-    static int Play(string folder,string weights,string shots,string mode,int episode,int seconds,int seed,int step,string csv,int board=1,int aim=0,Decision fork=null,int force=-1){
+    static int Play(string folder,string weights,string shots,string mode,int episode,int seconds,int seed,int step,string csv,int board=1,int aim=0,Decision fork=null,int force=-1,bool finishThird=false){
         bool learn=mode=="Learn"||mode=="FineTune", strategy=mode=="Strategy"||mode=="TrainStrategy";
         var policy=new Policy();policy.Load(weights);
         var shot=strategy?new ShotPolicy(shots,mode=="TrainStrategy",seed):null;
@@ -164,6 +164,13 @@ public static partial class FastRunner {
                 updates++;
                 int loss=Math.Max(0,lives-t.Reserves);
                 int r=t.Removed-removed-loss*5+(t.NextRound?10:0);
+                // Reward completion through either the gate or clearing all breakable bricks.
+                if(finishThird){
+                    r=-10*loss;
+                    if(t.NextRound)r+=50+(int)Math.Round(20*(1.0-ms/(seconds*1000.0)));
+                    else if(t.Reserves==0 || ms>=seconds*1000 || t.Title)
+                        r+=Math.Max(0,fork.View.Bricks-t.Bricks)/2;
+                }
                 removed=t.Removed;lives=t.Reserves;lost+=loss;reward+=r;
                 if(learn)policy.Reward(r);
                 int action=learn?policy.Sample(t.X,t.Y,t.VX,t.VY,t.Paddle,ms):policy.Choose(t.X,t.Y,t.VX,t.VY,t.Paddle);
@@ -191,7 +198,7 @@ public static partial class FastRunner {
                 log.WriteLine(string.Join(",",ms,t.X,t.Y,(int)t.VX,(int)t.VY,t.Paddle,t.Target,next,t.Hits,
                     t.Bricks,lives,r,t.Item,t.ItemX,t.ItemY,t.Balls,t.ExitOpen?1:0,pressed?1:0,action==next?0:1,
                     t.Width,t.Laser?1:0,t.Attached?1:0,t.Aim,t.Round,removed));
-                if(lives==0)break;
+                if(lives==0 || (finishThird && (t.NextRound || t.Title)))break;
             }
         }
         if(capture)throw new Exception("No shot decision within the opening window");

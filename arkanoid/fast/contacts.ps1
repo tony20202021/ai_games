@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Folder,[int]$Train=8,[int]$Tests=12)
+param([Parameter(Mandatory)][string]$Folder,[int]$Train=8,[int]$Tests=12,[int]$FinishSeconds=0)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path $Folder).Path
 $rows=@(Import-Csv "$root\contacts.csv")
@@ -18,6 +18,17 @@ $pairs=for ($i=0;$i -lt $groups.Count;$i++){
         $frames=Import-Csv "$root\$id-tracking.csv"
         $start=$frames[0]
         if ($frames.Count -ne [int]$result.Updates -or ($frames | Measure-Object reward -Sum).Sum -ne [int]$row.Reward) {throw "Reward mismatch $id"}
+        if ($FinishSeconds) {
+            $last=$frames[-1]
+            $elapsed=[int]$last.ms
+            $cleared=$last.round -eq '4'
+            if ($start.round -ne '3' -or $last.round -ne $result.Round -or $elapsed -gt $FinishSeconds*1000+60) {throw "Invalid duration or board $id"}
+            if ($cleared -and $frames[-2].round -ne '3') {throw "Continued past transition $id"}
+            $expected=-10*[int]$result.Lost
+            if ($cleared) {$expected+=50+[Math]::Round(20*(1-$elapsed/($FinishSeconds*1000.0)))}
+            else {$expected+=[Math]::Floor([Math]::Max(0,([int]$start.bricks-[int]$last.bricks))/2)}
+            if ([int]$result.Reward -ne $expected) {throw "Completion reward mismatch $id"}
+        }
         if ($shot.ms -ne '0' -or $shot.offset -ne $row.Offset -or $shot.layout -ne $row.Layout -or
             $result.Reward -ne $row.Reward -or $result.Seed -ne $row.Seed -or $start.reward -ne '0' -or
             $start.x -ne $row.X -or $start.y -ne $row.Y -or $start.paddle -ne $row.Paddle -or $start.target -ne $row.Target) {throw "Invalid branch $id"}
@@ -29,10 +40,14 @@ $pairs=for ($i=0;$i -lt $groups.Count;$i++){
     $a=$g | Where-Object Phase -eq reference
     $b=$g | Where-Object Phase -eq candidate
     if (!$a -or !$b -or $g.Count -ne 2 -or (($a.Offset -eq $b.Offset) -ne ($a.Episode -eq $b.Episode))) {throw 'Invalid test pair'}
+    $old=$games[([int]$a.Episode-1)]
+    $new=$games[([int]$b.Episode-1)]
     [pscustomobject]@{
         Seed=$a.Seed; OldOffset=$a.Offset; NewOffset=$b.Offset
         Old=[int]$a.Reward; New=[int]$b.Reward; Delta=[int]$b.Reward-[int]$a.Reward
-        OldLost=$games[([int]$a.Episode-1)].Lost; NewLost=$games[([int]$b.Episode-1)].Lost
+        OldLost=$old.Lost; NewLost=$new.Lost
+        OldRound=$old.Round; NewRound=$new.Round
+        OldSeconds=$old.Seconds; NewSeconds=$new.Seconds
     }
 }
 $pairs | Export-Csv "$root\paired.csv" -NoTypeInformation -Encoding UTF8

@@ -154,3 +154,27 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File fast\test.ps1
 В [учебной серии](results/contacts/contactA/contacts.csv) лучший средний результат у смещения +5 (25,75 награды), у −5 среднее 17,75. Проверка contacts.ps1 сверяет начальную позицию, карту, смещение и награду с журналами отдельных прогонов.
 
 На [12 контрольных задержках](results/contacts/contactA/paired.csv) новая стратегия выбила 266 кирпичей против 193. На [другом снимке](results/contacts/contactB/paired.csv) получено 184 против 135. За 24 пары было 15 побед, 6 поражений и 3 ничьи. Потерь жизней и переходов раунда в контроле не было. Поэтому Reward равен числу выбитых кирпичей с момента решения. Removed в scores.csv включает также кирпичи, выбитые до решения. В 23 случаях из 24 модель выбрала +5, один раз +15. Исходная стратегия всегда выбирала −5. Серия показывает преимущество на коротком отрезке третьего раунда. Влияние на прохождение всего уровня и видимую игру пока неизвестно.
+
+## 10. Дообучение на прохождение третьего раунда
+
+В режиме -FinishThird каждый прогон заканчивается при переходе в четвёртый раунд, исчерпании запаса жизней, возврате на заставку или по лимиту учебного времени. Лимит отсчитывается от первого решения об ударе. На видимую партию он не влияет.
+
+За переход начисляется 50 баллов и до 20 дополнительных баллов пропорционально оставшемуся времени. Проход через боковой выход тоже считается успехом. При незавершённом раунде бот получает один балл за каждые два выбитых с момента решения кирпича. Каждая потеря жизни вычитает 10 баллов. Эта шкала отличается от награды за короткие прогоны из раздела 9.
+
+```powershell
+$base = 'results\contacts\contactA\contact.bin'
+.\fast\run.ps1 -CompareThird -Mode Strategy -FinishThird -ContactModel $base -Seconds 90 -Episodes 6 -Seed 8 -Folder runs\longA
+.\fast\run.ps1 -CompareThird -Mode Strategy -FinishThird -ContactModel $base -Seconds 90 -Episodes 6 -Seed 14 -Folder runs\longB
+.\fast\run.ps1 -CompareThird -Mode Strategy -FinishThird -ContactModel $base -Seconds 90 -ContactTraining 3 -Episodes 4 -Seed 1 -Folder runs\longTrain
+.\fast\contacts.ps1 runs\longA -Train 0 -Tests 6 -FinishSeconds 90
+.\fast\contacts.ps1 runs\longB -Train 0 -Tests 6 -FinishSeconds 90
+.\fast\contacts.ps1 runs\longTrain -Train 3 -Tests 4 -FinishSeconds 90
+```
+
+Совместное указание -ContactModel и -ContactTraining продолжает обучение с копии файла. Веса исходной модели сохраняются. В longA и longB проверяется модель из раздела 9, в longTrain она дообучается на трёх ситуациях с пятью вариантами удара в каждой. Во всех трёх сериях соперником служит исходная стратегия из results/curriculum/candidate.bin. Номера подач и снимки разных серий отличаются.
+
+В [серии A](results/finish/longA/paired.csv) модель коротких прогонов прошла раунд 4 раза против 6 у исходной стратегии, в [серии B](results/finish/longB/paired.csv) 6 против 4. Суммарно обе прошли раунд в 10 из 12 попыток без потерь жизней. В [четырёх контрольных парах после дообучения](results/finish/longTrain/paired.csv) обе стратегии прошли раунд трижды. Веса изменились, однако [проверка выбора удара](results/finish/recheck.csv) показала те же решения на всех 36 записях предыдущих проверок. Рабочая модель осталась прежней.
+
+```powershell
+.\fast\recheck.ps1 results\finish\longTrain\contact.bin @('results\finish\longA','results\finish\longB','results\contacts\contactA','results\contacts\contactB')
+```

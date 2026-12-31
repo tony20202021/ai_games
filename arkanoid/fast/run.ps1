@@ -4,7 +4,7 @@ param(
     [ValidateRange(0,2000000000)][int]$Seed=1,
     [ValidateRange(1,4)][int]$Step=2,
     [ValidateSet('Learn','FineTune','Evaluate','Strategy','TrainStrategy')][string]$Mode='Evaluate',
-    [ValidateRange(0,19)][int]$ContactTraining=0,[string]$ContactModel,
+    [ValidateRange(0,19)][int]$ContactTraining=0,[string]$ContactModel,[switch]$FinishThird,
     [string]$ServeTargets,
     [switch]$ColdStart,[switch]$CompareThird,[ValidateRange(0,1000)][int]$Train=0,
     [switch]$CompareStairs,[string]$ModelPath,[string]$ShotWeights,[string]$Folder
@@ -15,7 +15,7 @@ if ($ColdStart -and (!$Train -or $ShotWeights)) {throw "Use -ColdStart with -Tra
 if ($CompareThird -and $CompareStairs) {throw "Select one board"}
 if ($Train -and (!$CompareThird -or $Episodes+$Train -gt 32)) {throw "Use -CompareThird and at most 32 total starts"}
 if (($CompareThird -or $CompareStairs) -and $Mode -ne "Strategy") {throw "Use board comparisons with -Mode Strategy"}
-if ($ContactModel -and $ContactTraining) {throw 'Use either -ContactModel or -ContactTraining'}
+if ($FinishThird -and !$ContactModel -and !$ContactTraining) {throw 'Use -FinishThird with contact trials'}
 if (($ContactTraining -or $ContactModel) -and (!$CompareThird -or $Train -or $ShotWeights -or $ServeTargets -or $ContactTraining+$Episodes -gt 20)) {throw 'Use -CompareThird with at most 20 combined contact training and evaluation starts'}
 $aims=$null
 if ($ServeTargets) {
@@ -65,5 +65,5 @@ if ($CompareStairs -or $CompareThird) {
     $opener="$root\results\curriculum\candidate.bin"
     $refModel=$opener
 }
-if ($ContactModel) {$contactMode=-1} else {$contactMode=$ContactTraining}
-[FastRunner]::Batch($local,$folder,"$folder\weights.bin","$folder\shots.bin",$Mode,$Episodes,$Seconds,$Seed,$Step,$opener,$refModel,$board,$Train,$aims,$contactMode)
+if ($ContactModel -and !$ContactTraining) {$contactMode=-1} else {$contactMode=$ContactTraining}
+[FastRunner]::Batch($local,$folder,"$folder\weights.bin","$folder\shots.bin",$Mode,$Episodes,$Seconds,$Seed,$Step,$opener,$refModel,$board,$Train,$aims,$contactMode,$FinishThird.IsPresent)
