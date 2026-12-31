@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 public partial class Cat {
-    public static string WindowModel;
+    public static string WindowModel,Challenger;
     WindowNet neural;
     static bool IsRoom(string scene){
         return scene=="room" || scene=="dogs" || scene=="bird" || scene=="shelf" || scene=="cheese" ||
@@ -68,6 +68,8 @@ public partial class Cat {
         if(!valid)throw new InvalidDataException("Expected street");
         var examples=jumps;
         var model=neural;
+        WindowNet secondModel=null;
+        if(Challenger!=null){secondModel=new WindowNet();secondModel.Load(Challenger);}
         var rng=new Random(seed);
         int best=0;
         using(var log=new StreamWriter(Path.Combine(folder,"windows.csv"))){
@@ -81,7 +83,13 @@ public partial class Cat {
                 int inside=0,t=0,menu=0;
                 jumpUntil=descendUntil=0;
                 x=originX;y=originY;windows=targets;
-                if(model!=null)neural=trial%2==1?model:null;
+                int label=trial;
+                if(secondModel!=null){
+                    // Reverse the running order on alternate pairs, retaining even/odd labels.
+                    if(trial/2%2==1 && (rounds==0 || trial%2==1 || trial+1<rounds))label=trial^1;
+                    neural=label%2==1?secondModel:model;
+                }
+                else if(model!=null)neural=trial%2==1?model:null;
                 else if(examples!=null)jumps=trial%2==1?examples:null;
                 string scene="";
                 for(;t<210;){
@@ -104,7 +112,7 @@ public partial class Cat {
                 if(inside>=4 || (scene=="street" && bot.y>285) || menu>=4)break;
                 }
                 int win=inside>=4?1:0;
-                log.WriteLine(string.Join(",",trial,originX,originY,targets,first,duration,next,win,t,scene));
+                log.WriteLine(string.Join(",",label,originX,originY,targets,first,duration,next,win,t,scene));
                 if(win==1 && (best==0 || t<best)){
                     bot.Save("success");best=t;
                     File.WriteAllText(Path.Combine(folder,"best.txt"),first+","+duration+","+next+Environment.NewLine);

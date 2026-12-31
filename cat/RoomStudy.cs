@@ -108,6 +108,11 @@ public partial class Cat {
             }
             if(current=="shelf" && scene=="shelf"){
                 height=Math.Max(height,ClimbHeight());
+                if(caption=="candidate" && !File.Exists(Path.Combine(folder,"candidate.png"))){
+                    var trace=Path.Combine(folder,"shelf.csv");
+                    if(t==0)File.WriteAllText(trace,"t,x,y,spider,cmd,peak"+Environment.NewLine);
+                    File.AppendAllText(trace,string.Join(",",t+6,climbX,climbY,SpiderX,string.Join("+",cmd),height)+Environment.NewLine);
+                }
                 if((caption=="0" || caption=="candidate") && t%60==0 && t<900 && !File.Exists(Path.Combine(folder,"climb-"+t+".png")))Save("climb-"+t);
                 int left=0;
                 for(int i=400;i<=528;i+=64){
@@ -182,6 +187,7 @@ public partial class Cat {
                     for(int i=0;rounds==0 || i<rounds;i++){
                         if(File.Exists(Path.Combine(folder,"STOP")))break;
                         bool baseline=i%2==0;
+                        bot.testTracks=!baseline;
                         string label=baseline?"baseline":"candidate";
                         bot.Attempt(scene,baseline?initial:bot.policies[scene],limit,label,log);
                         bot.Save(label);

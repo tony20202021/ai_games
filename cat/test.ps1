@@ -120,3 +120,10 @@ $net=[WindowNet]::new()
 $net.Load("$PSScriptRoot\results\window-net\windows.net")
 if($net.Evaluate("$PSScriptRoot\results\window-net\test.csv") -ne 'snapshots=46 possible=20 chosen=15 all=55/414'){throw 'Window inference regression'}
 'Window network, floor and lid checks passed'
+$dir="$PSScriptRoot\results\window-net-v2"
+foreach($weights in 'windows','tuned'){
+    $net.Load("$dir\$weights.net")
+    $hits=if($weights -eq 'windows'){21}else{23}
+    if($net.Evaluate("$dir\test.csv") -ne "snapshots=58 possible=27 chosen=$hits all=35/522"){throw "New window model regression $weights"}
+}
+'Expanded window models passed'

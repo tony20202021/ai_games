@@ -1,4 +1,5 @@
-param([switch]$CollectLabels,[string]$Folder="$PSScriptRoot\results\window-net")
+param([switch]$Tune,[switch]$CollectLabels,[switch]$Expanded,[string]$Folder)
+if(!$Folder){$Folder="$PSScriptRoot\results\window-net";if($Expanded){$Folder+="-v2"}}
 $ErrorActionPreference='Stop'
 Add-Type -Path "$PSScriptRoot\..\shared\ActionValues.cs","$PSScriptRoot\WindowNet.cs"
 function Export-WindowLabels([int[]]$Games,[string]$Prefix,[string]$File){
@@ -21,12 +22,26 @@ function Export-WindowLabels([int[]]$Games,[string]$Prefix,[string]$File){
 }
 if($CollectLabels){
     New-Item -ItemType Directory -Force $Folder|Out-Null
-    Export-WindowLabels (27..36) 'training' "$Folder\train.csv"
-    Export-WindowLabels (37..40) 'holdWindows' "$Folder\test.csv"
+    if($Expanded){
+        Export-WindowLabels ((27..36)+(41..50)) 'training' "$Folder\train.csv"
+        Export-WindowLabels (51..56) 'holdWindows' "$Folder\test.csv"
+    }else{
+        Export-WindowLabels (27..36) 'training' "$Folder\train.csv"
+        Export-WindowLabels (37..40) 'holdWindows' "$Folder\test.csv"
+    }
 }
 $ids=@(Import-Csv "$Folder\train.csv"|ForEach-Object {$_.episode})
 if(Import-Csv "$Folder\test.csv"|Where-Object {$ids -contains $_.episode}){throw 'Training and evaluation episodes overlap'}
-[WindowNet]::Train("$Folder\train.csv","$Folder\windows.net")
+$model="$Folder\windows.net"
+if($Tune){
+    $model="$Folder\tuned.net"
+    "selected epochs "+[WindowNet]::SelectEpochs("$Folder\train.csv",$model,"$Folder\folds.csv")
+}else{[WindowNet]::Train("$Folder\train.csv",$model)}
+if($Expanded){
+    $baseNet=[WindowNet]::new()
+    $baseNet.Load("$PSScriptRoot\results\window-net\windows.net")
+    "previous on test "+$baseNet.Evaluate("$Folder\test.csv")
+}
 $net=[WindowNet]::new()
-$net.Load("$Folder\windows.net")
+$net.Load($model)
 foreach($set in 'train','test'){"$set "+$net.Evaluate("$Folder\$set.csv")}

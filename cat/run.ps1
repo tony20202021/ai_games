@@ -1,4 +1,4 @@
-param([switch]$Guide,[switch]$UsePairs,[ValidateRange(0,240)][int]$RoomHold=0,[switch]$AvoidHound,[switch]$Evade,[switch]$TraceBins,[switch]$Dodge,[switch]$ValidateBins,[switch]$Route,[switch]$Landing,[switch]$NeuralWindows,[switch]$UseBins,[ValidateRange(0,180)][int]$EdgeHold=0,[switch]$TestBins,[ValidateRange(0,60)][int]$Tracks=0,[switch]$Maneuvers,[string]$Series,[string]$WindowBatch,[string]$ReplayDive,[switch]$CompareRoom,[ValidateSet("cheese","hearts","bird","shelf","dogs","street","aquarium")][string]$LearnRoom,[ValidateRange(0,10000)][int]$Rounds=6,[int]$Seed=481,[string]$Policies,[string]$Practice,[switch]$Compact,[switch]$Collect,[switch]$Watch,[switch]$Train,[ValidateRange(1,100)][int]$Trials=5,[ValidateRange(1,1000000)][int]$Frames=2400,[string]$Folder,[string]$Model)
+param([string]$CandidateNet,[switch]$Guide,[switch]$UsePairs,[ValidateRange(0,240)][int]$RoomHold=0,[switch]$AvoidHound,[switch]$Evade,[switch]$TraceBins,[switch]$Dodge,[switch]$ValidateBins,[switch]$Route,[switch]$Landing,[switch]$NeuralWindows,[switch]$UseBins,[ValidateRange(0,180)][int]$EdgeHold=0,[switch]$TestBins,[ValidateRange(0,60)][int]$Tracks=0,[switch]$Maneuvers,[string]$Series,[string]$WindowBatch,[string]$ReplayDive,[switch]$CompareRoom,[ValidateSet("cheese","hearts","bird","shelf","dogs","street","aquarium")][string]$LearnRoom,[ValidateRange(0,10000)][int]$Rounds=6,[int]$Seed=481,[string]$Policies,[string]$Practice,[switch]$Compact,[switch]$Collect,[switch]$Watch,[switch]$Train,[ValidateRange(1,100)][int]$Trials=5,[ValidateRange(1,1000000)][int]$Frames=2400,[string]$Folder,[string]$Model)
 $ErrorActionPreference='Stop'
 if($Watch -and $Train){throw 'Use either -Watch or -Train'}
 $shared=Join-Path $PSScriptRoot '..\shared'
@@ -23,6 +23,14 @@ if($Guide){$UsePairs=$true}
 if($ValidateBins){$Route=$true}
 if($Landing -and $Route){throw "Choose one bin experiment"}
 if($NeuralWindows -or ($Watch -and !$PSBoundParameters.ContainsKey("NeuralWindows"))){[Cat]::WindowModel="$PSScriptRoot\results\window-net\windows.net"}
+if($CandidateNet){
+    $candidate=(Resolve-Path -LiteralPath $CandidateNet).Path
+    if($CompareRoom){
+        if(!$WindowBatch -and $LearnRoom -ne "street"){throw "Compare window models with -WindowBatch or -LearnRoom street"}
+        [Cat]::WindowModel="$PSScriptRoot\results\window-net\windows.net"
+        [Cat]::Challenger=$candidate
+    }else{[Cat]::WindowModel=$candidate}
+}
 if($RoomHold -and $Tracks){throw "Select either -Tracks or -RoomHold"}
 [Cat]::RoomHold=$RoomHold
 [Cat]::AvoidHound=[bool]$AvoidHound

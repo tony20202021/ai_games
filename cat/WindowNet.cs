@@ -31,6 +31,7 @@ public sealed class WindowNet {
         return dx<0?Reflect(a):a;
     }
     class Sample {
+        public string episode;
         public int x,y,dx,dy;
         public double[] features,labels;
     }
@@ -41,7 +42,7 @@ public sealed class WindowNet {
             if(line.StartsWith("episode,"))continue;
             var p=line.Split(',');
             if(p.Length!=14 || !ids.Add(p[0]+"/"+p[1]))throw new InvalidDataException(line);
-            var s=new Sample{x=int.Parse(p[2]),y=int.Parse(p[3]),labels=new double[9]};
+            var s=new Sample{episode=p[0],x=int.Parse(p[2]),y=int.Parse(p[3]),labels=new double[9]};
             int mask=int.Parse(p[4]);
             if(mask<=0 || mask>=4096)throw new InvalidDataException(line);
             Target(s.x,s.y,mask,out s.dx,out s.dy);
@@ -56,17 +57,55 @@ public sealed class WindowNet {
         return rows;
     }
     public static void Train(string data,string model){
-        var rows=Read(data);
+        Fit(Read(data),85).net.Save(model,Version);
+    }
+    static WindowNet Fit(List<Sample> rows,int epochs){
         var learner=new WindowNet();
         var rng=new Random(145);
-        for(int epoch=0;epoch<85;epoch++){
+        for(int epoch=0;epoch<epochs;epoch++){
             for(int i=rows.Count-1;i>0;i--){
                 int j=rng.Next(i+1);
                 var temp=rows[i];rows[i]=rows[j];rows[j]=temp;
             }
             foreach(var s in rows)learner.net.Predict(s.features,s.labels,.045/(1+epoch*.02));
         }
-        learner.net.Save(model,Version);
+        return learner;
+    }
+    public static int SelectEpochs(string data,string model,string report){
+        var rows=Read(data);
+        var groups=new SortedDictionary<string,int>(StringComparer.Ordinal);
+        foreach(var s in rows)groups[s.episode]=0;
+        if(groups.Count<5)throw new InvalidDataException("At least five episodes required");
+        int next=0;
+        foreach(var g in new List<string>(groups.Keys))groups[g]=next++%5;
+        int choice=0,best=-1;
+        double bestLoss=double.PositiveInfinity;
+        using(var log=new StreamWriter(report)){
+            log.WriteLine("epochs,held_out,possible,chosen,brier");
+            foreach(int epochs in new[]{15,30,60,85,120,180,240}){
+                int hits=0,possible=0;
+                double loss=0;
+                for(int fold=0;fold<5;fold++){
+                    var subset=rows.FindAll(s=>groups[s.episode]!=fold);
+                    var candidate=Fit(subset,epochs);
+                    foreach(var s in rows)if(groups[s.episode]==fold){
+                        var scores=candidate.net.Predict(s.features);
+                        int top=0;
+                        for(int i=0;i<9;i++){
+                            if(scores[i]>scores[top])top=i;
+                            double delta=scores[i]-s.labels[i];loss+=delta*delta;
+                        }
+                        if(s.labels[top]==1)hits++;
+                        if(Array.IndexOf(s.labels,1.0)>=0)possible++;
+                    }
+                }
+                log.WriteLine(string.Join(",",epochs,rows.Count,possible,hits,
+                    (loss/(9*rows.Count)).ToString("F6",System.Globalization.CultureInfo.InvariantCulture)));
+                if(hits>best || (hits==best && loss<bestLoss)){choice=epochs;best=hits;bestLoss=loss;}
+            }
+        }
+        Fit(rows,choice).net.Save(model,Version);
+        return choice;
     }
     public string Evaluate(string data){
         int hits=0,possible=0,total=0;
