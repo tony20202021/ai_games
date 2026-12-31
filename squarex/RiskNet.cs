@@ -51,7 +51,22 @@ public sealed class RiskNet {
         public readonly List<double[]> X=new List<double[]>();
         public readonly List<bool> Y=new List<bool>();
         public void Finish(bool lost){
+            if(Y.Count<X.Count)Starts.Add(Y.Count);
             while(Y.Count<X.Count)Y.Add(lost && X.Count-Y.Count<=3);
+        }
+        public Dataset WithHorizon(int horizon){
+            if(horizon<1 || Y.Count!=X.Count || !Starts.Contains(0))throw new InvalidOperationException("Incomplete episodes");
+            var result=new Dataset();
+            result.X.AddRange(X);
+            result.Y.AddRange(Y);
+            result.Starts.UnionWith(Starts);
+            int end=Y.Count;
+            for(int i=Y.Count-1;i>=0;i--)if(Starts.Contains(i)){
+                bool lost=Y[end-1];
+                for(int j=i;j<end;j++)result.Y[j]=lost && end-j<=horizon;
+                end=i;
+            }
+            return result;
         }
     }
     public void Train(Dataset data,bool adapt=false){

@@ -203,3 +203,29 @@ $respawn.Map.Layout=29196767
 [void]$respawn.ResumeAtStart()
 if(!$respawn.ResumeAtStart() -or $respawn.Map.Open -ne 29207007){throw 'Missing two restored squares'}
 'Resume at start passed'
+$dataset=[RiskNet+Dataset]::new()
+1..5|ForEach-Object {$dataset.X.Add([double[]]::new(16))}
+$dataset.Finish($false)
+1..6|ForEach-Object {$dataset.X.Add([double[]]::new(16))}
+$dataset.Finish($true)
+1..2|ForEach-Object {$dataset.X.Add([double[]]::new(16))}
+$dataset.Finish($false)
+$long=$dataset.WithHorizon(24)
+if($long.Y[4] -or !$long.Y[5] -or !$long.Y[10] -or $long.Y[11] -or $dataset.Y[5]){throw 'Horizon crossed episode boundary'}
+$mix=[Planner]::Load("$PSScriptRoot\results\horizons\profile\policy.csv")
+$mix.LoadNetwork("$PSScriptRoot\results\horizons\profile")
+$far=[Planner]::Load("$PSScriptRoot\results\watch.csv")
+$far.LoadNetwork("$PSScriptRoot\results\horizons\h24")
+$short=[Planner]::Load("$PSScriptRoot\results\robust16\candidate.csv")
+$short.LoadNetwork("$PSScriptRoot\results\cycle16")
+foreach($layout in 29207007,33080895,4543812,18295249){
+    $ref=if($layout -eq 29207007 -or $layout -eq 33080895){$far}else{$short}
+    $sample=[Board]::new()
+    $sample.Layout=$sample.Open=$layout
+    $sample.Pink=256
+    $sample.Enemies.Add(13)
+    foreach($node in 1,4,8,11,14,18,23,26,32){
+        if($mix.Choose($sample,$node,-1) -ne $ref.Choose($sample,$node,-1)){throw "Network override failed on $layout"}
+    }
+}
+'Horizon boundaries and per-map network selection passed'

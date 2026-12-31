@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 public static class Runner {
-    public static bool Motion,Launch,Fresh;
+    public static bool Motion,Launch,Fresh,NeuralRetry;
     public static string Correction,Control;
     static int Reserves(int[] p){
         int count=0;
@@ -22,6 +22,7 @@ public static class Runner {
         var retry=string.IsNullOrEmpty(retryModel)?null:Planner.Load(retryModel);
 
         if(!string.IsNullOrEmpty(openings))planner.AddOpenings(openings);
+        if(NeuralRetry)retry.LoadNetwork(neural);
         if(retry!=null)retry.AddBonus(bonus);
         if(!string.IsNullOrEmpty(neural)){
             planner.LoadNetwork(neural);

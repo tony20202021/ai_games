@@ -83,9 +83,10 @@ public sealed class Planner {
         foreach(var line in System.IO.File.ReadAllLines(overrides)){
             var parts=line.Split(',');
             int layout=int.Parse(parts[0]),weight=int.Parse(parts[1]);
+            var selected=parts.Length>2?RiskNet.Load(System.IO.Path.Combine(folder,parts[2])):net;
             Planner child;
-            if(routes.TryGetValue(layout,out child))child.Attach(net,weight);
-            foreach(var pair in starts)if((pair.Key>>6)==layout)pair.Value.Attach(net,weight);
+            if(routes.TryGetValue(layout,out child))child.Attach(selected,weight);
+            foreach(var pair in starts)if((pair.Key>>6)==layout)pair.Value.Attach(selected,weight);
         }
     }
     public override string ToString(){

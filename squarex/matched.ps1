@@ -14,7 +14,10 @@ Copy-Item "$PSScriptRoot\results\network\risk.txt" $base.FullName
 Copy-Item "$source\risk.txt" $next.FullName
 foreach($dest in $base,$next){
     Copy-Item "$source\strength.txt" $dest.FullName
-    if(Test-Path "$source\by-layout.csv"){Copy-Item "$source\by-layout.csv" $dest.FullName}
+    if(Test-Path "$source\by-layout.csv"){
+        # Share multipliers only. Per-level model overrides would replace the networks under test.
+        Get-Content "$source\by-layout.csv"|ForEach-Object {($_.Split(',')[0..1]) -join ','}|Set-Content "$dest\by-layout.csv" -Encoding ASCII
+    }
 }
 foreach($i in 1..$Rounds){
     foreach($level in 6,7){

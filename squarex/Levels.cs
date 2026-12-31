@@ -397,6 +397,36 @@ public static partial class Levels {
         for(int i=0;i<7;i++)Series(baseline,10400000,224,i,true,true,data);
         return data;
     }
+    public static void Horizons(string root,string folder){
+        var data=SimulationData(root);
+        var source=Path.Combine(root,"results","watch.csv");
+        int[] lengths={0,3,12,24};
+        foreach(int horizon in lengths){
+            if(horizon==0)continue;
+            var target=data.WithHorizon(horizon);
+            var net=new RiskNet();
+            net.Train(target);
+            string dest=Directory.CreateDirectory(Path.Combine(folder,"h"+horizon)).FullName;
+            string file=Path.Combine(dest,"risk.txt");
+            net.Save(file);
+            File.WriteAllText(Path.Combine(dest,"strength.txt"),"40"+Environment.NewLine);
+            if(horizon==3 && File.ReadAllText(file)!=File.ReadAllText(Path.Combine(root,"results","network","risk.txt")))
+                throw new InvalidOperationException("Original model did not reproduce");
+            Console.WriteLine("Horizon "+horizon+" positives "+target.Y.FindAll(v=>v).Count);
+        }
+        using(var log=new StreamWriter(Path.Combine(folder,"test.csv"))){
+            log.AutoFlush=true;
+            log.WriteLine("level,horizon,cases,wins,losses,cells,steps,pinks,value");
+            foreach(int i in new[]{5,6,4,3,2,1,0}){
+                var result=PolicySearch.Evaluate(lengths,horizon=>{
+                    var policy=Planner.Load(source);
+                    if(horizon>0)policy.LoadNetwork(Path.Combine(folder,"h"+horizon));
+                    return Series(policy,44500000,512,i,true,true,strict:true);
+                });
+                for(int j=0;j<lengths.Length;j++)log.WriteLine(string.Join(",",i+1,lengths[j],512,result[j]));
+            }
+        }
+    }
     public static void Neural(string root,string folder){
         var data=SimulationData(root);
         string source=Path.Combine(root,"results","live.csv");
