@@ -3,6 +3,7 @@ $ErrorActionPreference='Stop'
 if($Campaign -and ($Level -or $Compare -or $Watch)){throw 'Use -Campaign for headless full games only'}
 if($Campaign -and !$PSBoundParameters.ContainsKey('Frames')){$Frames=90000}
 if($Openings){$Openings=(Resolve-Path $Openings).Path}
+if($Watch -and !$Model -and !$RetryModel){$RetryModel="$PSScriptRoot\results\reserve\candidate.csv"}
 if($RetryModel){$RetryModel=(Resolve-Path $RetryModel).Path}
 $shared=Join-Path $PSScriptRoot '..\shared'
 . "$shared\core.ps1"
