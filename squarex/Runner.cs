@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 public static class Runner {
+    public static bool Motion;
     static int Reserves(int[] p){
         int count=0;
         for(int i=0;i<4;i++)if((p[390*640+10+i*23]&0xffffff)==0xffff55)count++;
@@ -32,7 +33,7 @@ public static class Runner {
         planner.AddBonus(bonus);
         int[] p=new int[640*400];
         var trace=new RiskTrace(folder);
-        var agent=new SquareAgent{Dodge=dodge,Trace=trace};
+        var agent=new SquareAgent{Motion=Motion,Dodge=dodge,Trace=trace};
         Core.Start(local,"SQUAREX.EXE",10000);
         try{
             using(var view=watch?new FrameWindow("Squarex  |  AI Games  |  DOSBox Pure"):null){
@@ -66,7 +67,7 @@ public static class Runner {
                             var policy=name=="previous"?Planner.Load(compare):planner;
                             if(compareNeural && name=="previous")
                                 policy.LoadNetwork(baseNet);
-                            var player=new SquareAgent{Trace=trace,Dodge=dodge && name=="candidate"};
+                            var player=new SquareAgent{Trace=trace,Motion=Motion && name=="candidate",Dodge=dodge && name=="candidate"};
                             Core.Tap(275);
                             long start=Core.Frames;
                             int green=0,marked=0,firstCell=0;
@@ -89,6 +90,7 @@ public static class Runner {
                                 if(!File.Exists(bonusLog))File.WriteAllText(bonusLog,"level,policy,marked,first,capture"+Environment.NewLine);
                                 File.AppendAllText(bonusLog,string.Join(",",level,name,marked,firstCell,(marked&firstCell)!=0)+Environment.NewLine);
                             }
+                            if(player.Motion)File.WriteAllText(Path.Combine(folder,"projections.txt"),player.Projections.ToString());
                             trace.Finish(result);
                             Core.Save(Path.Combine(folder,name+".png"));
                             report.WriteLine(string.Join(",",level,name,spawn,Core.Frames-start,green,result,player.Detours));

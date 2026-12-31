@@ -4,7 +4,28 @@ using System.Collections.Generic;
 public sealed class SquareAgent {
     public readonly Board Map=new Board();
     public int X=-1,Y=-1,Turns,Green;
-    public bool Dodge,Bonus;
+    public bool Dodge,Bonus,Motion;
+    public int Projections;
+    // Index each half of a road separately. A sprite approaching the junction
+    // stays at its nearest node. Project only departures observed twice.
+    int[] previous=new int[144],current=new int[144];
+    public void BeginSample(){
+        var swap=previous;previous=current;current=swap;
+        Array.Clear(current,0,current.Length);
+    }
+    public int Project(int node,int dx,int dy){
+        int offset=Math.Max(Math.Abs(dx),Math.Abs(dy));
+        if(offset<=5)return node;
+        int d=Math.Abs(dx)>Math.Abs(dy)?(dx>0?1:3):(dy>0?2:0);
+        if(Board.Road[node,d]==0)return node;
+        int key=node*4+d;
+        current[key]=Math.Max(current[key],offset);
+        int lastOffset=Math.Abs(previous[key]);
+        if(offset<20 || lastOffset==0 || offset-lastOffset>18 ||
+           (offset<=lastOffset && !(offset==lastOffset && previous[key]<0)))return node;
+        current[key]=-offset;
+        return node+Board.Step[d];
+    }
     public RiskTrace Trace;
     public long Frame;
     public int Detours;
@@ -30,6 +51,7 @@ public sealed class SquareAgent {
     }
     public static bool Ready(int[] p){return Pixel(p,97,7)==0x5555ff && Pixel(p,202,180)==0x00aa00;}
     public void Read(int[] p){
+        if(Motion)BeginSample();
         traffic=0;Map.Blue=0;Map.Enemies.Clear();X=Y=-1;
         for(int y=10;y<=393;y+=2)for(int x=100;x<=525;x+=2){
             int c=Pixel(p,x,y);
@@ -42,8 +64,10 @@ public sealed class SquareAgent {
                 int node=(xx-61)/84+6*((yy+25)/75);
                 if(c==0x0000ff)Map.Blue|=1UL<<node;
                 else {
-                    if(!Map.Enemies.Contains(node))Map.Enemies.Add(node);
                     int dx=xx-CX(node%6),dy=yy-CY(node/6);
+                    int target=Motion?Project(node,dx,dy):node;
+                    if(target!=node)Projections++;
+                    if(!Map.Enemies.Contains(target))Map.Enemies.Add(target);
                     if(Math.Abs(dx)>5)traffic|=Board.Road[node,dx>0?1:3];
                     if(Math.Abs(dy)>5)traffic|=Board.Road[node,dy>0?2:0];
                 }
@@ -119,7 +143,7 @@ public sealed class SquareAgent {
         last=node;dir=move;Turns++;
         return move;
     }
-    public void Reset(){last=dir=-1;Map.FirstPink=-1;}
+    public void Reset(){last=dir=-1;Map.FirstPink=-1;if(Motion)Array.Clear(current,0,current.Length);}
 }
 
 // A single refresh can temporarily hide part or all of the reserve icons.

@@ -1,4 +1,4 @@
-param([ValidateRange(1,10000000)][int]$Frames=2400,[string]$Folder,[ValidateRange(0,7)][int]$Level=0,[switch]$Watch,[string]$Model,[string]$Compare,[switch]$Dodge,[string]$RetryModel,[switch]$Campaign,[string]$Openings,[switch]$Neural,[switch]$Reverse,[string]$NetworkFolder,[switch]$CompareNeural,[switch]$Finish,[switch]$Prize)
+param([ValidateRange(1,10000000)][int]$Frames=2400,[string]$Folder,[ValidateRange(0,7)][int]$Level=0,[switch]$Watch,[string]$Model,[string]$Compare,[switch]$Dodge,[string]$RetryModel,[switch]$Campaign,[string]$Openings,[switch]$Neural,[switch]$Reverse,[string]$NetworkFolder,[switch]$CompareNeural,[switch]$Finish,[switch]$Prize,[switch]$Motion)
 $ErrorActionPreference='Stop'
 if($Campaign -and ($Level -or $Compare -or $Watch)){throw 'Use -Campaign for headless full games only'}
 if($Campaign -and !$PSBoundParameters.ContainsKey('Frames')){$Frames=90000}
@@ -25,4 +25,5 @@ if(!$Model){$Model="$PSScriptRoot\results\watch.csv"}
 if($NetworkFolder){$NetworkFolder=(Resolve-Path $NetworkFolder).Path}
 elseif($Neural){$NetworkFolder="$PSScriptRoot\results\network"}
 if($Compare){$Compare=(Resolve-Path $Compare).Path}
+[Runner]::Motion=[bool]$Motion
 [Runner]::Play($local,$dir.FullName,(Resolve-Path $Model).Path,$Frames,[bool]$Watch,$Level,$Compare,[bool]$Dodge,$RetryModel,[bool]$Campaign,"$PSScriptRoot\results\extra\bonus.csv",$Openings,$NetworkFolder,[bool]$Reverse,[bool]$CompareNeural,"$PSScriptRoot\results\network",[bool]$Finish,$(if($Prize){"$PSScriptRoot\results\prize\prize.csv"}))

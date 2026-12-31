@@ -105,3 +105,19 @@ if($finisher.Choose($last,0,-1) -ne 1){throw 'Missed final edge'}
 $last.Visit(0,1)
 if($last.Open){throw 'Board should be cleared'}
 'Terminal route passed'
+$tracker=[SquareAgent]::new()
+$tracker.Motion=$true
+foreach($case in @(@(12,0),@(22,1),@(22,1),@(18,0),@(32,1),@(24,0))){
+    $tracker.BeginSample()
+    if($tracker.Project(0,$case[0],0) -ne $case[1]){throw 'Wrong horizontal forecast'}
+}
+$tracker.Reset()
+$tracker.BeginSample()
+if($tracker.Project(0,30,0) -ne 0){throw 'Stale forecast'}
+[void]$tracker.Project(6,0,-12)
+$tracker.BeginSample()
+if($tracker.Project(6,0,-24) -ne 0){throw 'Wrong vertical forecast'}
+$tracker.BeginSample()
+$tracker.BeginSample()
+if($tracker.Project(6,0,-30) -ne 6){throw 'Forecast after occlusion'}
+'Enemy motion passed'
