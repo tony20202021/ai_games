@@ -1,0 +1,5 @@
+run,grave,x,y,lastControl,aim,command,fireAt,peakCrowd,nearestPixels,bagAt,bagRow,nearGemTicks,adviceAt,reversals,reason,target,gems,points,priorGrave,repeatCount
+0-rules,990,123,115,930,Emerald,R,-1,2,37,900,43,21,-1,1,replan,81,68,19250,-1,0
+0-candidate,990,123,115,930,Emerald,R,-1,2,37,900,43,21,-1,1,replan,81,68,19250,-1,0
+1-candidate,990,123,115,930,Emerald,R,-1,2,37,900,43,21,-1,1,replan,81,68,19250,-1,0
+1-rules,990,123,115,930,Emerald,R,-1,2,37,900,43,21,-1,1,replan,81,68,19250,-1,0

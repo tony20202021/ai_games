@@ -71,12 +71,15 @@ public partial class Digger {
     public static bool RouteSearch,FinishFew;
     static readonly Dictionary<int,List<int[]>> finishRoutes=new Dictionary<int,List<int[]>>();
     static readonly Dictionary<string,int[]> clusterRoutes=new Dictionary<string,int[]>();
+    static readonly Dictionary<int,int[]> columnRoutes=new Dictionary<int,int[]>();
+    static readonly Dictionary<int,int[]> recoveries=new Dictionary<int,int[]>();
+    static readonly Dictionary<int,int[]> reserves=new Dictionary<int,int[]>();
     static readonly Dictionary<int,int[]> belowRoutes=new Dictionary<int,int[]>();
     public static void LoadRoutes(string path){
         ParseRoutes(System.IO.File.ReadLines(path));
     }
     static void ParseRoutes(IEnumerable<string> lines){
-        finishRoutes.Clear();clusterRoutes.Clear();belowRoutes.Clear();
+        finishRoutes.Clear();clusterRoutes.Clear();belowRoutes.Clear();reserves.Clear();columnRoutes.Clear();recoveries.Clear();
         foreach(string line in lines){
             if(string.IsNullOrWhiteSpace(line))continue;
             var parts=line.Split('|');
@@ -84,6 +87,19 @@ public partial class Digger {
             if((a.Length!=4 && (a.Length!=5 || a[4]!=1)) || a[0]<0 || a[0]>=120 || a[0]%15<7 || a[1]<(a.Length==5?2:7) || a[1]>14 ||
                a[2]<a[0]/15+2 || a[2]>8 || a[3]<25 || a[3]>187)
                 throw new System.IO.InvalidDataException("Invalid route "+line);
+            if(parts.Length==2 && parts[1]=="column"){
+                if(a[0]%15!=a[1])throw new System.IO.InvalidDataException("Column must lead through target");
+                columnRoutes.Add(a[0],a);
+                continue;
+            }
+            if(parts.Length==2 && parts[1]=="stalled"){
+                recoveries.Add(a[0],a);
+                continue;
+            }
+            if(parts.Length==2 && parts[1]=="reserve"){
+                reserves.Add(a[0],a);
+                continue;
+            }
             if(parts.Length==2 && parts[1]=="below"){
                 belowRoutes.Add(a[0],a);
                 continue;
@@ -143,7 +159,7 @@ public partial class Digger {
             bool found=book.TryGetValue(key,out lines);
             ParseRoutes(found?lines:new string[0]);
             boardStraight=directBoards.Contains(key);
-            Array.Clear(routeAttempts,0,routeAttempts.Length);
+            ResetApproaches();
             return found;
         }
         for(int p=0;p+10<=RouteRows.Length;p+=10){
@@ -155,17 +171,42 @@ public partial class Digger {
     }
     static int FinishLimit {get{return FinishCluster?5:FinishFew?2:1;}}
     readonly int[] routeAttempts=new int[150];
+    readonly bool[] singleUsed=new bool[150];
+    string lastSet;
+    int unchanged;
+    readonly HashSet<string> recovered=new HashSet<string>();
+    string VisibleTargets(){
+        var cells=new List<int>();
+        for(int i=0;i<150;i++)if(gems[i])cells.Add(i);
+        return string.Join("-",cells);
+    }
+    void ResetApproaches(){
+        lastSet=null;unchanged=0;recovered.Clear();
+        Array.Clear(routeAttempts,0,routeAttempts.Length);
+        Array.Clear(singleUsed,0,singleUsed.Length);
+    }
     public static bool AvoidRepeat;
     public static bool LastGemFirst;
     public static bool RetryProgress;
     int routeGems;
     void ArmFinish(int now){
         routeStarted=-1000;
-        if(remaining>FinishLimit)Array.Clear(routeAttempts,0,routeAttempts.Length);
+        if(remaining>FinishLimit)ResetApproaches();
         if(remaining<1 || remaining>FinishLimit || Math.Abs(x-160)>8 || Math.Abs(y-187)>8)return;
+        bool stalled=false;
+        if(recoveries.Count!=0){
+            string current=VisibleTargets();
+            unchanged=current==lastSet?unchanged+1:0;
+            lastSet=current;
+            stalled=unchanged>=2 && !recovered.Contains(current);
+        }
         int target=-1;
         for(int i=0;i<150;i++){
             if(!gems[i] || !finishRoutes.ContainsKey(i))continue;
+            // A route keyed to a single remaining gem may be tried once even
+            // if earlier approaches targeted a group on the same board.
+            if(remaining==1 && !singleUsed[i] && (clusterRoutes.ContainsKey(i.ToString()) || reserves.ContainsKey(i))){target=i;break;}
+            if(stalled && routeAttempts[i]>=2 && recoveries.ContainsKey(i)){target=i;break;}
             if(routeAttempts[i]>=2 && !(RetryProgress && FinishTarget==i && remaining<routeGems))continue;
             // Prefer a route leading through more than one gem in a column.
             if(target<0 || (i<135 && gems[i+15]))target=i;
@@ -173,13 +214,33 @@ public partial class Digger {
         if(target<0)return;
         var choices=finishRoutes[target];
         int[] route=choices[Math.Min(routeAttempts[target],choices.Count-1)];
+        int[] recovery;
+        if(stalled && routeAttempts[target]>=2 && recoveries.TryGetValue(target,out recovery)){
+            recovered.Add(lastSet);
+            route=recovery;
+        }
+        int[] reserve;
+        if(remaining==1 && routeAttempts[target]>=2 && !singleUsed[target] && reserves.TryGetValue(target,out reserve)){
+            singleUsed[target]=true;
+            route=reserve;
+        }
+        int[] column;
+        if(routeAttempts[target]==0 && columnRoutes.TryGetValue(target,out column)){
+            bool extra=false,clear=true;
+            for(int p=target+15;p<=column[2]*15+column[1];p+=15){
+                if(bags[p] || FallCost(p)>0){clear=false;break;}
+                if(gems[p])extra=true;
+            }
+            if(extra && clear)route=column;
+        }
         int[] below;
         if(routeAttempts[target]==0 && gems[target+15] && belowRoutes.TryGetValue(target,out below))route=below;
-        if(clusterRoutes.Count>0 && routeAttempts[target]==0){
-            var cells=new List<int>();
-            for(int i=0;i<150;i++)if(gems[i])cells.Add(i);
+        if(clusterRoutes.Count>0 && (routeAttempts[target]==0 || (remaining==1 && !singleUsed[target]))){
             int[] matched;
-            if(clusterRoutes.TryGetValue(string.Join("-",cells),out matched) && matched[0]==target)route=matched;
+            if(clusterRoutes.TryGetValue(VisibleTargets(),out matched) && matched[0]==target){
+                route=matched;
+                if(remaining==1)singleUsed[target]=true;
+            }
         }
         // A later bend cannot rescue a collision before the first crossing.
         if(AvoidRepeat && routeAttempts[target]>0 && FinishTarget==target && leg<2 &&
@@ -216,7 +277,9 @@ public partial class Digger {
         int d=leg==0?0:leg==2?(east?0:2):leg==4?(x<tx?0:2):leg==6?3:leg==7?0:1;
         if(leg==4 && Math.Abs(x-tx)<8)d=1;
         if(ready && (d==1 || (sweep && d==(east?0:2))) && moving==d && heading==d && y<=openingShot && CanShoot())fire=true;
-        reason="route_"+leg;
+        if(Intercept && ready && !fire && leg==3 && heading==1 && moving==1 && y<=openingShot && CrossingAbove()){
+            fire=true;reason="route_intercept";
+        }else reason="route_"+leg;
         return d;
     }
     public static bool PairFinish;
@@ -324,6 +387,29 @@ public partial class Digger {
         if(turn<0 || FallCost(turn)>0 || FallCost(goal)>0 || bags[turn] || (turn>=15 && bags[turn-15]) || Danger(turn)>15)return -1;
         return dir;
     }
+    public static bool Intercept;
+    bool CrossingAbove(){
+        for(int i=0;i<enemies.Count && i<velocityX.Count;i++){
+            int side=enemies[i]%320-x,ahead=y-enemies[i]/320;
+            int vx=velocityX[i];
+            if(ahead<9 || ahead>46 || Math.Abs(side)>19 || side*vx>=0 || Math.Abs(vx)<4)continue;
+            if(Math.Abs(side+vx)<=8)return true;
+        }
+        return false;
+    }
+    public static bool BridgeTurn;
+    int horizontalStep;
+    bool TurnDuringGap(int now){
+        if(!BridgeTurn || !sweep || leg!=2 || reason!="route_2" || now-seenAt!=3 ||
+           now-routeStarted>=270 || heading!=moving || (heading!=0 && heading!=2) ||
+           Math.Abs(seenY-exitY)>4 || horizontalStep*dx[heading]<4 || Math.Abs(horizontalStep)>8)return false;
+        int distance=(20+routeColumn*20-seenX)*dx[heading];
+        // At full speed successive three-tick observations often alternate
+        // four and eight pixels. Only bridge one missing observation.
+        int predicted=12-Math.Abs(horizontalStep);
+        int cell=Row(exitY)*15+routeColumn;
+        return distance>9 && distance-predicted<=9 && !bags[cell] && !bags[cell-15] && FallCost(cell)==0;
+    }
     int seenX,seenY,seenAt,moving=-1,escapeDir=-1,escapeCol,escapeUntil;
     // Estimate enemy motion over two observations. Reject ambiguous matches
     // when several sprites cross or split, and never link across respawns.
@@ -379,7 +465,8 @@ public partial class Digger {
         return closest;
     }
     void Track(int now){
-        if(Forecast)TrackEnemies(now);
+        if(Forecast || Intercept)TrackEnemies(now);
+        horizontalStep=now-seenAt==3 && Math.Abs(y-seenY)<=2?x-seenX:0;
         if(now==0 || now-seenAt>9)moving=-1;
         else{
             int a=x-seenX,b=y-seenY;

@@ -1,0 +1,10 @@
+run,grave,x,y,lastControl,aim,command,fireAt,peakCrowd,nearestPixels,bagAt,bagRow,nearGemTicks,adviceAt,reversals,reason,target,gems,points,priorGrave,repeatCount
+0-rules,165,279,106,105,Emerald,U,-1,1,25,-1,-1,0,-1,0,route_3,28,3,16900,-1,0
+0-rules,525,279,67,465,Shoot,D,465,2,5,-1,-1,6,-1,1,clear_shot,58,1,17200,-1,0
+0-candidate,165,279,106,105,Emerald,U,-1,1,25,-1,-1,0,-1,0,route_3,28,3,16900,-1,0
+0-candidate,525,279,67,465,Shoot,D,465,2,5,-1,-1,6,-1,1,clear_shot,58,1,17200,-1,0
+1-candidate,165,279,106,105,Emerald,U,-1,1,25,-1,-1,0,-1,0,route_3,28,3,16900,-1,0
+1-candidate,669,79,70,609,Shoot,R,618,1,25,-1,-1,6,-1,4,keep,34,1,17225,-1,0
+1-candidate,1494,67,25,1434,Shoot,L,1446,1,16,-1,-1,0,-1,4,keep,2,70,18025,-1,0
+1-rules,165,279,106,105,Emerald,U,-1,1,25,-1,-1,0,-1,0,route_3,28,3,16900,-1,0
+1-rules,525,279,67,465,Shoot,D,465,2,5,-1,-1,6,-1,1,clear_shot,58,1,17200,-1,0

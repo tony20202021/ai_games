@@ -1,0 +1,3 @@
+"start","first","observation","command","rules","candidate","change","firstStraight"
+"0","action","993","990","start","route_1","0/0>1/0","-1"
+"1","observation","801","804","keep","keep","1/0>3/0","-1"

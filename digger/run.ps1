@@ -1,6 +1,10 @@
 [CmdletBinding()]
 param(
     [ValidateRange(0,119)][int]$SearchTarget,
+    [ValidateRange(1,20)][int]$BridgePairs,
+    [ValidateRange(1,20)][int]$InterceptPairs,
+    [switch]$BridgeTurn,
+    [switch]$OuterSweep,
     [switch]$LeftSearch,
     [switch]$SweepSearch,
     [string]$ExitModel,
@@ -19,6 +23,7 @@ param(
     [switch]$WideSearch,
     [switch]$FinishFew,
     [string]$RouteRows,
+    [string]$PairBaseline,
     [string]$RouteBook,
     [string]$RouteFile,
     [switch]$RouteSearch,
@@ -47,6 +52,8 @@ param(
     [ValidateRange(1,20)][int]$StraightPairs,
     [ValidateRange(1,20)][int]$RoutePairs,
     [switch]$SkipAimLast,
+    [int]$TimeShot=-1,
+    [switch]$SideShot,
     [switch]$ShotControls,
     [switch]$ApproachCases,
     [switch]$FinishStraight,
@@ -98,6 +105,7 @@ if($Watch -and $Review){throw "Review is for headless runs"}
 [Digger]::RetryProgress=[bool]$RetryProgress
 [Digger]::FinishStraight=[bool]$FinishStraight
 [Digger]::DetectHobbins=[bool]$DetectHobbins
+[Digger]::BridgeTurn=[bool]$BridgeTurn
 [Digger]::LeadSweep=[bool]$LeadSweep
 [Digger]::DipFinish=[bool]$DipFinish
 [Digger]::PairFinish=[bool]$PairFinish
@@ -116,6 +124,10 @@ if($RiskModel){
 [Digger]::EarlyTurns=[bool]$EarlyTurns
 if(($SaveRetries -or $SaveEndings -or $SaveBoards -or $LoadBoard) -and ($Watch -or $Trials)){throw 'Use practice boards in a single headless run'}
 [Digger]::EarlyCorner=[bool]$EarlyCorner
+if($OuterSweep){
+    if($LeftSearch -or $SweepSearch -or $WideSearch){throw "Choose a single search direction"}
+    $SweepSearch=$true;[Digger]::OuterSweep=$true
+}
 if($LeftSearch){
     if($SweepSearch -or $WideSearch){throw 'Choose a single search direction'}
     $SweepSearch=$true;[Digger]::LeftSearch=$true
@@ -209,6 +221,13 @@ if($DropCases){
     if(!$Cases -or !$DodgeDrop){throw 'Use -DropCases with -Cases and -DodgeDrop'}
     [Digger]::DropCases=$true
 }
+if($SideShot -and $TimeShot -lt 0){throw "SideShot needs TimeShot"}
+if($TimeShot -ge 0){
+    if($Watch -or $Cases -or $FinishCases -or $LaneTest -or $Trials -or $Direct -or $TimeShot%3 -or $TimeShot -ge $Frames -or $StraightPairs -or $RoutePairs -or $BridgePairs -or $InterceptPairs){
+        throw 'TimeShot needs one headless run and a valid observation tick'
+    }
+    [Digger]::TimeShots($TimeShot,[bool]$SideShot)
+}
 if($ShotControls -and !$ApproachCases){throw "Use ShotControls with ApproachCases"}
 [Digger]::SkipAimLast=[bool]$SkipAimLast
 [Digger]::ShotControls=[bool]$ShotControls
@@ -218,16 +237,28 @@ if($ApproachCases){
     }
     [Digger]::ApproachCases=$true
 }
+if($PairBaseline){
+    if(!$RoutePairs){throw "PairBaseline needs RoutePairs"}
+    [Digger]::PairBaseline=(Resolve-Path -LiteralPath $PairBaseline).Path
+}
 if($RoutePairs){
     if(!$RouteFile -or $StraightPairs -or !$EarlyTurns){throw 'Use RoutePairs with RouteFile and EarlyTurns alone'}
     [Digger]::PairRoute=(Resolve-Path $RouteFile).Path
 }
-if($StraightPairs -or $RoutePairs){
+if($BridgePairs){
+    if(!$RouteFile -or $StraightPairs -or $RoutePairs -or $BridgeTurn){throw "Use BridgePairs with RouteFile"}
+    [Digger]::TestBridge=$true
+}
+if($InterceptPairs){
+    if(!$RouteFile -or $StraightPairs -or $RoutePairs -or $BridgePairs){throw "Use InterceptPairs with RouteFile"}
+    [Digger]::TestIntercept=$true
+}
+if($StraightPairs -or $RoutePairs -or $BridgePairs -or $InterceptPairs){
     if($Watch -or $Trials -or $LaneTest -or $Cases -or $FinishCases -or $Neural -or $Direct -or ($StraightPairs -and $FinishStraight) -or
        $SaveBoards -or $SaveEndings -or $SaveRetries -or !$Review -or $Frames%3){
         throw 'Use pairs with Review and a multiple of three frames in a headless strategy run'
     }
-    [Digger]::PairedTrials=$StraightPairs+$RoutePairs
+    [Digger]::PairedTrials=$StraightPairs+$RoutePairs+$BridgePairs+$InterceptPairs
 }
 if($FinishCases){
     if($Cases -or $FinishStraight -or !$EarlyTurns -or $Watch -or $Direct -or $LaneTest -or $Trials){
@@ -243,3 +274,4 @@ if($Cases){
 Initialize-GameCore
 $model=if($Neural){"$PSScriptRoot\results\scenes.net"}else{""}
 [Digger]::Run($local,$dir.FullName,[bool]$Watch,$Frames,$Trials,$Seed,$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Policy),$model,(!$Direct),$Delay)
+if($TimeShot -ge 0 -and ![Digger]::TimingComplete){throw "Requested shot observation was never reached"}

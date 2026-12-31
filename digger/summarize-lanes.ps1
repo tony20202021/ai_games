@@ -7,7 +7,7 @@ $report=foreach($name in $Runs.Split(',')){
     $bent=$entries.Count -gt 0 -and $null -ne $entries[0].bend -and [int]$entries[0].bend -ge 0
     $timed=$entries.Count -gt 0 -and $null -ne $entries[0].follow -and !$bent -and [int]$entries[0].column -eq -1 -and $entries.Count -ne 18
     $search=$bent -and [int]$entries[0].shotY -gt 0
-    if(($timed -and $entries.Count -ne 88) -or ($search -and $entries.Count -notin 24,48,72,96,120,144,168) -or ($bent -and !$search -and $entries.Count -notin 10,20,30,40,50) -or (!$timed -and !$bent -and $entries.Count -ne 18)){throw "Incomplete lane test $name"}
+    if(($timed -and $entries.Count -ne 88) -or ($search -and $entries.Count -notin 12,24,36,48,60,72,84,96,120,144,168) -or ($bent -and !$search -and $entries.Count -notin 10,20,30,40,50) -or (!$timed -and !$bent -and $entries.Count -ne 18)){throw "Incomplete lane test $name"}
     for($i=0;$i -lt $entries.Count;$i++){
         $mirror=$entries[$entries.Count-1-$i]
         if([int]$entries[$i].trial -ne $i -or $mirror.column -ne $entries[$i].column -or $mirror.bend -ne $entries[$i].bend -or $mirror.follow -ne $entries[$i].follow -or $mirror.shotY -ne $entries[$i].shotY -or $mirror.sweep -ne $entries[$i].sweep){

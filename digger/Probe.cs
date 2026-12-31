@@ -3,6 +3,14 @@ using System.IO;
 using System.Collections.Generic;
 
 public partial class Digger {
+    // DOSBox drops held keyboard events on restore even when the key bitmap survives.
+    static void RestoreInput(int previous){
+        Core.RestoreDecision();
+        if(previous==0)return;
+        Core.Press(previous,false);
+        Core.Press(previous,true);
+    }
+    public static bool TimingComplete;
     // Restore the same emulated state for each command. Stop the replay at
     // the fork: observations in the rest of the original recording no longer apply.
     public static void Probe(string root,string folder,string csv,int tick,int delay,int length,int repeats){
@@ -61,7 +69,7 @@ public partial class Digger {
                     for(int i=0;i<4;i++){
                         bool straight=i==1 || i==2;
                         int d=straight?bot.moving:bot.heading;
-                        Core.RestoreDecision();
+                        RestoreInput(bot.held);
                         var b=new Digger{held=bot.held};
                         b.Hold(keys[d]);
                         int grave=-1,board=-1,score=bot.Points(),gain=0,last=-1;
@@ -77,7 +85,7 @@ public partial class Digger {
                         log.WriteLine(string.Join(",",time,bot.x,bot.y,target,bot.reason,i/2,i%2,straight?1:0,"RULD"[d],grave,board,gain));
                     }
                 }
-            }finally{Core.RestoreDecision();}
+            }finally{RestoreInput(bot.held);}
         };
     }
     public static bool ShotControls;
@@ -94,7 +102,7 @@ public partial class Digger {
                 for(int r=0;r<2;r++)for(int i=0;i<names.Length;i++){
                     int mode=r==0?i:names.Length-1-i;
                     SkipAimLast=mode==4;
-                    Core.RestoreDecision();
+                    RestoreInput(held);
                     var b=new Digger{held=held,w=w,heading=heading};
                     b.Hold(keys[heading]);
                     bool firing=mode==1;
@@ -118,9 +126,57 @@ public partial class Digger {
                     log.WriteLine(string.Join(",",r,i,names[mode],x15,y15,x45,y45,grave,board,gain));
                 }
             }
-        }finally{SkipAimLast=originalSkip;Core.RestoreDecision();}
+        }finally{SkipAimLast=originalSkip;RestoreInput(held);}
     }
     public static bool ApproachCases;
+    // Same approach from a single image. Optionally turn left for 12 ticks before resuming the climb.
+    public static void TimeShots(int tick,bool side){
+        TimingComplete=false;
+        Examine=delegate(Digger bot,int t,bool shoot,int cooldown){
+            if(t!=tick)return;
+            if(bot.heading!=1 || bot.moving!=1 || bot.x<0 || cooldown>0 || shoot || bot.Points()<0)
+                throw new InvalidDataException("Expected upward motion with weapon ready");
+            Core.Save(Path.Combine(bot.folder,"aim.png"));
+            Core.CaptureDecision();
+            int score=bot.Points();
+            try{
+                using(var log=new StreamWriter(Path.Combine(bot.folder,"timing.csv"))){
+                    log.WriteLine("repeat,order,fireTick,x,y,shotX,shotY,grave,nextBoard,gain,turnTick");
+                    int count=side?61:22;
+                    for(int repeat=0;repeat<2;repeat++)for(int order=0;order<count;order++){
+                        int option=repeat==0?order:count-1-order;
+                        int turn=side && option!=0?3*((option-1)/5):-1;
+                        int mode=(option-1)%5;
+                        int delay=option==0?-1:side?(mode==0?-1:turn+3*(mode-1)):3*(option-1);
+                        RestoreInput(bot.held);
+                        var b=new Digger{held=bot.held};
+                        b.Hold(keys[1]);
+                        int sx=-1,sy=-1,grave=-1,next=-1,last=-1,gain=0;
+                        for(int f=0;f<480;f+=3){
+                            if(f==turn)b.Hold(keys[2]);
+                            if(turn>=0 && f==turn+12)b.Hold(keys[1]);
+                            if(f==delay){
+                                sx=f==0?bot.x:b.x;sy=f==0?bot.y:b.y;
+                                Core.Press(Fire,true);
+                            }
+                            b.Tick(3);
+                            if(f==delay)Core.Press(Fire,false);
+                            if(repeat==0 && order==0 && (f==33 || f==57))Core.Save(Path.Combine(bot.folder,"control-"+(f+3)+".png"));
+                            b.Read();
+                            int points=b.Points();
+                            if(points>=0 && points==last && points%25==0)gain=Math.Max(gain,points-score);
+                            last=points;
+                            if(Review.Grave(b.map)>=0){grave=t+f+3;break;}
+                            if(b.remaining>=10 && Math.Abs(b.x-160)<=6 && Math.Abs(b.y-187)<=5){next=t+f+3;break;}
+                        }
+                        log.WriteLine(string.Join(",",repeat,order,delay<0?-1:t+delay,bot.x,bot.y,sx,sy,grave,next,gain,turn<0?-1:t+turn));
+                        log.Flush();
+                    }
+                }
+                TimingComplete=true;
+            }finally{RestoreInput(bot.held);}
+        };
+    }
     public static bool ContinueCases;
     // Keep the initial action for one crossing, then let the ordinary planner
     // react to the new observations. Start a fresh plan per alternative.
@@ -219,7 +275,7 @@ public partial class Digger {
             }
             if(ContinueCases)File.WriteAllText(Path.Combine(dst,"continuation.txt"),"21");
             experiment.Branches(dst,length,repeats,bot.heading,true,cooldown);
-            Core.RestoreDecision();
+            RestoreInput(bot.held);
         };
     }
     void Branches(string folder,int length,int repeats,int original,bool testShot=false,int cooldown=0){
@@ -232,7 +288,7 @@ public partial class Digger {
                 int option=r%2==0?i:actions-1-i;
                 bool fire=option==4;
                 int d=fire?original:option;
-                Core.RestoreDecision();held=saved;
+                RestoreInput(saved);held=saved;
                 int readyAt=fire && ContinueCases?w[5]:cooldown;
                 bool firing=fire;
                 if(ContinueCases){

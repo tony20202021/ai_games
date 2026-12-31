@@ -48,7 +48,7 @@ public partial class Digger {
     }
     public static bool RecordDecisions;
     public static int SearchTarget=-1;
-    public static bool SaveBoards,SaveEndings,SaveRetries,LaneTest,BendTest,ShotTest,WideSearch,SweepSearch,LeftSearch;
+    public static bool SaveBoards,SaveEndings,SaveRetries,LaneTest,BendTest,ShotTest,WideSearch,SweepSearch,LeftSearch,OuterSweep;
     public static string LoadBoard;
     int beforeAdvice;
     public static Action<Digger,int,bool,int> Examine;
@@ -279,7 +279,7 @@ public partial class Digger {
     int Play(int frames,int[] weights,int trial){
         Array.Clear(goldAge,0,goldAge.Length);Array.Clear(bagSeenUntil,0,bagSeenUntil.Length);overhead=-1;dodgeUntil=sideRetry=sideUntil=0;
         Array.Clear(fallingUntil,0,fallingUntil.Length);
-        Array.Clear(routeAttempts,0,routeAttempts.Length);leg=0;routeStarted=RouteSearch?0:-1000;followUntil=adviceUntil=escapeUntil=0;escapeDir=moving=-1;seenAt=-100;
+        ResetApproaches();leg=0;routeStarted=RouteSearch?0:-1000;followUntil=adviceUntil=escapeUntil=0;escapeDir=moving=-1;seenAt=-100;
         memory=layered && weights.Length==8?new RouteMemory():null;
         plan=new Plan();ignoreBag=-1;retryAfter=0;
         w=weights;goal=-1;heading=0;missing=dead=blocked=0;
@@ -403,7 +403,9 @@ public partial class Digger {
                     if(shoot){shots++;fireWait=layered?w[5]:50;}
                 }else{
                     missing++;
-                    reason="unseen";
+                    if(missing==1 && TurnDuringGap(t)){
+                        heading=1;Hold(keys[heading]);reason="route_gap";
+                    }else reason="unseen";
                     if(missing==10 && first>=0){dead++;goal=-1;plan=new Plan();}
                     if(missing>8)Hold(0);
                 }
@@ -423,8 +425,9 @@ public partial class Digger {
         return score;
     }
     int recordedShots;
+    public static bool TestBridge,TestIntercept;
     public static int PairedTrials;
-    public static string PairRoute;
+    public static string PairRoute,PairBaseline;
     void ComparePolicies(int frames,int[] weights,int delay){
         // No shared planner memory, identical first image and emulated machine.
         Core.CaptureDecision();
@@ -436,9 +439,12 @@ public partial class Digger {
             for(int i=0;i<PairedTrials;i++)for(int order=0;order<2;order++){
                 bool candidate=(i+order)%2==1;
                 if(PairRoute!=null){
-                    finishRoutes.Clear();clusterRoutes.Clear();belowRoutes.Clear();
+                    ParseRoutes(new string[0]);
                     if(candidate)LoadRoutes(PairRoute);
-                }else FinishStraight=candidate;
+                    else if(PairBaseline!=null)LoadRoutes(PairBaseline);
+                }else if(TestBridge)BridgeTurn=candidate;
+                else if(TestIntercept)Intercept=candidate;
+                else FinishStraight=candidate;
                 FinishTarget=oldTarget;
                 string name=candidate?"candidate":"rules";
                 string dir=Directory.CreateDirectory(Path.Combine(folder,i+"-"+name)).FullName;
@@ -450,6 +456,8 @@ public partial class Digger {
                 log.Flush();
             }
         }
+        if(TestBridge)BridgeTurn=false;
+        if(TestIntercept)Intercept=false;
         FinishStraight=oldStraight;FinishTarget=oldTarget;
     }
     public static void Run(string root,string folder,bool watch,int frames,int trials,int seed,string policy,string model,bool layered,int delay){
@@ -529,9 +537,11 @@ public partial class Digger {
                 }
                 if(RouteSearch){
                     var routes=new List<int>();
+                    int firstCol=LeftSearch?2:OuterSweep?13:SweepSearch?9:WideSearch?7:11;
+                    int lastCol=OuterSweep?14:firstCol+3;
                     foreach(int h in new[]{183,159,135})
                         for(int row=8;row>=FinishTarget/15+2;row--)
-                            for(int col=LeftSearch?2:SweepSearch?9:WideSearch?7:11;col<=(LeftSearch?5:SweepSearch?12:WideSearch?10:14);col++)routes.Add(h*150+row*15+col);
+                            for(int col=firstCol;col<=lastCol;col++)routes.Add(h*150+row*15+col);
                     columns=routes.ToArray();
                 }
                 string result=Path.Combine(folder,"lanes.csv");
