@@ -14,7 +14,7 @@ $policy=[Planner]::Load("$PSScriptRoot\results\candidate.csv")
 $current=[Planner]::Load("$PSScriptRoot\results\hunt\candidate.csv")
 $current.AddBonus("$PSScriptRoot\results\extra\bonus.csv")
 $layouts=Get-Content "$PSScriptRoot\results\hunt\candidate.csv"
-foreach($sample in (@(1..7|ForEach-Object {"levels\map$_"})+@('levels\bonus','results\extra\33500','levels\initials','levels\restart','results\hunt\blue','results\level1','results\level2-16'))){
+foreach($sample in (@(1..7|ForEach-Object {"levels\map$_"})+@('levels\bonus','results\extra\33500','results\extra\38000','levels\initials','levels\restart','results\hunt\blue','results\level1','results\level2-16'))){
     $bmp=[Drawing.Bitmap]::FromFile("$PSScriptRoot\$sample.png")
     $pixels=[int[]]::new(640*400)
     try{
@@ -32,6 +32,11 @@ foreach($sample in (@(1..7|ForEach-Object {"levels\map$_"})+@('levels\bonus','re
         continue
     }
     if([SquareAgent]::ScoreBoard($pixels)){throw 'False score board'}
+    if($sample -like '*38000'){
+        if(!$agent.Bonus -or $agent.Green -ne 20 -or $agent.Map.Open -ne (1 -shl 20)){throw 'Corner extra target missing'}
+        if($current.ForLayout($agent.Map.Layout) -eq $current){throw 'Wrong extra policy'}
+        continue
+    }
     if($sample -like '*33500'){
         if(!$agent.Bonus -or $agent.Green -ne 19 -or $agent.Map.Open -ne (1 -shl 18)){throw 'Special target was not recognized'}
         continue
@@ -48,6 +53,7 @@ foreach($sample in (@(1..7|ForEach-Object {"levels\map$_"})+@('levels\bonus','re
     }
     if($sample -match 'map(\d)$'){
         $index=[int]$Matches[1]
+        if(!$agent.Map.Prize){throw "Missing prize in $sample"}
         if($agent.Map.Layout -ne [int]$layouts[$index].Split(',')[0]){throw "Unknown layout $sample"}
         if($current.ForLayout($agent.Map.Layout).ToString() -ne ($layouts[$index] -split ',',2)[1]){throw 'Wrong policy'}
         $turn=$current.Choose($agent.Map,0,-1)
@@ -89,3 +95,13 @@ if($board.NearestPink() -ne 7){throw 'Opening recognition failed'}
 $board.FirstPink=7
 if($production.Choose($board,0,-1) -ne 2){throw 'Illegal opening move'}
 'Neural model, endgame and opening selection passed'
+$last=[Board]::new()
+$last.Open=1
+$last.Trail=[Board]::Borders[0] -bxor [Board]::Road[0,1]
+$last.Enemies.Add(8)
+$finisher=[Planner]::new(35,60,4,50,2)
+$finisher.FinishAtClear(50)
+if($finisher.Choose($last,0,-1) -ne 1){throw 'Missed final edge'}
+$last.Visit(0,1)
+if($last.Open){throw 'Board should be cleared'}
+'Terminal route passed'

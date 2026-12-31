@@ -14,7 +14,7 @@ public static class Runner {
         }
         return count;
     }
-    public static void Play(string local,string folder,string model,int frames,bool watch,int level,string compare,bool dodge,string retryModel,bool campaign,string bonus,string openings,string neural,bool reverse,bool compareNeural,string baseNet){
+    public static void Play(string local,string folder,string model,int frames,bool watch,int level,string compare,bool dodge,string retryModel,bool campaign,string bonus,string openings,string neural,bool reverse,bool compareNeural,string baseNet,bool finish,string prizes){
         var planner=Planner.Load(model);
         var retry=string.IsNullOrEmpty(retryModel)?null:Planner.Load(retryModel);
 
@@ -22,6 +22,12 @@ public static class Runner {
         if(retry!=null)retry.AddBonus(bonus);
         if(!string.IsNullOrEmpty(neural)){
             planner.LoadNetwork(neural);
+        }
+        if(finish)planner.FinishAtClear(50);
+        if(!string.IsNullOrEmpty(prizes))foreach(var line in File.ReadAllLines(prizes)){
+            var fields=line.Split(',');
+            var route=planner.ForLayout(int.Parse(fields[0]));
+            if(route!=planner)route.ValuePrize(int.Parse(fields[1]));
         }
         planner.AddBonus(bonus);
         int[] p=new int[640*400];
@@ -63,7 +69,7 @@ public static class Runner {
                             var player=new SquareAgent{Trace=trace,Dodge=dodge && name=="candidate"};
                             Core.Tap(275);
                             long start=Core.Frames;
-                            int green=0;
+                            int green=0,marked=0,firstCell=0;
                             string result="limit";
                             ulong spawn=0;
                             while(Core.Frames-start<frames){
@@ -71,10 +77,17 @@ public static class Runner {
                                 player.Frame=Core.Frames-start;
                                 int action=player.Next(p,policy);
                                 if(player.Turns==1 && action>=0)spawn=player.Map.Pink;
+                                if(green==0 && player.Map.Prize!=0)marked=player.Map.Prize;
+                                if(green==0 && player.Green>0)firstCell=player.Map.Layout&~player.Map.Open;
                                 green=Math.Max(green,player.Green);
                                 if((p[390*640+79]&0xffffff)!=0xffff55){result="loss";break;}
                                 if(player.Map.Open==0 && RedSquares(p)>=5){result="win";break;}
                                 if(action>=0)Core.Tap(Board.Keys[action],2);
+                            }
+                            if(!string.IsNullOrEmpty(prizes)){
+                                string bonusLog=Path.Combine(folder,"first.csv");
+                                if(!File.Exists(bonusLog))File.WriteAllText(bonusLog,"level,policy,marked,first,capture"+Environment.NewLine);
+                                File.AppendAllText(bonusLog,string.Join(",",level,name,marked,firstCell,(marked&firstCell)!=0)+Environment.NewLine);
                             }
                             trace.Finish(result);
                             Core.Save(Path.Combine(folder,name+".png"));

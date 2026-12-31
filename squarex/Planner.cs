@@ -8,7 +8,7 @@ public sealed class Board {
     public static readonly ulong[] Borders=new ulong[25];
     public static readonly ulong[,] Road=new ulong[36,4];
     public ulong Trail,Allowed=ulong.MaxValue;
-    public int Open,Layout,WithoutNet;
+    public int Open,Layout,WithoutNet,Prize;
     public int FirstPink=-1;
     public int NearestPink(){
         int node=-1;
@@ -48,7 +48,20 @@ public sealed class Planner {
         foreach(var child in starts.Values)child.Attach(net,scale);
         if(late!=null)late.Attach(net,scale);
     }
-    int threshold;
+    int threshold,prizeWeight;
+    public void ValuePrize(int weight){
+        prizeWeight=weight;
+        foreach(var route in routes.Values)route.ValuePrize(weight);
+        foreach(var route in starts.Values)route.ValuePrize(weight);
+        if(late!=null)late.ValuePrize(weight);
+    }
+    int clearBonus=-1;
+    public void FinishAtClear(int reward){
+        clearBonus=reward;
+        foreach(var route in routes.Values)route.FinishAtClear(reward);
+        foreach(var route in starts.Values)route.FinishAtClear(reward);
+        if(late!=null)late.FinishAtClear(reward);
+    }
     readonly int[] dangerDistance=new int[36];
     ulong powers;
     readonly int[] queue=new int[36],distance=new int[36];
@@ -107,7 +120,7 @@ public sealed class Planner {
     }
     ulong wanted,allowed;
     int targets,unassisted;
-    int Search(int p,ulong trail,int left,int reverse,bool safe,ulong blue,out int best){
+    int Search(int p,ulong trail,int left,int reverse,bool safe,ulong blue,int prize,out int best){
         int score=int.MinValue,raw=int.MinValue;
         best=0;
         for(int d=0;d<4;d++){
@@ -125,6 +138,7 @@ public sealed class Planner {
             if(reserve>0 && (safe || protecting) && (powers&(1UL<<q))!=0)value-=reserve;
             if((blue&(1UL<<q))!=0)value+=hunt;
             int now=(d==reverse?-14:0)+value*left/depth;
+            int nextPrize=prize;
             if((trail&edge)==0 && (wanted&edge)!=0){
                 now+=22;
                 // Bias unfinished perimeter roads without rewarding repeated laps.
@@ -132,12 +146,20 @@ public sealed class Planner {
                 for(int i=0;i<25;i++){
                     if((targets&(1<<i))==0 || (Board.Borders[i]&edge)==0)continue;
                     now+=6;
-                    if(((trail|edge)&Board.Borders[i])==Board.Borders[i])now+=finish;
+                    bool special=(prize&(1<<i))!=0;
+                    if(special)now+=prizeWeight;
+                    if(((trail|edge)&Board.Borders[i])==Board.Borders[i]){
+                        now+=finish+(special?2*prizeWeight:0);
+                        nextPrize=0;
+                    }
                 }
             }
-            if(left>1){
+            // No enemy can catch us on a hypothetical turn after the board is cleared.
+            if(clearBonus>=0 && (edge&wanted&~trail)!=0 && (wanted&~(trail|edge))==0)
+                now+=clearBonus;
+            else if(left>1){
                 int unused;
-                now+=Search(q,trail|edge,left-1,(d+2)%4,safe || pickup,blue&~(1UL<<q),out unused)*8/10;
+                now+=Search(q,trail|edge,left-1,(d+2)%4,safe || pickup,blue&~(1UL<<q),nextPrize,out unused)*8/10;
             }
             if(left==depth){
                 if(now>raw){raw=now;unassisted=d;}
@@ -248,7 +270,7 @@ public sealed class Planner {
         if(network!=null)for(int d=0;d<4;d++)if((Board.Road[p,d]&allowed)!=0)
             penalty[d]=(int)Math.Round(strength*network.Predict(RiskNet.Features(b,p,d)));
         int best;
-        Search(p,b.Trail,depth,previous<0?-1:(previous+2)%4,false,b.Blue,out best);
+        Search(p,b.Trail,depth,previous<0?-1:(previous+2)%4,false,b.Blue,b.Prize,out best);
         b.WithoutNet=unassisted;
         return best;
     }

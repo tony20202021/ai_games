@@ -59,7 +59,21 @@ public sealed class SquareAgent {
             if(Pixel(p,x,y)==0x55ff55){Green++;Map.Layout|=1<<i;}
             if(Pixel(p,x,y)==0xaaaaaa || (Bonus && Pixel(p,x,y)==0))Map.Open|=1<<i;
         }
+        Map.Prize=0;
+        if(!Bonus && Green==0)for(int i=0;i<25;i++){
+            if((Map.Open&(1<<i))==0)continue;
+            int x=CX(i%5),y=CY(i/5),cyan=0,gold=0;
+            for(int j=20;j<60;j+=3)for(int k=12;k<72;k+=3){
+                int c=Pixel(p,x+k,y+j);
+                if(c==0x55ffff)cyan++;
+                if(c==0xffff55)gold++;
+            }
+            if(cyan>=5 && gold>=5){Map.Prize=1<<i;break;}
+        }
         Map.Layout|=Map.Open;
+        // The extra cube can appear in a previously blue corner or at the center.
+        // Keep the original route family while allowing the new target in Open.
+        if(Bonus)Map.Layout=((1<<25)-1)&~((1<<0)|(1<<4)|(1<<12)|(1<<20)|(1<<24));
         for(int v=0;v<36;v++)for(int d=1;d<=2;d++){
             if(Board.Road[v,d]==0)continue;
             int mid=Pixel(p,CX(v%6)+(d==1?42:0),CY(v/6)+(d==2?38:0));

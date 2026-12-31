@@ -24,11 +24,11 @@ public static class Levels {
     }
     sealed class Score{
         public readonly int[] Trials=new int[36],Cleared=new int[36];
-        public int Wins,Losses,Cells,Steps,Pinks,Full,Decisions,Changes,Disagreements;
+        public int Wins,Losses,Cells,Steps,Pinks,Full,Paid,Decisions,Changes,Disagreements;
         public int Value {get{return Wins*150-Losses*60+Cells*8-Steps/6;}}
         public override string ToString(){return string.Join(",",Wins,Losses,Cells,Steps,Pinks,Value);}
     }
-    static Score Series(Planner policy,int seed,int cases,int only,bool shieldMode,bool varied=false,RiskNet.Dataset data=null,bool extra=false,Planner compare=null){
+    static Score Series(Planner policy,int seed,int cases,int only,bool shieldMode,bool varied=false,RiskNet.Dataset data=null,bool extra=false,Planner compare=null,bool strict=false,bool prizes=false){
         var total=new Score();
         for(int n=0;n<cases;n++){
             int level=only;
@@ -55,6 +55,10 @@ public static class Levels {
                 for(int d=0;d<4;d++)if((Board.Road[v,d]&b.Allowed)!=0)degree++;
                 if(degree<2)continue;
                 b.Pink|=bit;remaining&=remaining-1;
+            }
+            if(prizes){
+                var draw=new Random(seed*11+n+level*10000);
+                do{b.Prize=1<<draw.Next(25);}while((b.Open&b.Prize)==0);
             }
             b.FirstPink=b.NearestPink();
             if(b.FirstPink>=0)total.Trials[b.FirstPink]++;
@@ -90,11 +94,15 @@ public static class Levels {
                 if((b.Pink&(1UL<<player))!=0){
                     b.Pink&=~(1UL<<player);shield=protection;total.Pinks++;
                 }
+                if(b.Prize!=0 && b.Open!=map.Open){
+                    if((b.Open&b.Prize)==0)total.Paid++;
+                    b.Prize=0;
+                }
+                if(strict && shield==0 && enemies.Contains(player)){total.Losses++;break;}
                 if(b.Open==0){
                     if(extra && !extraActive){
                         // Once all 20 cells are closed, one becomes a new four-edge target.
-                        int cell;
-                        do{cell=layout.Next(25);}while((map.Open&(1<<cell))==0);
+                        int cell=layout.Next(25);
                         b.Open=1<<cell;
                         b.Trail&=~Board.Borders[cell];
                         extraActive=true;total.Full++;
@@ -173,6 +181,70 @@ public static class Levels {
             }
         }
         File.WriteAllLines(Path.Combine(folder,"candidate.csv"),finalRows);
+    }
+    public static void Prize(string root,string folder){
+        LoadMaps(root);
+        string source=Path.Combine(root,"results","watch.csv");
+        int[] weights={0,10,25,50,100};
+        using(var selected=new StreamWriter(Path.Combine(folder,"prize.csv")))
+        using(var verify=new StreamWriter(Path.Combine(folder,"test.csv")))
+        using(var report=new StreamWriter(Path.Combine(folder,"validation.csv"))){
+            verify.WriteLine("level,weight,prizes,wins,losses,cells,steps,pinks,value");
+            report.AutoFlush=true;
+            report.WriteLine("level,weight,prizes,wins,losses,cells,steps,pinks,value");
+            for(int i=0;i<7;i++){
+                var scores=PolicySearch.Evaluate(weights,w=>{
+                    var policy=Planner.Load(source);
+                    policy.ValuePrize(w);
+                    return Series(policy,19200000,256,i,true,true,null,false,null,true,true);
+                });
+                int best=PolicySearch.Best(scores,s=>s.Wins);
+                selected.WriteLine(boards[i].Open+","+weights[best]);
+                var chosen=new[]{0,weights[best]};
+                var results=PolicySearch.Evaluate(chosen,w=>{
+                    var policy=Planner.Load(source);
+                    policy.ValuePrize(w);
+                    return Series(policy,19800000,512,i,true,true,null,false,null,true,true);
+                });
+                for(int k=0;k<2;k++)verify.WriteLine((i+1)+","+chosen[k]+","+results[k].Paid+","+results[k]);
+                for(int j=0;j<weights.Length;j++)report.WriteLine((i+1)+","+weights[j]+","+scores[j].Paid+","+scores[j]);
+            }
+        }
+    }
+    public static void Finish(string root,string folder){
+        LoadMaps(root);
+        string source=Path.Combine(root,"results","watch.csv");
+        int[] rewards={-1,0,50,100,200,400};
+        int[] totals=new int[rewards.Length];
+        using(var log=new StreamWriter(Path.Combine(folder,"validation.csv"))){
+            log.WriteLine("level,reward,wins,losses,cells,steps,pinks,value");
+            for(int i=0;i<7;i++){
+                var scores=PolicySearch.Evaluate(rewards,r=>{
+                    var policy=Planner.Load(source);
+                    policy.FinishAtClear(r);
+                    return Series(policy,17200000,160,i,true,true,null,false,null,true);
+                });
+                for(int j=0;j<rewards.Length;j++){
+                    log.WriteLine((i+1)+","+rewards[j]+","+scores[j]);
+                    totals[j]+=scores[j].Wins;
+                }
+            }
+        }
+        int best=1;
+        for(int j=2;j<totals.Length;j++)if(totals[j]>totals[best])best=j;
+        Console.WriteLine("Wins "+string.Join(",",totals)+" selected "+rewards[best]);
+        using(var report=new StreamWriter(Path.Combine(folder,"test.csv"))){
+            report.WriteLine("level,reward,wins,losses,cells,steps,pinks,value");
+            for(int i=0;i<7;i++){
+                int[] pair={-1,rewards[best]};
+                var scores=PolicySearch.Evaluate(pair,r=>{
+                    var policy=Planner.Load(source);
+                    policy.FinishAtClear(r);
+                    return Series(policy,18100000,512,i,true,true,null,false,null,true);
+                });
+                for(int j=0;j<2;j++)report.WriteLine((i+1)+","+pair[j]+","+scores[j]);
+            }
+        }
     }
     public static void Audit(string root,string folder){
         LoadMaps(root);
