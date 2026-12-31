@@ -1,5 +1,18 @@
 ﻿# Squarex 1.2
 
+## Отладка с неограниченными попытками
+
+Двойной щелчок по [watch-debug.cmd](watch-debug.cmd) открывает игру с профилем split75 и новым бонусным маршрутом. Для обычной проверки силы используйте [watch.cmd](watch.cmd). Режимы используют разные локальные копии игры.
+
+На этом компьютере файл C:\games\Squarex\SQUAREX.EXE запускает отладочную версию. Исходный файл сохранён рядом под именем SQUAREX_old.EXE. Для подготовки рабочей копии использован [Deark](https://entropymine.com/deark/) 1.7.4. Изменено списание жизни после столкновения. Лимит времени уровня, возврат к началу карты и набор уровней shareware сохранены. Файлы игры отсутствуют в Git. При первом запуске -Unlimited копирует игру в local\unlimited\game. Скрипт проверяет контрольную сумму отладочного EXE. Для восстановления обычной версии в C:\games\Squarex достаточно скопировать SQUAREX_old.EXE поверх SQUAREX.EXE.
+
+[До столкновения](results/unlimited/9000.png), [после столкновения](results/unlimited/9500.png) и [на новой попытке](results/unlimited/10000.png) осталось четыре жизни. В отладочном режиме бот распознаёт повтор по возврату на исходную позицию с очищенными дорогами на той же карте. В progress.csv события debug-retry-alternate и debug-retry показывают смену маршрута. В risk.csv неудачная попытка заканчивается меткой loss. Эти партии нельзя засчитывать как обычные победы.
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\run.ps1 -Unlimited -Campaign -PolicyFolder results\split75 -Fresh -BonusModel results\bonusSearch\bonus.csv -Folder runs\debug01
+
+Проверка с обычными жизнями для сравнения приведена в [журнале split75](results/split75/campaign.csv). Бот получил дополнительную жизнь в бонусе и выбыл на шестой карте.
+
+
 [Смотреть игру бота](watch.cmd) можно двойным щелчком по `squarex\watch.cmd`. Из PowerShell подойдёт команда
 
 ```powershell

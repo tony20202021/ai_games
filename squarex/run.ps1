@@ -1,4 +1,4 @@
-param([ValidateRange(1,10000000)][int]$Frames=2400,[string]$Folder,[ValidateRange(0,7)][int]$Level=0,[switch]$Watch,[string]$Model,[string]$Compare,[switch]$Dodge,[string]$RetryModel,[switch]$Campaign,[string]$Openings,[switch]$Neural,[switch]$Reverse,[string]$NetworkFolder,[switch]$CompareNeural,[switch]$Finish,[switch]$Prize,[switch]$Motion,[switch]$Launch,[ValidateSet("current","history")][string]$Correction,[switch]$VsCurrent,[string]$CompareNetworkFolder,[ValidateRange(0,100)][int]$Probes=0,[string]$PolicyFolder,[string]$RankWeights,[switch]$Fresh,[switch]$NeuralRetry,[string]$BonusModel,[string]$BonusDuel)
+param([ValidateRange(1,2147483647)][int]$Frames=2400,[string]$Folder,[ValidateRange(0,7)][int]$Level=0,[switch]$Watch,[string]$Model,[string]$Compare,[switch]$Dodge,[string]$RetryModel,[switch]$Campaign,[string]$Openings,[switch]$Neural,[switch]$Reverse,[string]$NetworkFolder,[switch]$CompareNeural,[switch]$Finish,[switch]$Prize,[switch]$Motion,[switch]$Launch,[ValidateSet("current","history")][string]$Correction,[switch]$VsCurrent,[string]$CompareNetworkFolder,[ValidateRange(0,100)][int]$Probes=0,[string]$PolicyFolder,[string]$RankWeights,[switch]$Fresh,[switch]$NeuralRetry,[string]$BonusModel,[string]$BonusDuel,[switch]$Unlimited)
 $ErrorActionPreference='Stop'
 $motionLayout=0
 if($PolicyFolder){
@@ -30,15 +30,25 @@ if($RetryModel){$RetryModel=(Resolve-Path $RetryModel).Path}
 $shared=Join-Path $PSScriptRoot '..\shared'
 . "$shared\core.ps1"
 $local="$PSScriptRoot\local"
+if($Unlimited){
+    if($Probes -or $Compare -or $BonusDuel -or $Level){throw 'Use unlimited cubes in a full game only'}
+    $local=Join-Path $local 'unlimited'
+    $source=Get-Item 'C:\games\Squarex'
+    $expected='D3AC751AB62AC1668E5AED0B053D5F5B489AF0F3A454823AF471928BC74581E9'
+    if((Get-FileHash "$source\SQUAREX.EXE").Hash -ne $expected){throw 'Expected the tested unlimited-cubes version in C:\games\Squarex'}
+    if($Campaign -and !$PSBoundParameters.ContainsKey('Frames')){$Frames=[int]::MaxValue}
+    if(!$RetryModel){$RetryModel="$PSScriptRoot\results\reserve\candidate.csv"}
+}
 $game="$local\game"
 New-Item -ItemType Directory -Force $game | Out-Null
-$source=Get-ChildItem "$HOME\D-Fend Reloaded\VirtualHD" -Directory -Filter 'Squarex*' -ErrorAction SilentlyContinue|Select-Object -First 1
+if(!$Unlimited){$source=Get-ChildItem "$HOME\D-Fend Reloaded\VirtualHD" -Directory -Filter 'Squarex*' -ErrorAction SilentlyContinue|Select-Object -First 1}
 foreach($file in @('SQUAREX.EXE','SQUAREX.JFT')+@(1..3|ForEach-Object {"SQUAREX$_.JFT"})+@(1..8|ForEach-Object {"SQUAREX.OV$_"})){
     if(!(Test-Path "$game\$file")){
         if(!$source){throw "Missing $file in $game"}
         Copy-Item -LiteralPath (Join-Path $source.FullName $file) -Destination $game
     }
 }
+if($Unlimited -and (Get-FileHash "$game\SQUAREX.EXE").Hash -ne $expected){throw 'Unexpected local debug copy'}
 if (!$Folder) {$Folder=Join-Path $PSScriptRoot ('runs\session-'+(Get-Date -Format yyyyMMdd-HHmmss-fff))}
 $dir=New-Item -ItemType Directory -Path $Folder
 Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\RiskNet.cs","$PSScriptRoot\TurnHistory.cs","$PSScriptRoot\Planner.cs","$PSScriptRoot\SquareAgent.cs","$PSScriptRoot\Runner.cs","$PSScriptRoot\BranchStudy.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
@@ -56,6 +66,7 @@ if($NeuralRetry -and (!$RetryModel -or !$NetworkFolder -or $Compare -or $Probes)
     throw 'Neural retries require a retry model and network in a multi-life game'
 }
 [Runner]::NeuralRetry=[bool]$NeuralRetry
+[Runner]::Unlimited=[bool]$Unlimited
 [Runner]::Fresh=[bool]$Fresh
 [Runner]::MotionLayout=$motionLayout
 if($RankWeights){[Runner]::Correction=(Resolve-Path $RankWeights).Path}

@@ -17,6 +17,7 @@ public static class Runner {
         }
         return count;
     }
+    public static bool Unlimited;
     public static string BonusDuel;
     static void CompareBonus(string folder,string model,string original,int[] pixels,bool reverse){
         Core.CaptureDecision();
@@ -77,7 +78,7 @@ public static class Runner {
         agent.Map.History=TurnHistory.Load(Correction);
         Core.Start(local,"SQUAREX.EXE",10000);
         try{
-            using(var view=watch?new FrameWindow("Squarex  |  AI Games  |  DOSBox Pure"):null){
+            using(var view=watch?new FrameWindow(Unlimited?"Squarex  |  Unlimited cubes  |  Debug":"Squarex  |  AI Games  |  DOSBox Pure"):null){
                 // Skip the publisher logo. Space dismisses the title screen.
                 for(int i=0;i<610;i+=10){
                     Core.Tick(10);
@@ -153,6 +154,7 @@ public static class Runner {
                     log.WriteLine("frame,x,y,open,trail,enemies,dir,green,pink");
                     int sample=0,layout=0,clears=0;
                     var lives=new LifeCounter();
+                    var restarts=new RestartDetector();
                     bool alternate=false,entered=false;
                     var progress=Path.Combine(folder,"progress.csv");
                     File.WriteAllText(progress,"frame,layout,reserves,event"+Environment.NewLine);
@@ -200,13 +202,23 @@ public static class Runner {
                         entered=false;
                         agent.Frame=Core.Frames-begin;
                         if(MotionLayout!=0)agent.Motion=!alternate && layout==MotionLayout;
-                        int next=agent.Next(p,alternate?retry:planner);
+                        int oldX=agent.X,oldY=agent.Y;
+                        agent.Read(p);
+                        bool restarted=Unlimited && restarts.Update(agent,layout);
+                        if(restarted){
+                            trace.Finish("loss");
+                            agent.Reset();
+                            alternate=retry!=null && !alternate;
+                            if(MotionLayout!=0)agent.Motion=!alternate && layout==MotionLayout;
+                            if(Fresh)agent.AwaitRestart(layout);
+                        }
+                        int next=agent.Decide(alternate?retry:planner,oldX,oldY);
                         if(!string.IsNullOrEmpty(BonusDuel) && agent.Bonus && agent.X>=0 && agent.Green==0 && agent.Map.Pink!=0 && agent.Map.Open==agent.Map.Layout){
                             CompareBonus(folder,model,bonus,p,reverse);
                             return;
                         }
                         int left=Reserves(p);
-                        string status=null;
+                        string status=restarted?(alternate?"debug-retry-alternate":"debug-retry"):null;
                         // Some level transitions draw the player before all cells have appeared.
                         if(agent.Bonus && agent.X<0 && SquareAgent.Ready(p)){
                             Core.Tap(275);lastMove=Core.Frames;
@@ -219,7 +231,7 @@ public static class Runner {
                             layout=agent.Map.Layout;
                             status=agent.Bonus?"bonus":"start";
                         }
-                        if(lives.Update(left) && layout!=0){
+                        if(lives.Update(left) && layout!=0 && !Unlimited){
                             trace.Finish("loss");agent.ClearHistory();
                             if(Fresh && planner.ForLayout(layout)!=planner && !agent.Bonus){agent.AwaitRestart(layout);next=-1;}
                             alternate=retry!=null && !alternate;
@@ -231,6 +243,7 @@ public static class Runner {
                             status="clear";
                             Core.Save(Path.Combine(folder,"clear-"+clears+".png"));
                         }
+                        if(restarted && !watch)Core.Save(Path.Combine(folder,"retry-"+(Core.Frames-begin)+".png"));
                         if(status!=null)File.AppendAllText(progress,string.Join(",",Core.Frames-begin,layout,lives.Count,status)+Environment.NewLine);
                         if(status=="clear"){
                             bool last=layout==18295249;

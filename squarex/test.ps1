@@ -244,3 +244,25 @@ $rng=[Random]::new(46235)
     if($mutant.ToString() -notmatch '\|[1-6]\|'){throw 'Missing bonus endgame'}
 }
 'Bonus policy isolation and switch thresholds passed'
+$respawn=[RestartDetector]::new()
+$player=[SquareAgent]::new()
+$player.Map.Layout=33349309
+$player.X=104
+$player.Y=14
+if($respawn.Update($player,33349309)){throw 'Opening counted as loss'}
+$player.Map.Trail=16
+$player.X=188
+if($respawn.Update($player,33349309)){throw 'Moving counted as loss'}
+$player.Map.Trail=0
+$player.X=104
+$player.Map.Layout=33349309 -band (-bnot 1)
+if($respawn.Update($player,33349309)){throw 'Incomplete board counted as restart'}
+$player.Map.Layout=33349309
+if(!$respawn.Update($player,33349309)){throw 'Unlimited restart missed'}
+if($respawn.Update($player,33349309)){throw 'Duplicate unlimited restart'}
+$player.Map.Trail=16
+$null=$respawn.Update($player,33349309)
+$player.Map.Trail=0
+$null=$respawn.Update($player,0)
+if($respawn.Update($player,33349309)){throw 'New board counted as restart'}
+'Unlimited restart and level boundary passed'

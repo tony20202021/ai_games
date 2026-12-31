@@ -164,6 +164,9 @@ public sealed class SquareAgent {
     public int Next(int[] pixels,Planner planner){
         int oldX=X,oldY=Y;
         Read(pixels);
+        return Decide(planner,oldX,oldY);
+    }
+    public int Decide(Planner planner,int oldX,int oldY){
         if(!ResumeAtStart())return -1;
         if(X<0 || Map.Open==0){if(X<0)still=0;return -1;}
         if(Map.Trail==0 && X<=145 && Y<25)Map.FirstPink=Map.NearestPink();
@@ -223,5 +226,19 @@ public sealed class LifeCounter {
         if(visible==Count-1){Count=visible;return true;}
         if(visible>Count)Count=visible;
         return false;
+    }
+}
+
+// With unlimited cubes the reserve icons never signal a lost attempt.
+// The same board restarts at the top left with every road unmarked.
+public sealed class RestartDetector {
+    bool armed;
+    public bool Update(SquareAgent a,int layout){
+        if(layout==0 || a.Bonus){armed=false;return false;}
+        if(a.Map.Trail!=0 && a.Map.Layout==layout && a.X>=0)armed=true;
+        if(!armed || a.X<100 || a.X>132 || a.Y<10 || a.Y>35 ||
+            a.Map.Trail!=0 || a.Green!=0 || a.Map.Layout!=layout)return false;
+        armed=false;
+        return true;
     }
 }
