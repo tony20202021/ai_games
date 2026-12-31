@@ -10,6 +10,9 @@ public sealed class ShotPolicy {
     readonly Random random;
     readonly bool train;
     public int Offset, Decisions;
+    internal int ForcedFirst=-1;
+    internal int FirstTarget;
+    internal double FirstVX;
     public bool Aiming;
     public int AboveMs;
     int round, top;
@@ -101,6 +104,10 @@ public sealed class ShotPolicy {
                 double pick=random.NextDouble()*sum;
                 for(int i=0;i<5;i++) if((pick-=p[i])<=0){choice=i;break;}
             }
+            if(Decisions==0){
+                FirstTarget=target;FirstVX=vx;
+                if(ForcedFirst>=0)choice=ForcedFirst;
+            }
             double[] g=(double[])f[choice].Clone();
             for(int j=0;j<N;j++) for(int i=0;i<5;i++) g[j]-=f[i][j]*p[i]/sum;
             Offset=new int[]{-15,-5,0,5,15}[choice];
@@ -112,6 +119,33 @@ public sealed class ShotPolicy {
         }
         int aim=Math.Max(80+width/2,Math.Min(432-width/2,target-Offset));
         return Math.Abs(aim-paddle)<=8?0:Math.Sign(aim-paddle);
+    }
+    // Full-information policy gradient from matched first-contact trials.
+    internal void Compare(string map,int target,double vx,double[] returns){
+        double[][] f=new double[5][];
+        double[] p=new double[5];
+        double sum=0,expected=0;
+        for(int i=0;i<5;i++){
+            int col;
+            f[i]=Features(map,target,i,vx,out col);
+            double logit=0;
+            for(int j=0;j<N;j++) logit+=weights[j]*f[i][j];
+            p[i]=Math.Exp(Math.Max(-12,Math.Min(12,logit)));
+            sum+=p[i];expected+=p[i]*returns[i];
+        }
+        expected/=sum;
+        for(int j=0;j<N;j++){
+            double delta=0;
+            for(int i=0;i<5;i++) delta+=p[i]*(returns[i]-expected)*f[i][j]/sum;
+            weights[j]+=0.04*delta;
+        }
+    }
+    internal void BeginTrial(int forced){
+        ForcedFirst=forced;Decisions=0;Aiming=false;Offset=0;AboveMs=0;
+        round=top=first=0;lastTime=0;shots.Clear();
+    }
+    internal void SaveCheckpoint(string path){
+        using(var writer=new BinaryWriter(File.Create(path)))foreach(double v in weights)writer.Write(v);
     }
     public void Finish(string file,string log){
         double[] update=new double[N];
