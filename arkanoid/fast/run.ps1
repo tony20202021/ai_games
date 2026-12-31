@@ -27,19 +27,7 @@ if ($ServeTargets) {
 }
 $root=Split-Path $PSScriptRoot -Parent
 $local="$PSScriptRoot\local"
-$dll="$local\dosbox_pure_libretro.dll"
-$hash='67C29CD7F8FF9F473DAA6D8E7A5A537F9E0EB2AB9E6CEF66248F28DBA3EC8AF2'
-if (!(Test-Path $dll)) {
-    New-Item -ItemType Directory -Force $local |Out-Null
-    $url='https://buildbot.libretro.com/nightly/windows/x86_64/latest/dosbox_pure_libretro.dll.zip'
-    curl.exe -fsSL $url -o "$local\core.zip"
-    if ($LASTEXITCODE) {throw 'Could not download DOSBox Pure'}
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $zip=[IO.Compression.ZipFile]::OpenRead("$local\core.zip")
-    try {[IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry('dosbox_pure_libretro.dll'),$dll)}
-    finally {$zip.Dispose()}
-}
-if ((Get-FileHash $dll).Hash -ne $hash) {throw 'Core version differs from tested build. Check the release before changing the pinned hash.'}
+. "$root\..\shared\core.ps1"
 $game="$HOME\D-Fend Reloaded\VirtualHD\ARCANOID\ARKANOID.EXE"
 if (!(Test-Path "$local\game\ARKANOID.EXE")) {
     New-Item -ItemType Directory -Force "$local\game" |Out-Null
@@ -56,7 +44,8 @@ if (!$ShotWeights) {$ShotWeights="$root\strategy\shots.bin"}
 Copy-Item -LiteralPath $ModelPath -Destination "$folder\weights.bin"
 if ($ColdStart) {[IO.File]::WriteAllBytes("$folder\shots.bin",(New-Object byte[] (24*8)))}
 elseif ($Mode -like '*Strategy') {Copy-Item -LiteralPath $ShotWeights -Destination "$folder\shots.bin"}
-Add-Type -Path "$PSScriptRoot\Core.cs","$PSScriptRoot\FastRunner.cs","$PSScriptRoot\Contacts.cs","$root\Tracker.cs","$root\boss\BossDodge.cs","$root\Policy.cs","$root\strategy\ShotPolicy.cs" -ReferencedAssemblies System.Drawing
+Add-Type -Path "$root\..\shared\Core.cs","$PSScriptRoot\FastRunner.cs","$PSScriptRoot\Contacts.cs","$root\Tracker.cs","$root\boss\BossDodge.cs","$root\Policy.cs","$root\strategy\ShotPolicy.cs" -ReferencedAssemblies System.Drawing
+Initialize-GameCore
 $opener=$null
 $refModel=$null
 $board=2

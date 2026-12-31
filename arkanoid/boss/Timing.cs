@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Threading.Tasks;
 using System.Collections.Generic;
 public static partial class DodgeTrials {
     public static void Timing(string root,string folder){
@@ -11,16 +10,12 @@ public static partial class DodgeTrials {
         foreach(int b in new[]{15,20,28,40})
         foreach(int d in new[]{7,10})
         foreach(int r in new[]{20,45})options.Add(new BossDodge(m,l,b,360,d,r));
-        var scores=new Result[options.Count];
-        Parallel.For(0,options.Count,new ParallelOptions{MaxDegreeOfParallelism=3},i=>{
-            scores[i]=Series(root,options[i],90000,4000);
-        });
-        int best=0;
+        var scores=PolicySearch.Evaluate(options,option=>Series(root,option,90000,4000));
+        int best=PolicySearch.Best(scores,r=>r.Score);
         using(var log=new StreamWriter(Path.Combine(folder,"train.csv"))){
             log.WriteLine("margin,lead,catchWeight,speed,dead,reaction,hit,miss,safe,score");
             for(int i=0;i<options.Count;i++){
                 var r=scores[i];
-                if(r.Score>scores[best].Score)best=i;
                 log.WriteLine(string.Join(",",options[i].Parameters(),r.hit,r.miss,r.safe,r.Score));
             }
         }

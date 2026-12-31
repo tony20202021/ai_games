@@ -1,0 +1,20 @@
+param([ValidateRange(1,10000000)][int]$Frames=2400,[string]$Folder,[switch]$Watch,[string]$Model)
+$ErrorActionPreference='Stop'
+$shared=Join-Path $PSScriptRoot '..\shared'
+. "$shared\core.ps1"
+$local="$PSScriptRoot\local"
+$game="$local\game"
+New-Item -ItemType Directory -Force $game | Out-Null
+$source=Get-ChildItem "$HOME\D-Fend Reloaded\VirtualHD" -Directory -Filter 'Squarex*' -ErrorAction SilentlyContinue|Select-Object -First 1
+foreach($file in @('SQUAREX.EXE','SQUAREX.JFT')+@(1..3|ForEach-Object {"SQUAREX$_.JFT"})+@(1..8|ForEach-Object {"SQUAREX.OV$_"})){
+    if(!(Test-Path "$game\$file")){
+        if(!$source){throw "Missing $file in $game"}
+        Copy-Item -LiteralPath (Join-Path $source.FullName $file) -Destination $game
+    }
+}
+if (!$Folder) {$Folder=Join-Path $PSScriptRoot ('runs\session-'+(Get-Date -Format yyyyMMdd-HHmmss-fff))}
+$dir=New-Item -ItemType Directory -Path $Folder
+Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Planner.cs","$PSScriptRoot\SquareAgent.cs","$PSScriptRoot\Runner.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
+Initialize-GameCore
+if(!$Model){$Model="$PSScriptRoot\results\candidate.csv"}
+[Runner]::Play($local,$dir.FullName,(Resolve-Path $Model).Path,$Frames,[bool]$Watch)

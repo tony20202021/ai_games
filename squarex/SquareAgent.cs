@@ -1,0 +1,63 @@
+using System;
+using System.IO;
+using System.Collections.Generic;
+public sealed class SquareAgent {
+    public readonly Board Map=new Board();
+    public int X=-1,Y=-1,Turns;
+    int last=-1,dir=-1,still=0;
+    public static int CX(int c){return 103+84*c;}
+    public static int CY(int r){return (int)Math.Round(13+66*8.0/7*r);}
+    static int Pixel(int[] p,int x,int y){return p[y*640+x]&0xffffff;}
+    public static bool Ready(int[] p){return Pixel(p,97,7)==0x5555ff && Pixel(p,202,180)==0x00aa00;}
+    public void Read(int[] p){
+        Map.Enemies.Clear();X=Y=-1;
+        for(int y=10;y<=393;y+=2)for(int x=100;x<=525;x+=2){
+            int c=Pixel(p,x,y);
+            if(c!=0xffff55 && c!=0xff5555)continue;
+            if(Pixel(p,x+3,y+3)!=c || Pixel(p,x+3,y)!=c || Pixel(p,x,y+3)!=c)continue;
+            int xx=x+2,yy=y+2;
+            if(Math.Abs(xx-CX((xx-61)/84))>4 && Math.Abs(yy-CY((yy+25)/75))>4)continue;
+            if(c==0xffff55){X=xx;Y=yy;}
+            else {
+                int node=(xx-61)/84+6*((yy+25)/75);
+                if(!Map.Enemies.Contains(node))Map.Enemies.Add(node);
+            }
+        }
+        Map.Open=0;Map.Trail=0;Map.Allowed=0;
+        for(int i=0;i<25;i++){
+            int x=CX(i%5)+20,y=CY(i/5)+20;
+            if(Pixel(p,x,y)==0xaaaaaa)Map.Open|=1<<i;
+        }
+        for(int v=0;v<36;v++)for(int d=1;d<=2;d++){
+            if(Board.Road[v,d]==0)continue;
+            int mid=Pixel(p,CX(v%6)+(d==1?42:0),CY(v/6)+(d==2?38:0));
+            if(mid!=0x0000aa)Map.Allowed|=Board.Road[v,d];
+            int n=0;
+            for(int k=9;k<65;k+=3){
+                int x=CX(v%6)+(d==1?k:0),y=CY(v/6)+(d==2?k:0);
+                if(Pixel(p,x,y)==0xaa0000 || Pixel(p,x-1,y)==0xaa0000 || Pixel(p,x,y-1)==0xaa0000)n++;
+            }
+            if(n>=8)Map.Trail|=Board.Road[v,d];
+        }
+    }
+    public int Next(int[] pixels,Planner planner){
+        int oldX=X,oldY=Y;
+        Read(pixels);
+        if(X<0 || Map.Open==0){if(X<0)still=0;return -1;}
+        still=(X==oldX && Y==oldY)?still+1:0;
+        if(still>=6){Reset();still=0;}
+        int col=(X-61)/84,row=(Y+25)/75;
+        int node=col+row*6;
+        int dx=Math.Abs(X-CX(col)),dy=Math.Abs(Y-CY(row));
+        if(node==last || dx+dy>27)return -1;
+        if(dir>=0 && node!=last+Board.Step[dir] && dx+dy>4)return -1;
+        ulong trail=Map.Trail;
+        int open=Map.Open;
+        if(last>=0 && node==last+Board.Step[dir])Map.Visit(last,dir);
+        int move=planner.Choose(Map,node,dir);
+        Map.Trail=trail;Map.Open=open;
+        last=node;dir=move;Turns++;
+        return move;
+    }
+    public void Reset(){last=dir=-1;}
+}

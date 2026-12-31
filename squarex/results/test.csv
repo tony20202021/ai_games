@@ -1,0 +1,3 @@
+policy,finish,risk,depth,wins,lost,cells,moves,points
+baseline,40,65,4,9,83,578,3875,2585
+candidate,15,110,3,40,35,904,7589,10123

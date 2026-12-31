@@ -39,11 +39,12 @@ public static class Core {
     static Poll poll=()=>{};
     static bool[] keys=new bool[512];
     static Input input=(a,b,c,d)=>(short)(b==3 && d<512 && keys[d]?1:0);
-    static IntPtr folder,cycles;
+    static IntPtr folder,cycles,gamePath;
     static int[] raw=new int[2048*1536];
     static int width,height,stride;
     static bool quit;
     public static double Fps;
+    public static long Frames {get;private set;}
     static bool EnvironmentCallback(uint cmd,IntPtr data){
         switch(cmd){
             case 3: Marshal.WriteByte(data,1);return true;
@@ -67,21 +68,25 @@ public static class Core {
         width=w;height=h;stride=(int)pitch/4;
         Marshal.Copy(data,raw,0,stride*h);
     }
-    public static void Start(string root){
-        if(IntPtr.Size!=8 || LoadLibrary(Path.Combine(root,Lib))==IntPtr.Zero) throw new Exception("Need DOSBox Pure x64");
+    public static string LibraryPath;
+    public static void Start(string root,string executable,int cpuCycles=3000){
+        if(IntPtr.Size!=8 || LoadLibrary(Path.Combine(LibraryPath,Lib))==IntPtr.Zero) throw new Exception("Need DOSBox Pure x64");
         folder=Marshal.StringToHGlobalAnsi(root);
-        cycles=Marshal.StringToHGlobalAnsi("3000");
+        cycles=Marshal.StringToHGlobalAnsi(cpuCycles.ToString());
         retro_set_environment(env); retro_set_video_refresh(video); retro_set_audio_sample(audio);
         retro_set_audio_sample_batch(batch);retro_set_input_poll(poll);retro_set_input_state(input);
         retro_init();
-        var g=new Game{path=Marshal.StringToHGlobalAnsi(Path.Combine(root,"game","ARKANOID.EXE"))};
+        gamePath=Marshal.StringToHGlobalAnsi(Path.Combine(root,"game",executable));
+        var g=new Game{path=gamePath};
         if(retro_load_game(ref g)==0) throw new Exception("Cannot start DOS game");
         AV av;retro_get_system_av_info(out av); Fps=av.fps;
         if(key==null) throw new Exception("Core did not register keyboard");
     }
+    public static void Tick(int n){for(int i=0;i<n;i++)Run();}
+    public static void Tap(int code,int frames=3){Press(code,true);Tick(frames);Press(code,false);}
     public static void Press(int code,bool down){keys[code]=down;key((byte)(down?1:0),code,0,0);}
-    public static void Run(){retro_run();if(quit)throw new Exception("Core requested shutdown");}
-    public static void Close(){retro_unload_game();retro_deinit();Marshal.FreeHGlobal(branch);Marshal.FreeHGlobal(state);Marshal.FreeHGlobal(folder);Marshal.FreeHGlobal(cycles);}
+    public static void Run(){retro_run();Frames++;if(quit)throw new Exception("Core requested shutdown");}
+    public static void Close(){retro_unload_game();retro_deinit();Marshal.FreeHGlobal(gamePath);Marshal.FreeHGlobal(branch);Marshal.FreeHGlobal(state);Marshal.FreeHGlobal(folder);Marshal.FreeHGlobal(cycles);}
     public static void Copy(int[] buffer){
         if(width==0)return;
         if(width==320 && height==200){

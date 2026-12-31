@@ -4,10 +4,9 @@ using System.Globalization;
 using System.Diagnostics;
 public static partial class FastRunner {
     static BossDodge dodge;
-    static void Tick(int frames){for(int i=0;i<frames;i++)Core.Run();}
     static Tracker StartRound(int seed){
         var t=new Tracker();
-        Tick(seed%41);
+        Core.Tick(seed%41);
         for(int i=0;i<700;i++){
             if(i%70==0)Core.Press(32,true);
             if(i%70==10)Core.Press(32,false);
@@ -31,14 +30,14 @@ public static partial class FastRunner {
             Tracker t=StartRound(start);
             int held=0;bool fire=false;long due=0;
             for(int frame=2;frame<Core.Fps*(round==3?180:60);frame+=2){
-                Tick(2);
+                Core.Tick(2);
                 long ms=(long)Math.Round(frame*1000/Core.Fps);
                 Core.Copy(t.FramePixels);t.Analyze(ms);
                 if(t.Reserves<(round==3?1:4)) break;
                 if(t.NextRound && t.Round==round && (round==3?t.Bricks==42 && t.Permanent==24:t.Bricks==66)){
                     if(held!=0)Core.Press(held<0?276:275,false);
                     if(fire)Core.Press(32,false);
-                    Tick(3);
+                    Core.Tick(3);
                     Core.Save(Path.Combine(folder,"round"+round+".png"));
                     Core.Snapshot();
                     Console.WriteLine("Captured round {0} after {1} ms, start {2}",round,ms,start);
@@ -80,13 +79,13 @@ public static partial class FastRunner {
         }
         if(t.Y<339)throw new Exception("Missing ball on serve");
         if(aim!=0){
-            Tick(seed%20);
+            Core.Tick(seed%20);
             t.OpeningAim=aim;
             return t;
         }
         int arrow=round==3?276:seed%2==0?275:276;
-        Core.Press(arrow,true);Tick(round==3?2+seed%32:2+(seed/2)%10);Core.Press(arrow,false);
-        Core.Press(32,true);Tick(2);Core.Press(32,false);
+        Core.Press(arrow,true);Core.Tick(round==3?2+seed%32:2+(seed/2)%10);Core.Press(arrow,false);
+        Core.Press(32,true);Core.Tick(2);Core.Press(32,false);
         // Ignore the paddle movement before launch when estimating ball velocity.
         t=new Tracker{Resume=round==3};
         Core.Copy(t.FramePixels);t.Analyze(0);
@@ -97,9 +96,9 @@ public static partial class FastRunner {
     public static void Batch(string local,string folder,string weights,string shots,string mode,int episodes,int seconds,int seed,int step,string opener=null,string reference=null,int board=2,int train=0,int[] aims=null,int contacts=0,bool finishThird=false,string bossPolicy=null){
         dodge=String.IsNullOrEmpty(bossPolicy)?null:new BossDodge(bossPolicy);
         CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
-        Core.Start(local);
+        Core.Start(local,"ARKANOID.EXE");
         try{
-            Tick(310);
+            Core.Tick(310);
             Core.Snapshot();
             Console.WriteLine("Emulator clock: {0:F3} Hz",Core.Fps);
             string csv=Path.Combine(folder,"scores.csv");
@@ -159,7 +158,7 @@ public static partial class FastRunner {
         using(var log=new StreamWriter(prefix+"tracking.csv")){
             log.WriteLine("ms,x,y,vx,vy,paddle,target,arrow,hits,bricks,reserves,reward,item,itemX,itemY,balls,exit,fire,assist,width,laser,attached,aim,round,removed");
             for(int frame=replay?0:step;ms<seconds*1000;frame+=step){
-                Tick(step);
+                Core.Tick(step);
                 ms=(long)Math.Round(frame*1000/fps);
                 if(frame!=0){
                     Core.Copy(t.FramePixels);t.Analyze(ms+(replay?fork.Time:0));

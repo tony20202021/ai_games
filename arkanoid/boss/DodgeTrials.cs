@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Threading.Tasks;
 
 // Local encounter model. Does not read the emulator or predict level completion.
 public static partial class DodgeTrials {
@@ -102,16 +101,12 @@ public static partial class DodgeTrials {
         foreach(int b in new[]{12,22,44})
         foreach(int s in new[]{330,410})
         foreach(int d in new[]{4,9})actions.Add(new BossDodge(m,l,b,s,d));
-        var scores=new Result[actions.Count];
-        Parallel.For(0,actions.Count,new ParallelOptions{MaxDegreeOfParallelism=3},i=>{
-            scores[i]=Series(root,actions[i],1000,1200);
-        });
-        int best=0;
+        var scores=PolicySearch.Evaluate(actions,option=>Series(root,option,1000,1200));
+        int best=PolicySearch.Best(scores,r=>r.Score);
         using(var log=new StreamWriter(Path.Combine(folder,"train.csv"))){
             log.WriteLine("margin,lead,catchWeight,speed,dead,hit,miss,safe,score");
             for(int i=0;i<actions.Count;i++){
                 var r=scores[i];
-                if(r.Score>scores[best].Score)best=i;
                 log.WriteLine(string.Join(",",actions[i].Parameters(),r.hit,r.miss,r.safe,r.Score));
             }
         }
