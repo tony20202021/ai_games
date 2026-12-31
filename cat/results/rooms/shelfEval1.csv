@@ -1,0 +1,17 @@
+trial,scene,policy,win,missing,frames,score
+baseline,shelf,150/120/4/3/1/1,0,1,738,500
+candidate,shelf,60/6/4/0/1/0,0,0,924,0
+baseline,shelf,150/120/4/3/1/1,0,0,294,0
+candidate,shelf,60/6/4/0/1/0,1,2,864,19136
+baseline,shelf,150/120/4/3/1/1,0,0,594,0
+candidate,shelf,60/6/4/0/1/0,0,0,924,0
+baseline,shelf,150/120/4/3/1/1,0,0,306,0
+candidate,shelf,60/6/4/0/1/0,0,0,930,0
+baseline,shelf,150/120/4/3/1/1,0,0,534,0
+candidate,shelf,60/6/4/0/1/0,0,0,930,0
+baseline,shelf,150/120/4/3/1/1,0,0,306,0
+candidate,shelf,60/6/4/0/1/0,0,0,930,0
+baseline,shelf,150/120/4/3/1/1,0,0,534,0
+candidate,shelf,60/6/4/0/1/0,0,0,942,0
+baseline,shelf,150/120/4/3/1/1,0,0,294,0
+candidate,shelf,60/6/4/0/1/0,0,0,2118,0

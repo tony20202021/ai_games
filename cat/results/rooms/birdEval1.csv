@@ -1,0 +1,9 @@
+trial,scene,policy,win,released,frames,score
+baseline,bird,110/110/5/5/0/1,1,0,2016,17984
+candidate,bird,110/110/5/5/0/1/2/50/1,1,1,1458,18542
+baseline,bird,110/110/5/5/0/1,0,1,2394,500
+candidate,bird,110/110/5/5/0/1/2/50/1,0,1,3462,500
+baseline,bird,110/110/5/5/0/1,0,1,4296,500
+candidate,bird,110/110/5/5/0/1/2/50/1,0,0,450,0
+baseline,bird,110/110/5/5/0/1,0,0,1752,0
+candidate,bird,110/110/5/5/0/1/2/50/1,0,1,2106,500

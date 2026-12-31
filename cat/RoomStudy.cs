@@ -10,9 +10,11 @@ public partial class Cat {
         string path=Path.Combine(Policies,name+".txt");
         if(!File.Exists(path))return;
         var a=Array.ConvertAll(File.ReadAllText(path).Trim().Split(','),int.Parse);
-        if(a.Length!=6 || a[0]<30 || a[0]>180 || a[1]<0 || a[1]>a[0] ||
+        if((a.Length!=6 && !(name=="bird" && a.Length==9)) || a[0]<30 || a[0]>180 || a[1]<0 || a[1]>a[0] ||
             a[2]<0 || a[2]>8 || a[3]<0 || a[3]>8 || a[4]<0 || a[4]>1 || a[5]<0 || a[5]>1)
             throw new InvalidDataException("Invalid "+name+" policy");
+        if(a.Length==9 && (a[6]<0 || a[6]>6 || a[7]<-50 || a[7]>50 || a[8]<0 || a[8]>1))
+            throw new InvalidDataException("Invalid pursuit");
         policies[name]=a;
     }
     static int[] Command(int[] a,int t){
@@ -26,10 +28,29 @@ public partial class Cat {
         keys.CopyTo(result,0);result[keys.Length]=Alt;
         return result;
     }
+    int emptyFrames;
+    bool chasing;
     int[] RoomMove(string scene,int t){
         int[] policy;
-        if(t>=36 && policies.TryGetValue(scene,out policy))return Command(policy,t);
+        if(scene=="shelf" && t<36)return new[]{Down};
+        if(scene=="shelf" && !policies.ContainsKey(scene))return Command(shelfStart,t);
+        if(t==0){priorBirdX=-1;emptyFrames=0;chasing=false;}
+        if(t>=36 && policies.TryGetValue(scene,out policy)){
+            var cmd=Command(policy,t);
+            if(scene=="bird" && policy.Length==9){
+                emptyFrames=EmptyTable()?emptyFrames+1:0;
+                if(emptyFrames>=5)chasing=true;
+                if(chasing)return Pursue(cmd,policy[6],policy[7],policy[8]);
+            }
+            return cmd;
+        }
         return new[]{(t/110)%2==0?Left:Right,Up,Alt};
+    }
+    bool EmptyTable(){
+        int dark=0;
+        for(int j=268;j<298;j+=2)for(int i=228;i<388;i+=2)
+            if(Color(i,j)==0)dark++;
+        return dark<40;
     }
     public int Caught(){
         int n=0;
@@ -42,20 +63,50 @@ public partial class Cat {
         }
         return n;
     }
+    static readonly int[] shelfStart={150,120,4,3,1,1};
     static readonly int[] standard={110,110,5,5,0,1};
     int Attempt(string scene,int[] a,int limit,string caption,StreamWriter log){
         Core.RestoreDecision();
         int catches=0,streak=0,won=0,outside=0,spent=0;
-        string goal=scene=="cheese"?"tally":"bonus";
+        string goal=scene=="hearts"?"bonus":"tally";
+        int empty=0;
+        priorBirdX=-1;
         for(int t=0;t<limit;t+=6){
-            Step(6,Command(a,t+36));
+            int[] cmd=Command(a,t+36);
+            if(scene=="bird" && catches!=0 && a.Length==9)cmd=Pursue(cmd,a[6],a[7],a[8]);
+            Step(6,cmd);
             spent=t+6;
             string current=Observe(pixels);
             if(current=="cheese" && scene=="cheese"){
                 int count=Caught();
                 if(count>catches && count<=5)catches=count;
             }
-            streak=current==goal || (scene=="cheese" && current=="hearts")?streak+1:0;
+            if(current=="shelf" && scene=="shelf"){
+                if(caption=="0" && t%60==0 && t<900)Save("climb-"+t);
+                int left=0;
+                for(int i=400;i<=528;i+=64){
+                    int cyan=0;
+                    for(int j=48;j<=62;j+=2)for(int k=i-16;k<i+16;k+=2)
+                        if(Color(k,j)==0x00aaaa)cyan++;
+                    if(cyan>12)left++;
+                }
+                if(3-left>catches){
+                    catches=3-left;
+                    if(!File.Exists(Path.Combine(folder,"vases-"+catches+".png")))Save("vases-"+catches);
+                }
+            }
+            if(current=="bird" && scene=="bird"){
+                empty=EmptyTable()?empty+1:0;
+                if(empty==5){
+                    catches=1;
+                    if(!File.Exists(Path.Combine(folder,"released.png"))){
+                        Save("released");
+                        Core.SavePractice(Path.Combine(folder,"released.gz"));
+                    }
+                }
+            }
+            if(scene=="bird" && catches==1 && empty%30==15 && empty<200 && caption=="0")Save("flight-"+empty);
+            streak=current==goal || (scene!="hearts" && current=="hearts")?streak+1:0;
             outside=current=="street" || current=="title"?outside+1:0;
             if(streak>=4){won=1;break;}
             if(outside>=5)break;
@@ -85,23 +136,30 @@ public partial class Cat {
             bot.Save("start");
             // LoadPractice already captured the checkpoint before the preview ticks.
             var rng=new Random(seed);
-            int[] best=standard;
-            int limit=scene=="cheese"?4600:2600;
+            int[] initial=scene=="shelf"?shelfStart:standard;
+            int[] best=initial;
+            int limit=scene=="hearts"?2600:4600;
             using(var log=new StreamWriter(Path.Combine(folder,"trials.csv"))){
-                log.AutoFlush=true;log.WriteLine("trial,scene,policy,win,mice,frames,score");
+                log.AutoFlush=true;log.WriteLine("trial,scene,policy,win,"+(scene=="bird"?"released":scene=="shelf"?"missing":"mice")+",frames,score");
                 if(compare){
                     bot.LoadPolicy(scene);
                     if(!bot.policies.ContainsKey(scene))throw new FileNotFoundException(scene+".txt");
-                    bot.Attempt(scene,standard,limit,"baseline",log);
-                    bot.Save("baseline");
-                    bot.Attempt(scene,bot.policies[scene],limit,"candidate",log);
-                    bot.Save("candidate");
+                    for(int i=0;rounds==0 || i<rounds;i++){
+                        if(File.Exists(Path.Combine(folder,"STOP")))break;
+                        bool baseline=i%2==0;
+                        string label=baseline?"baseline":"candidate";
+                        bot.Attempt(scene,baseline?initial:bot.policies[scene],limit,label,log);
+                        bot.Save(label);
+                    }
                     return;
                 }
                 int high=int.MinValue;
                 for(int i=0;rounds==0 || i<rounds;i++){
                     if(File.Exists(Path.Combine(folder,"STOP")))break;
-                    var a=i==0?standard:Proposal(rng,best,i);
+                    var a=i==0?initial:Proposal(rng,best,i);
+                    if(scene=="bird" && i%4!=0){
+                        a=new[]{110,110,5,5,0,1,rng.Next(0,6),rng.Next(-4,6)*10,rng.Next(2)};
+                    }else if(a.Length==9)Array.Resize(ref a,6);
                     int value=bot.Attempt(scene,a,limit,i.ToString(),log);
                     if(value>high){
                         high=value;best=a;

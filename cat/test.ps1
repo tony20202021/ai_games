@@ -1,9 +1,9 @@
 $ErrorActionPreference='Stop'
 $shared=Join-Path $PSScriptRoot '..\shared'
-Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Cat.cs","$PSScriptRoot\Practice.cs","$PSScriptRoot\RoomStudy.cs","$PSScriptRoot\Tank.cs","$PSScriptRoot\Motion.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
+Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Cat.cs","$PSScriptRoot\Practice.cs","$PSScriptRoot\RoomStudy.cs","$PSScriptRoot\Tank.cs","$PSScriptRoot\Motion.cs","$PSScriptRoot\Bird.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 $agent=[Cat]::new()
-$frames=@{'tank\magenta'='aquarium';'tank\blue'='aquarium';street='street';climb='street';fishbowl='fishbowl';aquarium='aquarium';cheese='cheese';'first\sample-12100'='hearts';'first\other-13204'='bonus';'first\other-11960'='tally'}
+$frames=@{'flight-15'='bird';'flight-45'='bird';released='bird';bird='bird';'tank\magenta'='aquarium';'tank\blue'='aquarium';street='street';climb='street';fishbowl='fishbowl';aquarium='aquarium';cheese='cheese';'first\sample-12100'='hearts';'first\other-13204'='bonus';'first\other-11960'='tally'}
 foreach($name in $frames.Keys){
     $bmp=[Drawing.Bitmap]::FromFile("$PSScriptRoot\results\$name.png")
     try{
@@ -18,6 +18,14 @@ foreach($name in $frames.Keys){
         $null=$agent.Dive(0,[int[]](10,180,60,2))
         $target=if($name -like '*blue'){@(232,282)}else{@(128,270)}
         if([math]::Abs($agent.CatX-$target[0]) -gt 24 -or [math]::Abs($agent.CatY-$target[1]) -gt 16){throw "$name cat missing at $($agent.CatX),$($agent.CatY)"}
+    }
+    if($scene -eq 'bird'){
+        $ok=$agent.LocateBird()
+        if($name -like 'flight-*'){
+            $point=if($name -eq 'flight-15'){542,249,135,159}else{233,290,407,314}
+            if(!$ok -or [math]::Abs($agent.BirdX-$point[0]) -gt 6 -or [math]::Abs($agent.BirdY-$point[1]) -gt 6 -or [math]::Abs($agent.CatX-$point[2]) -gt 10 -or [math]::Abs($agent.CatY-$point[3]) -gt 10){throw "Lost bird or cat in $name"}
+        }
+        if($name -eq 'bird' -and $agent.BirdX -ge 0){throw 'Detected a bird still in the cage'}
     }
     if($scene -ne $frames[$name]){throw "$name detected as $scene"}
 }
