@@ -51,7 +51,58 @@ public partial class Digger {
         }
     }
     RouteMemory memory;
-    public static int FinishColumn=-1;
+    public static int FinishColumn=-1,FinishTarget=29,FinishBend=-1;
+    public static int FollowShot;
+    public static bool RouteSearch,FinishFew;
+    static readonly Dictionary<int,int[]> finishRoutes=new Dictionary<int,int[]>();
+    public static void LoadRoutes(string path){
+        finishRoutes.Clear();
+        foreach(string line in System.IO.File.ReadLines(path)){
+            if(string.IsNullOrWhiteSpace(line))continue;
+            int[] a=Array.ConvertAll(line.Split(','),int.Parse);
+            if(a.Length!=4 || a[0]<0 || a[0]>=120 || a[0]%15<7 || a[1]<7 || a[1]>14 ||
+               a[2]<a[0]/15+2 || a[2]>8 || a[3]<25 || a[3]>187)
+                throw new System.IO.InvalidDataException("Invalid route "+line);
+            finishRoutes.Add(a[0],a);
+        }
+    }
+    int routeAttempts,routeTarget=-1;
+    void ArmFinish(int now){
+        routeStarted=-1000;
+        if(remaining>2){routeAttempts=0;routeTarget=-1;}
+        if((remaining!=1 && !(FinishFew && remaining==2)) || Math.Abs(x-160)>8 || Math.Abs(y-187)>8)return;
+        int target=Array.IndexOf(gems,true);
+        int[] route;
+        if(!finishRoutes.TryGetValue(target,out route)){
+            if(!FinishFew || remaining!=2)return;
+            target=Array.LastIndexOf(gems,true);
+            if(!finishRoutes.TryGetValue(target,out route))return;
+        }
+        if(routeTarget!=target){routeTarget=target;routeAttempts=0;}
+        if(routeAttempts>=2)return;
+        routeAttempts++;
+        FinishTarget=target;routeColumn=route[1];exitY=25+18*route[2];openingShot=route[3];
+        leg=0;routeStarted=now;
+    }
+    int routeColumn;
+    int leg,exitY,openingShot,routeStarted;
+    // Follow two vertical segments connected by a short lateral crossing.
+    // Send the turn just before the crossing to compensate for input latency.
+    int FinishRoute(bool ready,out bool fire){
+        fire=false;
+        int tx=20+20*(FinishTarget%15),ty=25+18*(FinishTarget/15);
+        int lane=20+routeColumn*20;
+        if(leg==0 && x>=291)leg=1;
+        if(leg==1 && y<=exitY+8)leg=2;
+        if(leg==2 && x<=lane+9)leg=3;
+        if(leg==3 && y<=ty+8)leg=4;
+        int d=leg==0?0:leg==2?2:leg==4?(x<tx?0:2):1;
+        if(leg==4 && Math.Abs(x-tx)<8)d=1;
+        if(ready && d==1 && moving==1 && heading==1 && y<=openingShot && CanShoot())fire=true;
+        reason="route_"+leg;
+        return d;
+    }
+    int followUntil,followDir;
     public static bool EarlyCorner,AimLast,FallingPath,SafeDescent,Guard,EarlyTurns,ShaftOnly,GroupEscape;
     readonly int[] fallingUntil=new int[150];
     int pathTime;
@@ -299,10 +350,19 @@ public partial class Digger {
     }
     int Tactics(int here,int now,bool aligned,out bool fire){
         fire=false;goal=plan.target;
+        if(FollowShot>0 && now<followUntil && remaining==1 && gems[FinishTarget] && blocked<4){
+            int forward=Next(here,followDir);
+            if(forward>=0 && !bags[forward] && FallCost(forward)==0){
+                reason="follow_shot";return followDir;
+            }
+        }
         if((Guard || ShaftOnly) && reason=="falling_bag")return escapeDir;
         if(plan.aim==Aim.Shoot){
             int dir=goal/15==here/15?(goal>here?0:2):(goal>here?3:1);
             if(dir==heading && (!(Guard || (AimLast && remaining<=3)) || moving==dir) && CanShoot() && ClearShot(here,goal)){
+                if(FollowShot>0 && remaining==1 && gems[FinishTarget] && moving==dir){
+                    followUntil=now+FollowShot;followDir=dir;
+                }
                 fire=true;plan.phase=Phase.Trigger;return dir;
             }
             return aligned || dir%2==heading%2?dir:heading;
@@ -332,10 +392,11 @@ public partial class Digger {
             }
         }
         if(brain!=null && plan.aim==Aim.Emerald && blocked<4)return Predict(here);
-        if(FinishColumn>=0 && plan.aim==Aim.Emerald && goal==29 && remaining==1 &&
-           here/15>=3 && Dist(here,goal)>3 && blocked<4){
-            int lane=15*(here/15)+FinishColumn;
-            int way=here%15==FinishColumn?lane-15:lane;
+        if(FinishColumn>=0 && plan.aim==Aim.Emerald && goal==FinishTarget && remaining==1 &&
+           here/15>=goal/15+2 && Dist(here,goal)>3 && blocked<4){
+            int column=here/15>FinishBend && FinishBend>=0?14:FinishColumn;
+            int lane=15*(here/15)+column;
+            int way=here%15==column?lane-15:lane;
             if(!bags[way] && FallCost(way)==0 && Danger(way)<24){
                 reason="finish_lane";
                 return PathStep(here,way);

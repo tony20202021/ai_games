@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([ValidateRange(0,14)][int]$FinishCandidate,[string]$BoardFiles,[switch]$BothFalling,[switch]$CornerCandidate,[switch]$AimLast,[switch]$FallingPath,[switch]$HoldAdvice,[switch]$SafeCandidate,[string]$RiskCandidate,[switch]$BothEarly,[switch]$ShaftCandidate,[switch]$GroupCandidate,[switch]$TurnCandidate,[switch]$BagCandidate,[switch]$GuardCandidate,[switch]$Review,[Parameter(Mandatory)][string]$Folder,[string]$Candidate,[string]$Baseline,
+param([switch]$FewCandidate,[string]$RouteCandidate,[ValidateRange(0,14)][int]$FinishCandidate,[string]$BoardFiles,[switch]$BothFalling,[switch]$CornerCandidate,[switch]$AimLast,[switch]$FallingPath,[switch]$HoldAdvice,[switch]$SafeCandidate,[string]$RiskCandidate,[switch]$BothEarly,[switch]$ShaftCandidate,[switch]$GroupCandidate,[switch]$TurnCandidate,[switch]$BagCandidate,[switch]$GuardCandidate,[switch]$Review,[Parameter(Mandatory)][string]$Folder,[string]$Candidate,[string]$Baseline,
     [ValidateRange(500,100000)][int]$Frames=4500,[string]$Starts='0,7,19,33,48,64',[switch]$SkipNeural)
 $ErrorActionPreference='Stop'
 if(!$Baseline){$Baseline="$PSScriptRoot\results\baseline.plan"}
@@ -26,6 +26,8 @@ for($i=0;$i -lt $delays.Count;$i++){
         $name=$names[($i+$order)%$names.Count]
         $dir="$root\$i-$name"
         $options=@('-Folder',$dir,'-Policy',"$root\$name.plan",'-Frames',"$Frames",'-Delay',"$($delays[$i])")
+        if($FewCandidate -and $name -eq "candidate"){$options+="-FinishFew"}
+        if($RouteCandidate -and $name -eq "candidate"){$options+=@("-RouteFile",$RouteCandidate)}
         if($BoardFiles){$options+=@("-LoadBoard",$files[$i])}
         if($PSBoundParameters.ContainsKey('FinishCandidate') -and $name -eq "candidate"){$options+=@("-FinishColumn","$FinishCandidate")}
         if($CornerCandidate -and $name -eq "candidate"){$options+="-EarlyCorner"}

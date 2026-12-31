@@ -47,7 +47,7 @@ public partial class Digger {
         return false;
     }
     public static bool RecordDecisions;
-    public static bool SaveBoards,SaveEndings,LaneTest;
+    public static bool SaveBoards,SaveEndings,LaneTest,BendTest,ShotTest,WideSearch;
     public static string LoadBoard;
     public static Action<Digger,int,bool,int> Examine;
     string folder;
@@ -223,7 +223,7 @@ public partial class Digger {
     }
     int Play(int frames,int[] weights,int trial){
         Array.Clear(fallingUntil,0,fallingUntil.Length);
-        adviceUntil=escapeUntil=0;escapeDir=moving=-1;seenAt=-100;
+        routeAttempts=0;routeTarget=-1;leg=0;routeStarted=RouteSearch?0:-1000;followUntil=adviceUntil=escapeUntil=0;escapeDir=moving=-1;seenAt=-100;
         memory=layered && weights.Length==8?new RouteMemory():null;
         plan=new Plan();ignoreBag=-1;retryAfter=0;
         w=weights;goal=-1;heading=0;missing=dead=blocked=0;
@@ -294,13 +294,22 @@ public partial class Digger {
                     bool ready=fireWait<=0;
                     int axis=heading%2==0?Math.Abs(x-20-Col(x)*20):Math.Abs(y-25-Row(y)*18);
                     if(layered){
-                        if(AimLast || SafeDescent || Guard || EarlyTurns || ShaftOnly || GroupEscape || RiskEstimate!=null)Track(t);
+                        if(finishRoutes.Count>0 || AimLast || SafeDescent || Guard || EarlyTurns || ShaftOnly || GroupEscape || RiskEstimate!=null)Track(t);
                         if(FallingPath)NoteBag(here,t);
                         Strategy(here,t,ready);
                         if(memory!=null && plan.aim==Aim.Emerald)memory.target=plan.target;
                         heading=Tactics(here,t,axis<=4 || blocked>=4,out shoot);
                         if(RiskEstimate!=null)heading=Advise(here,t,heading,shoot);
                         if(SafeDescent)heading=CheckDescent(here,t,heading);
+                        if(finishRoutes.Count>0 && (t==0 || absent>=10))ArmFinish(t);
+                        if((RouteSearch || finishRoutes.Count>0) && (remaining==1 || (FinishFew && remaining==2)) && gems[FinishTarget]){
+                            if(RouteSearch && absent>=10){leg=0;routeStarted=t;}
+                            if(!RouteSearch && (blocked>=6 || FallCost(here)>0))routeStarted=-1000;
+                            if(t-routeStarted<270 && blocked<6){
+                                plan.aim=Aim.Emerald;plan.phase=Phase.Travel;goal=plan.target=FinishTarget;
+                                heading=FinishRoute(ready,out shoot);
+                            }
+                        }
                     }else{
                         goal=Target(here);
                         if(axis<=4 || blocked>=4)heading=Move(here);
@@ -363,16 +372,49 @@ public partial class Digger {
                 }
             }
             if(LaneTest){
-                if(bot.remaining!=1 || !bot.gems[29])throw new InvalidDataException("Expected final corner gem");
-                Core.Snapshot();
+                if(bot.remaining!=1)throw new InvalidDataException("Expected a single final gem");
+                FinishTarget=Array.IndexOf(bot.gems,true);
+                if(FinishTarget%15<7 || FinishTarget/15>=8)throw new InvalidDataException("Expected a gem in the upper right");
+                // Keep the exact validated image synchronized with the
+                // emulator snapshot. RestoreDecision does not advance it.
+                var initial=(int[])bot.pixels.Clone();
+                Core.CaptureDecision();
                 int[] columns={-1,7,8,9,10,11,12,13,14};
+                if(ShotTest){
+                    var choices=new List<int>();
+                    foreach(int col in new[]{-1,12,13,14})for(int ticks=0;ticks<=30;ticks+=3)choices.Add(100*ticks+col+1);
+                    columns=choices.ToArray();
+                }
+                if(BendTest){
+                    var routes=new List<int>();
+                    for(int row=8;row>=Math.Max(4,FinishTarget/15+2);row--)
+                        for(int col=9;col<=13;col++)routes.Add(row*15+col);
+                    columns=routes.ToArray();
+                }
+                if(RouteSearch){
+                    var routes=new List<int>();
+                    foreach(int h in new[]{183,159,135})
+                        for(int row=8;row>=FinishTarget/15+2;row--)
+                            for(int col=WideSearch?7:11;col<=(WideSearch?10:14);col++)routes.Add(h*150+row*15+col);
+                    columns=routes.ToArray();
+                }
                 string result=Path.Combine(folder,"lanes.csv");
-                File.WriteAllText(result,"trial,column,points"+Environment.NewLine);
+                File.WriteAllText(result,"trial,column,points,bend,follow,shotY"+Environment.NewLine);
                 for(int trial=0;trial<2*columns.Length;trial++){
-                    Core.Restore();Core.Copy(bot.pixels);
+                    Core.RestoreDecision();Array.Copy(initial,bot.pixels,initial.Length);bot.Read();
+                    if(bot.remaining!=1 || !bot.gems[FinishTarget] || Math.Abs(bot.x-160)>8 || Math.Abs(bot.y-187)>8)
+                        throw new InvalidDataException("Mismatched lane start "+trial);
                     FinishColumn=columns[trial<columns.Length?trial:columns.Length*2-1-trial];
+                    if(ShotTest){FollowShot=FinishColumn/100;FinishColumn=FinishColumn%100-1;}
+                    if(BendTest){FinishBend=FinishColumn/15;FinishColumn%=15;}
+                    if(RouteSearch){
+                        bot.openingShot=FinishColumn/150;
+                        FinishBend=(FinishColumn%150)/15;
+                        bot.exitY=25+18*FinishBend;
+                        bot.routeColumn=FinishColumn%15;FinishColumn=-1;
+                    }
                     int points=bot.Play(frames,best,trial);
-                    File.AppendAllText(result,string.Join(",",trial,FinishColumn,points)+Environment.NewLine);
+                    File.AppendAllText(result,string.Join(",",trial,RouteSearch?bot.routeColumn:FinishColumn,points,FinishBend,FollowShot,bot.openingShot)+Environment.NewLine);
                 }
                 return;
             }
