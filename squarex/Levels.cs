@@ -6,12 +6,12 @@ using System.Runtime.InteropServices;
 using System.Collections.Generic;
 
 public static class Levels {
-    static Board[] boards=new Board[7];
+    static Board[] boards=new Board[8];
     static void LoadMaps(string root){
-        int[] counts={9,18,19,18,16,9,12};
-        for(int i=0;i<7;i++){
+        int[] counts={9,18,19,18,16,9,12,20};
+        for(int i=0;i<counts.Length;i++){
             int[] p=new int[640*400];
-            using(var bmp=new Bitmap(Path.Combine(root,"levels","map"+(i+1)+".png"))){
+            using(var bmp=new Bitmap(Path.Combine(root,"levels",i==7?"bonus.png":"map"+(i+1)+".png"))){
                 var data=bmp.LockBits(new Rectangle(0,0,640,400),ImageLockMode.ReadOnly,PixelFormat.Format32bppArgb);
                 try{Marshal.Copy(data.Scan0,p,0,p.Length);}finally{bmp.UnlockBits(data);}
             }
@@ -59,7 +59,7 @@ public static class Levels {
             enemies.Add(35);
             if(!varied && level>=3)enemies.Add(35);
             var rng=new Random(seed+n+level*10000);
-            for(int turn=0;turn<150;turn++){
+            for(int turn=0;turn<(level==7?63:150);turn++){
                 if(turn>0 && (turn%refresh==0 || (turn%2==0 && turn<=reinforcements*2)))enemies.Add(35);
                 if(shieldMode){
                     b.Blue=0;b.Enemies.Clear();
@@ -143,6 +143,54 @@ public static class Levels {
             }
         }
         File.WriteAllLines(Path.Combine(folder,"candidate.csv"),finalRows);
+    }
+    public static void Bonus(string root,string folder){
+        LoadMaps(root);
+        var pool=new List<Planner>{new Planner(15,110,3)};
+        foreach(int horizon in new[]{3,4,5})
+        foreach(int danger in new[]{30,100})
+        foreach(int pink in new[]{30,120})
+        foreach(int hunt in new[]{0,100})
+        foreach(int save in new[]{0,150})
+            pool.Add(new Planner(25,danger,horizon,pink,1,hunt,0,save));
+        var scores=PolicySearch.Evaluate(pool,p=>Series(p,8200000,80,7,true,true));
+        int best=PolicySearch.Best(scores,s=>s.Wins*500+s.Cells*8-s.Losses*20);
+        File.WriteAllText(Path.Combine(folder,"bonus.csv"),boards[7].Open+","+pool[best]+Environment.NewLine);
+        using(var report=new StreamWriter(Path.Combine(folder,"test.csv"))){
+            report.WriteLine("level,policy,wins,losses,cells,steps,pinks,value");
+            foreach(int id in new[]{0,best}){
+                string line="bonus,"+(id==0?"previous":"candidate")+","+Series(pool[id],8300000,512,7,true,true);
+                report.WriteLine(line);Console.WriteLine(line);
+            }
+        }
+    }
+    public static void Endgame(string root,string folder){
+        LoadMaps(root);
+        var original=Planner.Load(Path.Combine(root,"results","reserve","candidate.csv"));
+        using(var model=new StreamWriter(Path.Combine(folder,"candidate.csv")))
+        using(var train=new StreamWriter(Path.Combine(folder,"train.csv")))
+        using(var test=new StreamWriter(Path.Combine(folder,"test.csv"))){
+            model.AutoFlush=true;train.AutoFlush=true;test.AutoFlush=true;
+            model.WriteLine(original.ToString());
+            train.WriteLine("level,policy,wins,losses,cells,steps,pinks,value");
+            test.WriteLine("level,policy,wins,losses,cells,steps,pinks,value");
+            for(int i=0;i<7;i++){
+                var current=original.ForLayout(boards[i].Open);
+                var pool=new List<Planner>{current};
+                foreach(int limit in new[]{1,3})
+                foreach(int safety in new[]{15,65,160})
+                foreach(int horizon in new[]{3,5,6})pool.Add(current.Endgame(limit,safety,horizon));
+                var scores=PolicySearch.Evaluate(pool,p=>Series(p,7100000,96,i,true,true));
+                for(int j=0;j<pool.Count;j++)train.WriteLine((i+1)+","+pool[j].ToString().Replace(',','/')+","+scores[j]);
+                int best=PolicySearch.Best(scores,s=>s.Wins*500+s.Value);
+                var pair=new[]{current,pool[best]};
+                for(int k=0;k<2;k++){
+                    string line=(i+1)+","+(k==0?"previous":"candidate")+","+Series(pair[k],7200000,384,i,true,true);
+                    test.WriteLine(line);Console.WriteLine(line);
+                }
+                model.WriteLine(boards[i].Open+","+pair[1]);
+            }
+        }
     }
     public static void Reserve(string root,string folder){
         LoadMaps(root);

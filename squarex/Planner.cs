@@ -32,6 +32,8 @@ public sealed class Board {
 public sealed class Planner {
     readonly int finish,avoid,depth,power,forecast,hunt,rim,reserve;
     bool protecting;
+    Planner late;
+    int threshold;
     readonly int[] dangerDistance=new int[36];
     ulong powers;
     readonly int[] queue=new int[36],distance=new int[36];
@@ -39,7 +41,19 @@ public sealed class Planner {
     readonly Dictionary<int,Planner> routes=new Dictionary<int,Planner>();
     readonly int[] risk=new int[36];
     public Planner(int finishBonus,int safety,int horizon,int pink=0,int speed=0,int capture=0,int outer=0,int save=0){reserve=save;rim=outer;hunt=capture;forecast=speed;power=pink;finish=finishBonus;avoid=safety;depth=horizon;}
-    public override string ToString(){return string.Join(",",finish,avoid,depth)+(power==0?"":","+power)+(forecast==0?"":","+forecast)+(hunt==0 && rim==0 && reserve==0?"":","+hunt)+(rim==0 && reserve==0?"":","+rim)+(reserve==0?"":","+reserve);}
+    public override string ToString(){
+        int[] values={finish,avoid,depth,power,forecast,hunt,rim,reserve};
+        int length=values.Length;
+        while(length>3 && values[length-1]==0)length--;
+        string row=string.Join(",",Array.ConvertAll(values,x=>x.ToString()),0,length);
+        return late==null?row:row+"|"+threshold+"|"+late;
+    }
+    public Planner Endgame(int cells,int safety,int horizon){
+        var start=new Planner(finish,avoid,depth,power,forecast,hunt,rim,reserve);
+        start.late=new Planner(60,safety,horizon,power,forecast,0,0,0);
+        start.threshold=cells;
+        return start;
+    }
     public static Planner Load(string path){
         var lines=System.IO.File.ReadAllLines(path);
         var fallback=Parse(lines[0]);
@@ -50,6 +64,14 @@ public sealed class Planner {
         return fallback;
     }
     static Planner Parse(string row){
+        var parts=row.Split('|');
+        if(parts.Length==3){
+            var start=Parse(parts[0]);
+            start.threshold=int.Parse(parts[1]);
+            if(start.threshold<1 || start.threshold>25)throw new FormatException("Invalid endgame threshold");
+            start.late=Parse(parts[2]);
+            return start;
+        }
         var a=Array.ConvertAll(row.Split(','),int.Parse);
         if((a.Length<3 || a.Length>8) || a[2]<1 || a[2]>8)throw new FormatException("Invalid route weights");
         return new Planner(a[0],a[1],a[2],a.Length>=4?a[3]:0,a.Length>=5?a[4]:0,a.Length>=6?a[5]:0,a.Length>=7?a[6]:0,a.Length>=8?a[7]:0);
@@ -127,6 +149,11 @@ public sealed class Planner {
         }
         return new Planner(a[0],a[1],a[2],a[3],a[4],a[5],a[6]);
     }
+    public void AddBonus(string path){
+        var line=System.IO.File.ReadAllLines(path)[0];
+        int split=line.IndexOf(',');
+        routes[int.Parse(line.Substring(0,split))]=Parse(line.Substring(split+1));
+    }
     public Planner ForLayout(int layout){
         Planner route;
         return routes.TryGetValue(layout,out route)?route:this;
@@ -149,6 +176,7 @@ public sealed class Planner {
     public int Choose(Board b,int p,int previous){
         Planner route;
         if(routes.TryGetValue(b.Layout,out route))return route.Choose(b,p,previous);
+        if(late!=null && Board.Count(b.Open)<=threshold)return late.Choose(b,p,previous);
         protecting=b.Blue!=0 && b.Enemies.Count==0;
         powers=b.Pink;wanted=0;targets=b.Open;allowed=b.Allowed;
         for(int i=0;i<25;i++)if((targets&(1<<i))!=0)wanted|=Board.Borders[i];

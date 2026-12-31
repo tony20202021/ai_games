@@ -1,0 +1,7 @@
+"level","policy","pink","frames","green","result","detours","round"
+"7","baseline","4160","3030","11","loss","0","1"
+"7","challenger","4160","1984","5","loss","0","1"
+"7","challenger","16896","2594","12","win","0","2"
+"7","baseline","16896","1694","6","loss","0","2"
+"7","baseline","16793600","2384","10","loss","0","3"
+"7","challenger","16793600","2152","5","loss","0","3"

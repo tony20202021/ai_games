@@ -14,9 +14,11 @@ public static class Runner {
         }
         return count;
     }
-    public static void Play(string local,string folder,string model,int frames,bool watch,int level,string compare,bool dodge,string retryModel,bool campaign){
+    public static void Play(string local,string folder,string model,int frames,bool watch,int level,string compare,bool dodge,string retryModel,bool campaign,string bonus){
         var planner=Planner.Load(model);
         var retry=string.IsNullOrEmpty(retryModel)?null:Planner.Load(retryModel);
+        planner.AddBonus(bonus);
+        if(retry!=null)retry.AddBonus(bonus);
         int[] p=new int[640*400];
         var agent=new SquareAgent{Dodge=dodge};
         Core.Start(local,"SQUAREX.EXE",10000);
@@ -77,23 +79,37 @@ public static class Runner {
                     log.WriteLine("frame,x,y,open,trail,enemies,dir,green,pink");
                     int sample=0,layout=0,clears=0;
                     var lives=new LifeCounter();
-                    bool alternate=false;
+                    bool alternate=false,entered=false;
                     var progress=Path.Combine(folder,"progress.csv");
                     File.WriteAllText(progress,"frame,layout,reserves,event"+Environment.NewLine);
                     while(watch || Core.Frames-begin<frames){
                         Core.Tick(4);
                         Core.Copy(p);
                         if(watch && !view.Present(p))break;
+                        if(SquareAgent.ScoreBoard(p)){
+                            if(layout!=0)File.AppendAllText(progress,string.Join(",",Core.Frames-begin,layout,lives.Count,"game-over")+Environment.NewLine);
+                            layout=0;alternate=false;agent.Reset();
+                            if(!entered && SquareAgent.Initials(p)){
+                                foreach(int key in new[]{98,111,116}){Core.Tap(key,3);Core.Tick(5);}
+                                entered=true;lastMove=Core.Frames;
+                            }else if(Core.Frames-lastMove>350){Core.Tap(32);lastMove=Core.Frames;}
+                            continue;
+                        }
+                        entered=false;
                         int next=agent.Next(p,alternate?retry:planner);
                         int left=Reserves(p);
                         string status=null;
                         // Some level transitions draw the player before all cells have appeared.
+                        if(agent.Bonus && agent.X<0 && SquareAgent.Ready(p)){
+                            Core.Tap(275);lastMove=Core.Frames;
+                            continue;
+                        }
                         bool known=planner.ForLayout(agent.Map.Layout)!=planner;
                         if(agent.Map.Open!=0 && agent.X>=0 && agent.Map.Layout!=0 &&
                            (layout==0 || (known && agent.Map.Layout!=layout))){
                             if(known && layout!=0)alternate=false;
                             layout=agent.Map.Layout;
-                            status="start";
+                            status=agent.Bonus?"bonus":"start";
                         }
                         if(lives.Update(left) && layout!=0){
                             alternate=retry!=null && !alternate;

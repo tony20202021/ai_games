@@ -12,8 +12,9 @@ if($board.Open -ne 0){throw 'Failed to close square'}
 $agent=[SquareAgent]::new()
 $policy=[Planner]::Load("$PSScriptRoot\results\candidate.csv")
 $current=[Planner]::Load("$PSScriptRoot\results\hunt\candidate.csv")
+$current.AddBonus("$PSScriptRoot\results\bonus\bonus.csv")
 $layouts=Get-Content "$PSScriptRoot\results\hunt\candidate.csv"
-foreach($sample in (@(1..7|ForEach-Object {"levels\map$_"})+@('results\hunt\blue','results\level1','results\level2-16'))){
+foreach($sample in (@(1..7|ForEach-Object {"levels\map$_"})+@('levels\bonus','levels\initials','results\hunt\blue','results\level1','results\level2-16'))){
     $bmp=[Drawing.Bitmap]::FromFile("$PSScriptRoot\$sample.png")
     $pixels=[int[]]::new(640*400)
     try{
@@ -22,6 +23,17 @@ foreach($sample in (@(1..7|ForEach-Object {"levels\map$_"})+@('results\hunt\blue
         finally{$bmp.UnlockBits($data)}
     }finally{$bmp.Dispose()}
     $agent.Read($pixels)
+    if($sample -like '*initials'){
+        if(![SquareAgent]::Initials($pixels)){throw 'Missing score prompt'}
+        continue
+    }
+    if([SquareAgent]::ScoreBoard($pixels)){throw 'False score board'}
+    if($sample -like '*bonus'){
+        if(!$agent.Bonus -or [Board]::Count($agent.Map.Open) -ne 20 -or $current.ForLayout($agent.Map.Layout) -eq $current){throw 'Bonus recognition failed'}
+        if($agent.Next($pixels,$current) -lt 0){throw 'No bonus command'}
+        continue
+    }
+    if($agent.Bonus){throw 'Unexpected bonus'}
     if($sample -like '*blue'){
         if(!$agent.Map.Blue -or $agent.Map.Enemies.Count){throw 'Vulnerable enemy detection failed'}
         continue
@@ -49,3 +61,9 @@ foreach($count in 4,4,2,3,3,3,3,3,3,0,0,0,0,0,0,3,3,3,3,3){
 }
 if($events -ne 1 -or $lives.Count -ne 3){throw 'Duplicate life lost during redraw'}
 'Life counter passed'
+foreach($n in 2,1){1..6 | ForEach-Object {[void]$lives.Update($n)}}
+1..12|ForEach-Object {if($lives.Update(0)){throw 'Blank frame counted as death'}}
+if($lives.Count -ne 1){throw 'Last icon tracking failed'}
+1..20|ForEach-Object {[void]$lives.Update(0)}
+if($lives.Count -ne 0){throw 'Zero not confirmed'}
+'Last reserve passed'

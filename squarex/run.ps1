@@ -21,4 +21,4 @@ Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Planner
 Initialize-GameCore
 if(!$Model){$Model="$PSScriptRoot\results\live.csv"}
 if($Compare){$Compare=(Resolve-Path $Compare).Path}
-[Runner]::Play($local,$dir.FullName,(Resolve-Path $Model).Path,$Frames,[bool]$Watch,$Level,$Compare,[bool]$Dodge,$RetryModel,[bool]$Campaign)
+[Runner]::Play($local,$dir.FullName,(Resolve-Path $Model).Path,$Frames,[bool]$Watch,$Level,$Compare,[bool]$Dodge,$RetryModel,[bool]$Campaign,"$PSScriptRoot\results\bonus\bonus.csv")

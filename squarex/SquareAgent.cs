@@ -4,13 +4,24 @@ using System.Collections.Generic;
 public sealed class SquareAgent {
     public readonly Board Map=new Board();
     public int X=-1,Y=-1,Turns,Green;
-    public bool Dodge;
+    public bool Dodge,Bonus;
     public int Detours;
     ulong traffic;
     int last=-1,dir=-1,still=0;
     public static int CX(int c){return 103+84*c;}
     public static int CY(int r){return (int)Math.Round(13+66*8.0/7*r);}
     static int Pixel(int[] p,int x,int y){return p[y*640+x]&0xffffff;}
+    public static bool ScoreBoard(int[] p){
+        return Pixel(p,108,150)==0xaa0000 && Pixel(p,520,110)==0xaa0000 &&
+               Pixel(p,159,14)==0xaa0000 && Pixel(p,510,390)==0xaa0000;
+    }
+    public static bool Initials(int[] p){
+        if(!ScoreBoard(p))return false;
+        int n=0;
+        for(int y=231;y<=245;y+=2)for(int x=226;x<397;x+=2)
+            if(Pixel(p,x,y)==0xffff55)n++;
+        return n>30;
+    }
     public static bool Ready(int[] p){return Pixel(p,97,7)==0x5555ff && Pixel(p,202,180)==0x00aa00;}
     public void Read(int[] p){
         traffic=0;Map.Blue=0;Map.Enemies.Clear();X=Y=-1;
@@ -32,12 +43,15 @@ public sealed class SquareAgent {
                 }
             }
         }
+        int yellow=0;
+        for(int y=242;y<=255;y++)for(int x=544;x<=612;x++)if(Pixel(p,x,y)==0xffff55)yellow++;
+        Bonus=yellow>400;
         Map.Layout=0;Map.Open=0;Map.Trail=0;Map.Allowed=0;Map.Pink=0;Green=0;
         for(int v=0;v<36;v++)if(Pixel(p,CX(v%6),CY(v/6))==0xff55ff)Map.Pink|=1UL<<v;
         for(int i=0;i<25;i++){
             int x=CX(i%5)+20,y=CY(i/5)+20;
             if(Pixel(p,x,y)==0x55ff55){Green++;Map.Layout|=1<<i;}
-            if(Pixel(p,x,y)==0xaaaaaa)Map.Open|=1<<i;
+            if(Pixel(p,x,y)==0xaaaaaa || (Bonus && Pixel(p,x,y)==0))Map.Open|=1<<i;
         }
         Map.Layout|=Map.Open;
         for(int v=0;v<36;v++)for(int d=1;d<=2;d++){
@@ -92,7 +106,7 @@ public sealed class LifeCounter {
     public LifeCounter(){Count=pending=4;}
     public bool Update(int visible){
         if(pending!=visible){pending=visible;frames=0;}
-        if(++frames<5 || visible==Count)return false;
+        if(++frames<(visible==0?30:5) || visible==Count)return false;
         if(visible==Count-1){Count=visible;return true;}
         if(visible>Count)Count=visible;
         return false;
