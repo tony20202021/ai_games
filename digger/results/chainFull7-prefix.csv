@@ -1,0 +1,5 @@
+"start","first","observation","command","rules","candidate","change","firstStraight"
+"0","observation","495","543","keep","unseen","0/0>1/0","-1"
+"1","observation","60","63","keep","early_turn","2/0>3/0","-1"
+"2","observation","954","957","threat","threat","3/0>2/0","4566"
+"3","observation","3","36","keep","keep","2/0>1/0","-1"

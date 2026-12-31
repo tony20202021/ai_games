@@ -42,6 +42,85 @@ public partial class Digger {
             }
         }finally{Core.Close();}
     }
+    // Compare the two headings alone. No replanning or firing after the fork.
+    // The full game still needs separate tests because it replans every 3 ticks.
+    public static void CollectFinishes(int limit){
+        int next=0;
+        Examine=delegate(Digger bot,int time,bool shoot,int cooldown){
+            if(time<next || limit<=0 || shoot || bot.heading==bot.moving || bot.Points()<0)return;
+            int target=bot.StraightTarget(Col(bot.x)+15*Row(bot.y));
+            if(target<0)return;
+            next=time+120;limit--;
+            string dst=Path.Combine(bot.folder,"finish-"+time);
+            Directory.CreateDirectory(dst);
+            Core.Save(Path.Combine(dst,"fork.png"));
+            Core.CaptureDecision();
+            try{
+                using(var log=new StreamWriter(Path.Combine(dst,"turns.csv"))){
+                    log.WriteLine("frame,x,y,target,reason,repeat,order,straight,direction,grave,nextBoard,gain");
+                    for(int i=0;i<4;i++){
+                        bool straight=i==1 || i==2;
+                        int d=straight?bot.moving:bot.heading;
+                        Core.RestoreDecision();
+                        var b=new Digger{held=bot.held};
+                        b.Hold(keys[d]);
+                        int grave=-1,board=-1,score=bot.Points(),gain=0,last=-1;
+                        for(int f=3;f<=480;f+=3){
+                            b.Tick(3);b.Read();
+                            int value=b.Points();
+                            if(value==last && value>=0 && value%25==0)gain=Math.Max(gain,value-score);
+                            last=value;
+                            if(f==36 && i<2)Core.Save(Path.Combine(dst,"step-"+d+".png"));
+                            if(Review.Grave(b.map)>=0){grave=f;break;}
+                            if(b.remaining>=10 && Math.Abs(b.x-160)<=6 && Math.Abs(b.y-187)<=5){board=f;break;}
+                        }
+                        log.WriteLine(string.Join(",",time,bot.x,bot.y,target,bot.reason,i/2,i%2,straight?1:0,"RULD"[d],grave,board,gain));
+                    }
+                }
+            }finally{Core.RestoreDecision();}
+        };
+    }
+    public static bool ShotControls;
+    // Compare the same motion and identical continuation planner. A simulated
+    // cooldown hides the shot from the planner without firing in the emulator.
+    void ShotStudy(string dst){
+        int score=Points();
+        bool originalSkip=SkipAimLast;
+        string[] names={"ordinary","fire","cooldown","hold","skipAim"};
+        Core.CaptureDecision();
+        try{
+            using(var log=new StreamWriter(Path.Combine(dst,"shoot.csv"))){
+                log.WriteLine("repeat,order,mode,x15,y15,x45,y45,grave,nextBoard,gain");
+                for(int r=0;r<2;r++)for(int i=0;i<names.Length;i++){
+                    int mode=r==0?i:names.Length-1-i;
+                    SkipAimLast=mode==4;
+                    Core.RestoreDecision();
+                    var b=new Digger{held=held,w=w,heading=heading};
+                    b.Hold(keys[heading]);
+                    bool firing=mode==1;
+                    if(firing)Core.Press(Fire,true);
+                    int ready=mode==1 || mode==2?w[5]:0;
+                    int x15=-1,y15=-1,x45=-1,y45=-1,grave=-1,board=-1,gain=0,prev=-1;
+                    for(int t=3;t<=480;t+=3){
+                        b.Tick(3);
+                        if(firing){Core.Press(Fire,false);firing=false;}
+                        b.Read();
+                        if(t==15){x15=b.x;y15=b.y;}
+                        if(t==45){x45=b.x;y45=b.y;}
+                        int value=b.Points();
+                        if(value>=0 && value==prev && value%25==0)gain=Math.Max(gain,value-score);
+                        prev=value;
+                        if(Review.Grave(b.map)>=0){grave=t;break;}
+                        if(b.remaining>=10 && Math.Abs(b.x-160)<=6 && Math.Abs(b.y-187)<=5){board=t;break;}
+                        if(b.x>=0)b.Track(t);
+                        if(t<480 && t>=(mode==3?66:21))b.ContinuePlan(t,ref ready,ref firing);
+                    }
+                    log.WriteLine(string.Join(",",r,i,names[mode],x15,y15,x45,y45,grave,board,gain));
+                }
+            }
+        }finally{SkipAimLast=originalSkip;Core.RestoreDecision();}
+    }
+    public static bool ApproachCases;
     public static bool ContinueCases;
     // Keep the initial action for one crossing, then let the ordinary planner
     // react to the new observations. Start a fresh plan per alternative.
@@ -67,6 +146,16 @@ public partial class Digger {
             int cell=Col(bot.x)+15*Row(bot.y);
             int gem=bot.plan.aim==Aim.Emerald?bot.plan.target:-1;
             string type=null;
+            if(ApproachCases){
+                if(ShotControls && (bot.moving!=0 && bot.moving!=2))return;
+                if(bot.remaining!=1 || bot.moving<0 || bot.moving!=bot.heading || shoot || cooldown>0)return;
+                int id=Array.IndexOf(bot.gems,true);
+                int a=20+20*(id%15)-bot.x,b=25+18*(id/15)-bot.y;
+                int ahead=a*dx[bot.moving]+b*dy[bot.moving];
+                if(ahead<60 || ahead>95 || Math.Abs(a*dy[bot.moving]-b*dx[bot.moving])>5)return;
+                type="approach_last";
+            }
+            else
             if(AdviceCases){
                 if(bot.reason!="risk" || bot.beforeAdvice==bot.heading || shoot)return;
                 type="advice";
@@ -90,7 +179,7 @@ public partial class Digger {
             else if(bot.Crowd(cell,4)>0 && bot.Crowd(cell,2)==0)type="approach";
             if(type==null)return;
             int when;
-            if(!AdviceCases && seen.TryGetValue(type,out when) && time-when<360)return;
+            if(!AdviceCases && seen.TryGetValue(type,out when) && time-when<(ApproachCases?150:360))return;
             seen[type]=time;next=time+72;limit--;
             string dst=Path.Combine(bot.folder,type+"-"+time);
             Directory.CreateDirectory(dst);
@@ -102,6 +191,7 @@ public partial class Digger {
                 bot.moving,bot.heading,shoot?1:0,bot.enemies.Count);
             File.WriteAllText(Path.Combine(dst,"case.csv"),
                 "frame,type,x,y,points,gems,aim,goal,motion,direction,fire,enemies"+Environment.NewLine+origin+Environment.NewLine);
+            if(ShotControls){bot.ShotStudy(dst);return;}
             using(var data=new StreamWriter(Path.Combine(dst,"features.csv"))){
                 data.WriteLine("direction,available,forward,reverse,turn,enemyAhead,enemyLeft,enemyRight,enemyBehind,localDanger,group,bagAbove,bagAhead,gem,tunnel,distance,progress,selected,fire");
                 for(int d=0;d<4;d++){

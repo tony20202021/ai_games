@@ -1,0 +1,7 @@
+"start","first","observation","command","rules","candidate","change","firstStraight"
+"0","observation","33","177","gold_visible","gold_visible","1/0>2/0","1404"
+"1","observation","24","93","keep","unseen","2/0>1/0","4242"
+"2","observation","63","93","unseen","keep","1/0>2/0","1413"
+"3","observation","33","72","unseen","gem_gone","1/0>2/0","1518"
+"4","observation","24","72","gem_gone","gem_gone","1/0>2/0","2115"
+"5","observation","75","108","keep","keep","2/0>1/0","-1"

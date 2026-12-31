@@ -284,7 +284,7 @@ public partial class Digger {
         plan=new Plan();ignoreBag=-1;retryAfter=0;
         w=weights;goal=-1;heading=0;missing=dead=blocked=0;
         int min=150,first=-1,shots=0,fireWait=0,decisions=0,prev=150,older=150;
-        routeBoard=RouteRows==null;
+        boardStraight=false;routeBoard=RouteRows==null && book.Count==0;
         int confirmed=-1,lastReading=-1,board=0,previousGems=-1;
         bool earlyLayout=false;
         var endings=new HashSet<string>();
@@ -306,7 +306,7 @@ public partial class Digger {
                         if(lastMenu!=""){
                             Array.Clear(goldAge,0,goldAge.Length);Array.Clear(bagSeenUntil,0,bagSeenUntil.Length);overhead=-1;dodgeUntil=sideRetry=sideUntil=0;
                             Hold(0);goal=-1;plan=new Plan();fireWait=missing=blocked=0;
-                            routeBoard=RouteRows==null;previousGems=-1;earlyLayout=false;routeStarted=-1000;escapeUntil=adviceUntil=0;heading=0;seenAt=-100;
+                            boardStraight=false;routeBoard=RouteRows==null && book.Count==0;previousGems=-1;earlyLayout=false;routeStarted=-1000;escapeUntil=adviceUntil=0;heading=0;seenAt=-100;
                             if(memory!=null)memory=new RouteMemory();
                         }
                         if(view==null && menu!="")Core.Save(Path.Combine(folder,menu+"-"+t+".png"));
@@ -362,7 +362,7 @@ public partial class Digger {
                     bool ready=fireWait<=0;
                     int axis=heading%2==0?Math.Abs(x-20-Col(x)*20):Math.Abs(y-25-Row(y)*18);
                     if(layered){
-                        if(FinishStraight || Forecast || BreakAway || KeepLead || CrossSafe || DodgeDrop || finishRoutes.Count>0 || AimLast || SafeDescent || Guard || EarlyTurns || ShaftOnly || GroupEscape || RiskEstimate!=null)Track(t);
+                        if(FinishStraight || SkipAimLast || Forecast || BreakAway || KeepLead || CrossSafe || DodgeDrop || finishRoutes.Count>0 || AimLast || SafeDescent || Guard || EarlyTurns || ShaftOnly || GroupEscape || RiskEstimate!=null)Track(t);
                         if(FallingPath || DodgeDrop)NoteBag(here,t);
                         Strategy(here,t,ready);
                         if(memory!=null && plan.aim==Aim.Emerald)memory.target=plan.target;
@@ -416,10 +416,41 @@ public partial class Digger {
             }
         }
         Hold(0);if(view==null)Core.Save(Path.Combine(folder,label+"-end.png"));
+        recordedShots=shots;
         int score=confirmed;
         if(view==null && frames>=500 && confirmed<0)throw new InvalidDataException("No stable score on screen");
         Console.WriteLine("trial={0} first={1} min={2} lostTrack={3} shots={4} decisions={5} points={6}",trial,first,min,dead,shots,decisions,score);
         return score;
+    }
+    int recordedShots;
+    public static int PairedTrials;
+    public static string PairRoute;
+    void ComparePolicies(int frames,int[] weights,int delay){
+        // No shared planner memory, identical first image and emulated machine.
+        Core.CaptureDecision();
+        var initial=(int[])pixels.Clone();
+        int oldTarget=FinishTarget;
+        bool oldStraight=FinishStraight;
+        using(var log=new StreamWriter(Path.Combine(folder,"comparison.csv"))){
+            log.WriteLine("start,delay,order,variant,frames,points,shots");
+            for(int i=0;i<PairedTrials;i++)for(int order=0;order<2;order++){
+                bool candidate=(i+order)%2==1;
+                if(PairRoute!=null){
+                    finishRoutes.Clear();clusterRoutes.Clear();belowRoutes.Clear();
+                    if(candidate)LoadRoutes(PairRoute);
+                }else FinishStraight=candidate;
+                FinishTarget=oldTarget;
+                string name=candidate?"candidate":"rules";
+                string dir=Directory.CreateDirectory(Path.Combine(folder,i+"-"+name)).FullName;
+                Core.RestoreDecision();
+                var player=new Digger{folder=dir,layered=true};
+                Array.Copy(initial,player.pixels,initial.Length);
+                int score=player.Play(frames,weights,-1);
+                log.WriteLine(string.Join(",",i,delay,order,name,frames,score,player.recordedShots));
+                log.Flush();
+            }
+        }
+        FinishStraight=oldStraight;FinishTarget=oldTarget;
     }
     public static void Run(string root,string folder,bool watch,int frames,int trials,int seed,string policy,string model,bool layered,int delay){
         var bot=new Digger{folder=folder,layered=layered};
@@ -471,6 +502,7 @@ public partial class Digger {
                     if(!found)throw new InvalidDataException("Missing practice start");
                 }
             }
+            if(PairedTrials>0){bot.ComparePolicies(frames,best,delay);return;}
             if(LaneTest){
                 int initialCount=bot.remaining;
                 if(initialCount!=1 && (!RouteSearch || SearchTarget<0 || initialCount>5))

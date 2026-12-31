@@ -1,0 +1,5 @@
+"start","first","observation","command","rules","candidate","change","firstStraight"
+"0","observation","3","48","keep","gem_gone","1/0>2/0","-1"
+"1","observation","3","51","gem_gone","early_turn","1/0>2/0","8916"
+"2","observation","201","351","unseen","replan","2/0>0/0","-1"
+"3","observation","1680","1716","early_turn","keep","0/0>1/0","-1"

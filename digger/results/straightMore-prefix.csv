@@ -1,0 +1,7 @@
+"start","first","observation","command","rules","candidate","change","firstStraight"
+"0","observation","6","66","keep","keep","0/0>1/0","102"
+"1","observation","3","66","keep","keep","0/0>1/0","102"
+"2","observation","6","57","keep","keep","0/0>1/0","687"
+"3","observation","6","78","replan","keep","1/0>1/1","-1"
+"4","observation","1599","1620","replan","keep","1/0>2/0","-1"
+"5","observation","9","81","clear_shot","threat","1/0>2/0","102"

@@ -445,6 +445,18 @@ public partial class Digger {
         for(int j=0;j<10;j++)for(int i=0;i<RouteRows[10+j];i++)fifth.gems[j*15+i]=true;
         Check(fifth.MatchRouteBoard(),"second matching profile");
         RouteRows=null;
+        LoadBook(Path.Combine(root,"results","boards.routes"));
+        int[] seven={10,6,10,10,10,8,10,8,10,10};
+        var seventh=new Digger();
+        for(int j=0;j<10;j++)for(int i=0;i<seven[j];i++)seventh.gems[j*15+i]=true;
+        Check(seventh.MatchRouteBoard() && seventh.boardStraight && finishRoutes.ContainsKey(27) &&
+            finishRoutes.ContainsKey(59) && !finishRoutes.ContainsKey(28),"seventh board routes");
+        Array.Copy(fifth.gems,seventh.gems,150);
+        Check(seventh.MatchRouteBoard() && !seventh.boardStraight && finishRoutes.Count==1 &&
+            finishRoutes.ContainsKey(28),"fifth board restores ordinary finishing");
+        Array.Copy(layout.gems,seventh.gems,150);
+        Check(!seventh.MatchRouteBoard() && finishRoutes.Count==0,"unknown board has no routes");
+        book.Clear();directBoards.Clear();
         var vision=new Digger();
         for(int j=18;j<=25;j++)for(int i=296;i<301;i++)vision.map[j*320+i]=2;
         for(int j=27;j<=31;j++)for(int i=294;i<304;i++)vision.map[j*320+i]=1;

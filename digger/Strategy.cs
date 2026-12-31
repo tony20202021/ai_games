@@ -73,8 +73,11 @@ public partial class Digger {
     static readonly Dictionary<string,int[]> clusterRoutes=new Dictionary<string,int[]>();
     static readonly Dictionary<int,int[]> belowRoutes=new Dictionary<int,int[]>();
     public static void LoadRoutes(string path){
+        ParseRoutes(System.IO.File.ReadLines(path));
+    }
+    static void ParseRoutes(IEnumerable<string> lines){
         finishRoutes.Clear();clusterRoutes.Clear();belowRoutes.Clear();
-        foreach(string line in System.IO.File.ReadLines(path)){
+        foreach(string line in lines){
             if(string.IsNullOrWhiteSpace(line))continue;
             var parts=line.Split('|');
             int[] a=Array.ConvertAll(parts[0].Split(','),int.Parse);
@@ -105,14 +108,43 @@ public partial class Digger {
     }
     public static bool FinishCluster;
     public static int[] RouteRows;
-    bool routeBoard;
+    static readonly Dictionary<string,string[]> book=new Dictionary<string,string[]>();
+    static readonly HashSet<string> directBoards=new HashSet<string>();
+    bool routeBoard,boardStraight;
+    public static void LoadBook(string path){
+        book.Clear();directBoards.Clear();
+        foreach(string row in System.IO.File.ReadLines(path)){
+            var parts=row.Split('|');
+            if(parts.Length!=3 || !System.Text.RegularExpressions.Regex.IsMatch(parts[1],@"^[a-zA-Z0-9_-]+\.route$") ||
+               (parts[2]!="0" && parts[2]!="1"))throw new System.IO.InvalidDataException("Invalid route book entry");
+            var counts=Array.ConvertAll(parts[0].Split(','),int.Parse);
+            if(counts.Length!=10 || Array.Exists(counts,c=>c<0 || c>15))throw new System.IO.InvalidDataException("Invalid profile");
+            string key=string.Join(",",counts);
+            var lines=System.IO.File.ReadAllLines(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path),parts[1]));
+            ParseRoutes(lines);
+            if(finishRoutes.Count==0)throw new System.IO.InvalidDataException("No default routes");
+            book.Add(key,lines);
+            if(parts[2]=="1")directBoards.Add(key);
+        }
+        if(book.Count==0)throw new System.IO.InvalidDataException("Empty route book");
+        ParseRoutes(new string[0]);
+    }
     bool MatchRouteBoard(){
-        if(RouteRows==null)return true;
+        if(RouteRows==null && book.Count==0)return true;
         var counts=new int[10];
         for(int row=0;row<10;row++){
             int count=0;
             for(int col=0;col<15;col++)if(gems[row*15+col])count++;
             counts[row]=count;
+        }
+        if(book.Count>0){
+            string key=string.Join(",",counts);
+            string[] lines;
+            bool found=book.TryGetValue(key,out lines);
+            ParseRoutes(found?lines:new string[0]);
+            boardStraight=directBoards.Contains(key);
+            Array.Clear(routeAttempts,0,routeAttempts.Length);
+            return found;
         }
         for(int p=0;p+10<=RouteRows.Length;p+=10){
             bool match=true;
@@ -562,14 +594,14 @@ public partial class Digger {
             (result<0 || Dist(i,here)<Dist(result,here)))result=i;
         return result;
     }
-    public static bool FinishStraight;
-    int StraightTarget(int here){
+    public static bool FinishStraight,SkipAimLast;
+    int StraightTarget(int here,int limit=60){
         if(remaining!=1 || moving<0 || blocked>=3 || FallCost(here)>0)return -1;
         int g=Array.IndexOf(gems,true);
         if(g<0)return -1;
         int a=20+20*(g%15)-x,b=25+18*(g/15)-y;
         int along=a*dx[moving]+b*dy[moving];
-        if(along<=0 || along>60 || Math.Abs(a*dy[moving]-b*dx[moving])>4)return -1;
+        if(along<=0 || along>limit || Math.Abs(a*dy[moving]-b*dx[moving])>4)return -1;
         for(int p=here;p!=g;){
             p=Next(p,moving);
             if(p<0 || bags[p] || FallCost(p)>0 || (p!=g && p>=15 && bags[p-15]))return -1;
@@ -598,7 +630,7 @@ public partial class Digger {
                 Select(Aim.Escape,Next(here,side),now,"falling_bag",21);return;
             }
         }
-        if(FinishStraight){
+        if(FinishStraight || boardStraight){
             int last=StraightTarget(here);
             if(last>=0){Select(Aim.Emerald,last,now,"finish_straight",3);return;}
         }
@@ -696,6 +728,13 @@ public partial class Digger {
         if(reason=="cross_safe" || reason=="keep_lead")return moving;
         if(plan.aim==Aim.Shoot){
             int dir=GoalDirection(here,goal);
+            if(SkipAimLast && dir!=moving && moving>=0 && moving%2==0){
+                int last=StraightTarget(here,95);
+                if(last>=0){
+                    Select(Aim.Emerald,last,now,"skip_aim",3);
+                    goal=last;return moving;
+                }
+            }
             if(dir==heading && (!(Guard || (AimLast && remaining<=3)) || moving==dir) && CanShoot() && ClearShot(here,goal)){
                 if(FollowShot>0 && remaining==1 && gems[FinishTarget] && moving==dir){
                     followUntil=now+FollowShot;followDir=dir;

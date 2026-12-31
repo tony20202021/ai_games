@@ -19,6 +19,7 @@ param(
     [switch]$WideSearch,
     [switch]$FinishFew,
     [string]$RouteRows,
+    [string]$RouteBook,
     [string]$RouteFile,
     [switch]$RouteSearch,
     [switch]$ShotTest,
@@ -42,6 +43,12 @@ param(
     [switch]$SafeDescent,
     [switch]$LastGemFirst,
     [switch]$RetryProgress,
+    [ValidateRange(1,100)][int]$FinishCases,
+    [ValidateRange(1,20)][int]$StraightPairs,
+    [ValidateRange(1,20)][int]$RoutePairs,
+    [switch]$SkipAimLast,
+    [switch]$ShotControls,
+    [switch]$ApproachCases,
     [switch]$FinishStraight,
     [switch]$DetectHobbins,
     [switch]$LeadSweep,
@@ -148,7 +155,11 @@ if($ExitModel){
 [Digger]::SideGem=[bool]$SideGem
 [Digger]::AvoidRepeat=[bool]$AvoidRepeat
 [Digger]::FinishCluster=[bool]$FinishCluster
-if(($FinishFew -or $FinishCluster) -and !$RouteFile){throw 'Endgame selection requires a route file'}
+if($RouteBook){
+    if($RouteFile -or $RouteRows -or $RoutePairs -or $StraightPairs -or $Direct -or $LaneTest -or $Trials -or $FinishStraight){throw 'Use a single route book with the layered strategy'}
+    [Digger]::LoadBook((Resolve-Path -LiteralPath $RouteBook).Path)
+}
+if(($FinishFew -or $FinishCluster) -and !$RouteFile -and !$RouteBook){throw 'Endgame selection requires a route file'}
 [Digger]::FinishFew=[bool]$FinishFew
 if($RouteRows){
     if(!$RouteFile){throw 'Use RouteRows with RouteFile'}
@@ -197,6 +208,32 @@ if($CrowdCases){
 if($DropCases){
     if(!$Cases -or !$DodgeDrop){throw 'Use -DropCases with -Cases and -DodgeDrop'}
     [Digger]::DropCases=$true
+}
+if($ShotControls -and !$ApproachCases){throw "Use ShotControls with ApproachCases"}
+[Digger]::SkipAimLast=[bool]$SkipAimLast
+[Digger]::ShotControls=[bool]$ShotControls
+if($ApproachCases){
+    if(!$Cases -or !$EarlyTurns -or !$ContinueCases -or $LeadCases -or $DropCases -or $AdviceCases -or $CrowdCases){
+        throw 'ApproachCases needs Cases, EarlyTurns and ContinueCases alone'
+    }
+    [Digger]::ApproachCases=$true
+}
+if($RoutePairs){
+    if(!$RouteFile -or $StraightPairs -or !$EarlyTurns){throw 'Use RoutePairs with RouteFile and EarlyTurns alone'}
+    [Digger]::PairRoute=(Resolve-Path $RouteFile).Path
+}
+if($StraightPairs -or $RoutePairs){
+    if($Watch -or $Trials -or $LaneTest -or $Cases -or $FinishCases -or $Neural -or $Direct -or ($StraightPairs -and $FinishStraight) -or
+       $SaveBoards -or $SaveEndings -or $SaveRetries -or !$Review -or $Frames%3){
+        throw 'Use pairs with Review and a multiple of three frames in a headless strategy run'
+    }
+    [Digger]::PairedTrials=$StraightPairs+$RoutePairs
+}
+if($FinishCases){
+    if($Cases -or $FinishStraight -or !$EarlyTurns -or $Watch -or $Direct -or $LaneTest -or $Trials){
+        throw 'Use FinishCases on a single headless baseline with EarlyTurns'
+    }
+    [Digger]::CollectFinishes($FinishCases)
 }
 if($Cases){
     [Digger]::ContinueCases=[bool]$ContinueCases
