@@ -71,3 +71,21 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\select.ps1 -Episodes 3
 В runs/select-* сохраняются baseline.bin, тренировочные веса и записи партий. В eval-* остаются games.csv, ranking.csv, selection.txt и предыдущая модель при замене. Чтобы повторить оценку готовых весов, укажите -TrainingFolder с каталогом серии и те же -Episodes и -Every. Проверка требует совпадения исходной модели с текущей rl.bin.
 
 [Эксперимент с долгосрочной стратегией](strategy/README.md) запускается отдельно.
+
+## 5. Быстрые партии без окна
+
+Из каталога arkanoid в 64-битном Windows PowerShell выполните одну из команд.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File fast\run.ps1 -Mode TrainStrategy -Episodes 12 -Seconds 30
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File select.ps1 -Fast -Episodes 30 -Every 10 -Games 5 -Seconds 60
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File fast\test.ps1
+```
+
+[Ядро DOSBox Pure](https://github.com/libretro/dosbox-pure) загружается из Libretro Buildbot. Скрипт проверяет SHA-256 перед загрузкой DLL в процесс. Если nightly изменилась, потребуется проверенная сборка. Игра берётся из локальной установки D-Fend. Файлы ядра и игры находятся в fast/local и исключены из Git.
+
+Игра запускается на частоте около 70 Гц. Бот анализирует каждый второй кадр и передаёт виртуальные нажатия клавиш. Скорость рассчитывается по игровому времени. Снимок состояния эмулятора используется только для возврата к заставке. У сети нет доступа к памяти игры.
+
+Режимы Evaluate и Learn проверяют и обучают основную сеть. Strategy и TrainStrategy используют дополнительную стратегию ударов. Скрипт fast/run.ps1 сохраняет копии весов и журналы в runs/fast-*. Для продолжения передайте -ModelPath и -ShotWeights. Скрипт select.ps1 с параметром -Fast сравнивает модели сериями с одинаковыми задержками старта и может заменить rl.bin по правилам отбора.
+
+[Контрольная серия](results/fast) заняла 33,88 с для 12 игр по 30 с с обучением стратегии. WallMs в scores.csv учитывает только игровой цикл. Итоговое ускорение с запуском, загрузкой и записью весов составило 10,6 раза. В восьмой игре между 25,28 и 26,85 с число уничтоженных кирпичей выросло с 32 до 35 при одном мяче, без лазера и нового удара ракеткой. Наблюдение не доказывает, что стратегия усвоила этот приём.

@@ -180,6 +180,10 @@ public sealed class Tracker {
         var data=b.LockBits(new Rectangle(0,0,640,400),ImageLockMode.ReadOnly,PixelFormat.Format32bppArgb);
         try { Marshal.Copy(data.Scan0,pixels,0,pixels.Length); }
         finally { b.UnlockBits(data); }
+        Analyze(ms);
+    }
+    internal int[] FramePixels {get{return pixels;}}
+    internal void Analyze(long ms){
         Balls=0; Detect(); ReadBoard(ms); FindItem(); AimShot(ms);
         Direction=0;
         if(ms-last>180) { VX=VY=0; falling=false; peak=0; }
