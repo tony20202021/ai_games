@@ -116,7 +116,7 @@ public static class Runner {
                             continue;
                         }
                         bool known=planner.ForLayout(agent.Map.Layout)!=planner;
-                        if(agent.Map.Open!=0 && agent.X>=0 && agent.Map.Layout!=0 &&
+                        if((known || !planner.HasLevelTable) && RedSquares(p)==0 && agent.Map.Open!=0 && agent.X>=0 && agent.Map.Layout!=0 &&
                            (layout==0 || (known && agent.Map.Layout!=layout))){
                             if(known && layout!=0)alternate=false;
                             layout=agent.Map.Layout;

@@ -14,7 +14,7 @@ $policy=[Planner]::Load("$PSScriptRoot\results\candidate.csv")
 $current=[Planner]::Load("$PSScriptRoot\results\hunt\candidate.csv")
 $current.AddBonus("$PSScriptRoot\results\extra\bonus.csv")
 $layouts=Get-Content "$PSScriptRoot\results\hunt\candidate.csv"
-foreach($sample in (@(1..7|ForEach-Object {"levels\map$_"})+@('levels\bonus','levels\initials','levels\restart','results\hunt\blue','results\level1','results\level2-16'))){
+foreach($sample in (@(1..7|ForEach-Object {"levels\map$_"})+@('levels\bonus','results\extra\33500','levels\initials','levels\restart','results\hunt\blue','results\level1','results\level2-16'))){
     $bmp=[Drawing.Bitmap]::FromFile("$PSScriptRoot\$sample.png")
     $pixels=[int[]]::new(640*400)
     try{
@@ -32,6 +32,10 @@ foreach($sample in (@(1..7|ForEach-Object {"levels\map$_"})+@('levels\bonus','le
         continue
     }
     if([SquareAgent]::ScoreBoard($pixels)){throw 'False score board'}
+    if($sample -like '*33500'){
+        if(!$agent.Bonus -or $agent.Green -ne 19 -or $agent.Map.Open -ne (1 -shl 18)){throw 'Special target was not recognized'}
+        continue
+    }
     if($sample -like '*bonus'){
         if(!$agent.Bonus -or [Board]::Count($agent.Map.Open) -ne 20 -or $current.ForLayout($agent.Map.Layout) -eq $current){throw 'Bonus recognition failed'}
         if($agent.Next($pixels,$current) -lt 0){throw 'No bonus command'}

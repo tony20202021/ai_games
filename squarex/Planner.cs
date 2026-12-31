@@ -177,6 +177,7 @@ public sealed class Planner {
         int split=line.IndexOf(',');
         routes[int.Parse(line.Substring(0,split))]=Parse(line.Substring(split+1));
     }
+    public bool HasLevelTable {get{return routes.Count>=7;}}
     public Planner ForLayout(int layout){
         Planner route;
         return routes.TryGetValue(layout,out route)?route:this;
