@@ -26,6 +26,7 @@ param(
     [switch]$FallingPath,
     [switch]$HoldAdvice,
     [switch]$SafeCandidate,
+    [switch]$DelayCandidate,
     [switch]$CrowdRisk,
     [string]$RiskBaseline,
     [string]$RiskCandidate,
@@ -92,6 +93,7 @@ for($i=0;$i -lt $delays.Count;$i++){
         if($BothFalling -or ($FallingPath -and $name -eq "candidate")){$options+="-FallingPath"}
         if($HoldAdvice -and ($name -eq "candidate" -or $RiskBaseline)){$options+="-HoldAdvice"}
         if($CrowdRisk -and (($RiskCandidate -and $name -eq "candidate") -or ($RiskBaseline -and $name -eq "rules"))){$options+="-CrowdRisk"}
+        if($DelayCandidate -and $name -eq "candidate"){$options+="-TurnDelay"}
         if($RiskBaseline -and $name -eq "rules"){$options+=@("-RiskModel",$RiskBaseline)}
         if($RiskCandidate -and $name -eq "candidate"){$options+=@("-RiskModel",$RiskCandidate)}
         if($SafeCandidate -and $name -eq "candidate"){$options+="-SafeDescent"}

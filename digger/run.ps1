@@ -37,6 +37,7 @@ param(
     [switch]$ContinueCases,
     [switch]$HoldAdvice,
     [switch]$SafeDescent,
+    [switch]$TurnDelay,
     [switch]$CrowdRisk,
     [string]$RiskModel,
     [ValidateRange(0,1)][double]$RiskThreshold=0.18,
@@ -76,6 +77,7 @@ if($Watch -and $Review){throw "Review is for headless runs"}
 if($RiskModel){
     [Digger]::MotionRisk=[Risk]::UsesMotion((Resolve-Path $RiskModel).Path)
     [Digger]::Forecast=[Digger]::MotionRisk
+    [Digger]::TurnDelay=[bool]$TurnDelay
     [Digger]::CrowdRisk=[bool]$CrowdRisk
     [Digger]::RiskEstimate=[Risk]::FromFile((Resolve-Path $RiskModel).Path)
     [Digger]::RiskThreshold=$RiskThreshold

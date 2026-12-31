@@ -256,16 +256,24 @@ public partial class Digger {
         }
         stamps[slot]=now;tracks[slot].Clear();tracks[slot].AddRange(enemies);
     }
+    public static bool TurnDelay;
+    int TurnDistance(int d){
+        if(moving<0 || (moving+d)%2==0)return 0;
+        int gap=moving%2==0?(400-dx[moving]*x)%20:(360-dy[moving]*(y-25))%18;
+        return gap<=3 || gap>=16?0:gap;
+    }
     int Clearance(int d,bool forecast){
         int here=Col(x)+Row(y)*15,n=Next(here,d);
         if(n<0 || bags[n] || (n>=15 && bags[n-15]) || FallCost(n)>0)return -1;
-        int closest=120;
+        int closest=120,lag=TurnDelay?TurnDistance(d):0;
         for(int i=0;i<enemies.Count;i++){
             int e=enemies[i],vx=forecast?velocityX[i]:0,vy=forecast?velocityY[i]:0;
             for(int step=1;step<=3;step++){
                 int advance=step*(tunnel[n]?10:8);
                 int ex=Math.Min(300,Math.Max(20,e%320+step*vx));
                 int ey=Math.Min(187,Math.Max(25,e/320+step*vy));
+                int drift=Math.Min(lag,advance);
+                if(drift>0){ex-=dx[moving]*drift;ey-=dy[moving]*drift;advance-=drift;}
                 closest=Math.Min(closest,Math.Abs(ex-x-dx[d]*advance)+Math.Abs(ey-y-dy[d]*advance));
             }
         }

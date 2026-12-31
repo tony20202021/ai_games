@@ -313,6 +313,11 @@ public partial class Digger {
         tracker.enemies.Add(115*320+213);tracker.Track(0);
         tracker.enemies[0]=115*320+210;tracker.Track(3);
         tracker.enemies[0]=115*320+207;tracker.Track(6);
+        var bend=new Digger();
+        bend.x=148;bend.y=61;bend.moving=0;
+        Check(bend.TurnDistance(1)==12 && bend.TurnDistance(2)==0,"turn at next column");
+        bend.moving=1;bend.y=71;
+        Check(bend.TurnDistance(0)==10 && bend.TurnDistance(3)==0,"turn at next row");
         Check(tracker.velocityX[0]==-6 && tracker.Clearance(0,true)<tracker.Clearance(0,false),"approaching enemy");
         tracker.enemies.Add(115*320+208);tracker.Track(9);
         Check(tracker.velocityX[0]==0 && tracker.velocityX[1]==0,"ambiguous split");
