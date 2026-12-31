@@ -6,6 +6,14 @@ public sealed class SquareAgent {
     public int X=-1,Y=-1,Turns,Green;
     public bool Dodge,Bonus,Motion;
     public int Projections;
+    public int LaunchDirection=-1;
+    public int StartKey(int[] ready){
+        Read(ready);
+        int target=Map.NearestPink();
+        LaunchDirection=target>=0 && target/6>target%6 && (Board.Road[0,2]&Map.Allowed)!=0?2:1;
+        X=Y=-1;
+        return Board.Keys[LaunchDirection];
+    }
     // Index each half of a road separately. A sprite approaching the junction
     // stays at its nearest node. Project only departures observed twice.
     int[] previous=new int[144],current=new int[144];
@@ -126,6 +134,10 @@ public sealed class SquareAgent {
         int open=Map.Open;
         if(last>=0 && node==last+Board.Step[dir])Map.Visit(last,dir);
         int move=planner.Choose(Map,node,dir);
+        if(LaunchDirection>=0 && Turns==0 && node==0){
+            // The practice prompt already consumed the first arrow.
+            move=dx>4?1:dy>4?2:LaunchDirection;
+        }
         if(Dodge && (traffic&Board.Road[node,move])!=0){
             ulong clear=Map.Allowed&~traffic;
             for(int d=0;d<4;d++)if((Board.Road[node,d]&clear)!=0){

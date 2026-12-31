@@ -121,3 +121,13 @@ $tracker.BeginSample()
 $tracker.BeginSample()
 if($tracker.Project(6,0,-30) -ne 6){throw 'Forecast after occlusion'}
 'Enemy motion passed'
+$prompt=New-Object 'int[]' (640*400)
+$start=[SquareAgent]::new()
+$prompt[640*[SquareAgent]::CY(4)+[SquareAgent]::CX(0)]=0xff55ff
+if($start.StartKey($prompt) -ne 274){throw 'Missed lower power-up'}
+$prompt[640*[SquareAgent]::CY(0)+[SquareAgent]::CX(2)]=0xff55ff
+if($start.StartKey($prompt) -ne 275){throw 'Missed closer power-up'}
+$prompt[640*[SquareAgent]::CY(0)+[SquareAgent]::CX(2)]=0
+$prompt[640*([SquareAgent]::CY(0)+38)+[SquareAgent]::CX(0)]=0x0000aa
+if($start.StartKey($prompt) -ne 275){throw 'Blocked launch'}
+'Practice launch passed'

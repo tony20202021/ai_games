@@ -31,6 +31,11 @@ public sealed class RiskNet {
         }
         return x;
     }
+    public RiskNet Copy(){
+        var net=new RiskNet();
+        Array.Copy(w,net.w,w.Length);
+        return net;
+    }
     public double Predict(double[] x){
         double z=w[Output+Hidden];
         for(int j=0;j<Hidden;j++){

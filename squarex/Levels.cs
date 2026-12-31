@@ -136,25 +136,30 @@ public static class Levels {
         return total;
     }
     // Each promotion must survive a second batch, independent of the search batch.
-    public static void Evolve(string root,string folder,int generations,bool varied,bool perimeter){
+    public static void Evolve(string root,string folder,int generations,bool varied,bool perimeter,string checkpoint){
         LoadMaps(root);
-        var original=Planner.Load(Path.Combine(root,"results",perimeter?"varied":varied?"evolution":"hunt","candidate.csv"));
+        bool joint=!string.IsNullOrEmpty(checkpoint);
+        var original=joint?Planner.Load(Path.Combine(root,"results","watch.csv")):Planner.Load(Path.Combine(root,"results",perimeter?"varied":varied?"evolution":"hunt","candidate.csv"));
         var active=new Planner[7];
         for(int i=0;i<7;i++)active[i]=original.ForLayout(boards[i].Open);
-        var rng=new Random(perimeter?8863:varied?6557:2157);
+        if(joint)original.LoadNetwork(checkpoint);
+        var rng=new Random(joint?20261:perimeter?8863:varied?6557:2157);
         using(var log=new StreamWriter(Path.Combine(folder,"evolution.csv"))){
             log.AutoFlush=true;
             log.WriteLine("generation,level,trial,oldWins,newWins,accepted");
             for(int g=1;g<=generations;g++){
                 var rows=new List<string>{original.ToString()};
                 for(int i=0;i<7;i++){
+                    if(joint && i<5){rows.Add(boards[i].Open+","+active[i]);continue;}
                     var pool=new List<Planner>{active[i]};
+                    if(joint && g==1)pool.Add(Planner.Load(Path.Combine(root,"results","reserve","candidate.csv")).ForLayout(boards[i].Open));
                     var seen=new HashSet<string>{active[i].ToString()};
                     while(pool.Count<13){
                         var proposal=active[i].Mutate(rng,perimeter);
                         if(seen.Add(proposal.ToString()))pool.Add(proposal);
                     }
-                    int seed=(perimeter?4100000:varied?2400000:900000)+g*1000;
+                    if(joint)foreach(var entry in pool)entry.UseNetworkOf(original.ForLayout(boards[i].Open));
+                    int seed=(joint?28100000:perimeter?4100000:varied?2400000:900000)+g*1000;
                     var scores=PolicySearch.Evaluate(pool,p=>Series(p,seed,48,i,true,varied));
                     int best=PolicySearch.Best(scores,s=>s.Wins*400+s.Value);
                     if(best>0){
@@ -176,8 +181,9 @@ public static class Levels {
             output.WriteLine("level,policy,wins,losses,cells,steps,pinks,value");
             for(int i=0;i<7;i++){
                 finalRows.Add(boards[i].Open+","+active[i]);
+                if(joint && i<5)continue;
                 var policies=new[]{original.ForLayout(boards[i].Open),active[i]};
-                for(int k=0;k<2;k++)output.WriteLine((i+1)+","+(k==0?"previous":"candidate")+","+Series(policies[k],perimeter?3900000:varied?1700000:780000,512,i,true,varied));
+                for(int k=0;k<2;k++)output.WriteLine((i+1)+","+(k==0?"previous":"candidate")+","+Series(policies[k],joint?30700000:perimeter?3900000:varied?1700000:780000,joint?1024:512,i,true,varied));
             }
         }
         File.WriteAllLines(Path.Combine(folder,"candidate.csv"),finalRows);
@@ -243,6 +249,28 @@ public static class Levels {
                     return Series(policy,18100000,512,i,true,true,null,false,null,true);
                 });
                 for(int j=0;j<2;j++)report.WriteLine((i+1)+","+pair[j]+","+scores[j]);
+            }
+        }
+    }
+    // Keep the search policy and multiplier fixed to isolate the effect of real experience.
+    public static void Benchmark(string root,string folder,string checkpoint){
+        LoadMaps(root);
+        var labels=new[]{"planner","original40","original80","adapted80","checkpoint80"};
+        var results=Path.Combine(root,"results");
+        using(var log=new StreamWriter(Path.Combine(folder,"test.csv"))){
+            log.AutoFlush=true;
+            log.WriteLine("level,policy,cases,wins,losses,cells,steps,pinks,value");
+            foreach(int i in new[]{6,5}){
+                foreach(string label in labels){
+                    var policy=Planner.Load(Path.Combine(results,"watch.csv"));
+                    if(label!="planner"){
+                        string source=label=="checkpoint80"?checkpoint:
+                            label=="adapted80"?Path.Combine(results,"adaptation","weights"):Path.Combine(results,"network");
+                        policy.Attach(RiskNet.Load(Path.Combine(source,"risk.txt")),label=="original40"?40:80);
+                    }
+                    var score=Series(policy,26400000,1024,i,true,true);
+                    log.WriteLine(string.Join(",",i+1,label,1024,score));
+                }
             }
         }
     }

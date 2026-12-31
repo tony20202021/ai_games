@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 public static class Runner {
-    public static bool Motion;
+    public static bool Motion,Launch;
     static int Reserves(int[] p){
         int count=0;
         for(int i=0;i<4;i++)if((p[390*640+10+i*23]&0xffffff)==0xffff55)count++;
@@ -58,6 +58,7 @@ public static class Runner {
                 if(!SquareAgent.Ready(p))throw new Exception("No Squarex board");
                 if(!string.IsNullOrEmpty(compare)){
                     if(watch || level==0)throw new ArgumentException("Comparison requires a headless practice level");
+                    int[] ready=(int[])p.Clone();
                     Core.Snapshot();
                     using(var report=new StreamWriter(Path.Combine(folder,"pair.csv"))){
                         report.AutoFlush=true;
@@ -68,7 +69,7 @@ public static class Runner {
                             if(compareNeural && name=="previous")
                                 policy.LoadNetwork(baseNet);
                             var player=new SquareAgent{Trace=trace,Motion=Motion && name=="candidate",Dodge=dodge && name=="candidate"};
-                            Core.Tap(275);
+                            Core.Tap(Launch && name=="candidate"?player.StartKey(ready):275);
                             long start=Core.Frames;
                             int green=0,marked=0,firstCell=0;
                             string result="limit";
@@ -77,7 +78,11 @@ public static class Runner {
                                 Core.Tick(4);Core.Copy(p);
                                 player.Frame=Core.Frames-start;
                                 int action=player.Next(p,policy);
-                                if(player.Turns==1 && action>=0)spawn=player.Map.Pink;
+                                if(player.Turns==1 && action>=0){
+                                    spawn=player.Map.Pink;
+                                    if(Launch)File.AppendAllText(Path.Combine(folder,"launch.csv"),
+                                        string.Join(",",name,player.LaunchDirection<0?1:player.LaunchDirection,action,player.X,player.Y)+Environment.NewLine);
+                                }
                                 if(green==0 && player.Map.Prize!=0)marked=player.Map.Prize;
                                 if(green==0 && player.Green>0)firstCell=player.Map.Layout&~player.Map.Open;
                                 green=Math.Max(green,player.Green);
@@ -98,7 +103,7 @@ public static class Runner {
                     }
                     return;
                 }
-                Core.Tap(275);
+                Core.Tap(Launch && level>0?agent.StartKey(p):275);
                 long begin=Core.Frames,lastMove=begin;
                 using(var log=new StreamWriter(Path.Combine(folder,"route.csv"))){
                     log.WriteLine("frame,x,y,open,trail,enemies,dir,green,pink");

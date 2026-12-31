@@ -42,6 +42,10 @@ public sealed class Planner {
     RiskNet network;
     int strength;
     readonly int[] penalty=new int[4];
+    public void UseNetworkOf(Planner route){
+        // Each candidate needs its own activation buffer for parallel evaluations.
+        Attach(route.network.Copy(),route.strength);
+    }
     public void Attach(RiskNet net,int scale){
         network=net;strength=scale;
         foreach(var child in routes.Values)child.Attach(net,scale);

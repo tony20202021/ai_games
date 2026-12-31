@@ -1,0 +1,5 @@
+level,policy,wins,losses,cells,steps,pinks,value
+6,previous,162,862,5029,31415,713,7577
+6,candidate,645,372,6582,47450,885,119178
+7,previous,263,761,8878,44562,1827,57387
+7,candidate,695,321,10284,54664,1684,158152
