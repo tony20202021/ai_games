@@ -91,12 +91,18 @@ public partial class Digger {
     bool routeBoard;
     bool MatchRouteBoard(){
         if(RouteRows==null)return true;
+        var counts=new int[10];
         for(int row=0;row<10;row++){
             int count=0;
             for(int col=0;col<15;col++)if(gems[row*15+col])count++;
-            if(count!=RouteRows[row])return false;
+            counts[row]=count;
         }
-        return true;
+        for(int p=0;p+10<=RouteRows.Length;p+=10){
+            bool match=true;
+            for(int row=0;row<10;row++)if(counts[row]!=RouteRows[p+row]){match=false;break;}
+            if(match)return true;
+        }
+        return false;
     }
     static int FinishLimit {get{return FinishCluster?5:FinishFew?2:1;}}
     readonly int[] routeAttempts=new int[150];
@@ -369,11 +375,16 @@ public partial class Digger {
         return f;
     }
     int adviceUntil,adviceDir=-1,adviceX,adviceY;
+    public static bool BagVeto;
+    bool AdviceAllowed(int here,int d){
+        int next=Next(here,d);
+        return next>=0 && (!BagVeto || (!bags[next] && (next<15 || !bags[next-15]) && FallCost(next)==0));
+    }
     int Advise(int here,int now,int direction,bool fire){
         if(fire || plan.aim==Aim.Shoot || plan.aim==Aim.Mine || plan.aim==Aim.Trap ||
             reason=="early_turn" || reason=="chain_turn" || reason=="falling_bag"){adviceDir=-1;return direction;}
         if(now<adviceUntil){
-            if(HoldAdvice && adviceDir>=0 && blocked<4 && Next(here,adviceDir)>=0 &&
+            if(HoldAdvice && adviceDir>=0 && blocked<4 && AdviceAllowed(here,adviceDir) &&
                 Math.Abs(x-adviceX)+Math.Abs(y-adviceY)<21){
                 reason="risk_hold";return adviceDir;
             }
@@ -384,7 +395,7 @@ public partial class Digger {
         double threshold=RiskEstimate(RiskInput(here,direction))+RiskThreshold;
         int best=direction;
         for(int d=0;d<4;d++){
-            if(d==direction || Next(here,d)<0)continue;
+            if(d==direction || !AdviceAllowed(here,d))continue;
             double value=RiskEstimate(RiskInput(here,d));
             if(value>threshold){threshold=value;best=d;}
         }

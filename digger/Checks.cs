@@ -162,6 +162,12 @@ public partial class Digger {
         Check(b.Advise(65,33,3,false)==2,"hold advice through crossing");
         Check(b.Advise(65,36,3,true)==3,"fire interrupts held advice");
         Check(b.Advise(65,39,3,false)==3,"do not resume cancelled advice");
+        var safe=new Digger{adviceDir=2,adviceUntil=42};
+        BagVeto=true;
+        Check(safe.AdviceAllowed(65,2),"open escape");
+        safe.bags[49]=true;
+        Check(!safe.AdviceAllowed(65,2) && safe.Advise(65,33,3,false)==3 && safe.adviceDir<0,"cancel advice under bag");
+        BagVeto=false;
         HoldAdvice=false;
         var finish=new Digger{w=new[]{60,4,50,8,24,121,75},x=160,y=187,remaining=1};
         finish.gems[29]=true;
@@ -349,6 +355,11 @@ public partial class Digger {
         Check(layout.MatchRouteBoard(),"matching row counts");
         layout.gems[15]=false;layout.gems[0]=true;
         Check(!layout.MatchRouteBoard(),"same total on a different board");
+        RouteRows=new[]{0,6,6,6,6,6,6,6,10,0,0,10,9,9,10,9,9,9,12,0};
+        Check(!layout.MatchRouteBoard(),"reject unknown profile in list");
+        var fifth=new Digger();
+        for(int j=0;j<10;j++)for(int i=0;i<RouteRows[10+j];i++)fifth.gems[j*15+i]=true;
+        Check(fifth.MatchRouteBoard(),"second matching profile");
         RouteRows=null;
         var vision=new Digger();
         for(int j=18;j<=25;j++)for(int i=296;i<301;i++)vision.map[j*320+i]=2;

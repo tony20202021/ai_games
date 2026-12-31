@@ -40,6 +40,7 @@ param(
     [switch]$ChainGems,
     [switch]$TurnDelay,
     [switch]$EarlyRiskOnly,
+    [switch]$BagVeto,
     [switch]$CrowdRisk,
     [string]$RiskModel,
     [ValidateRange(0,1)][double]$RiskThreshold=0.18,
@@ -82,6 +83,7 @@ if($RiskModel){
     [Digger]::Forecast=[Digger]::MotionRisk
     [Digger]::TurnDelay=[bool]$TurnDelay
     [Digger]::EarlyRiskOnly=[bool]$EarlyRiskOnly
+    [Digger]::BagVeto=[bool]$BagVeto
     [Digger]::CrowdRisk=[bool]$CrowdRisk
     [Digger]::RiskEstimate=[Risk]::FromFile((Resolve-Path $RiskModel).Path)
     [Digger]::RiskThreshold=$RiskThreshold
@@ -128,9 +130,14 @@ if($ExitModel){
 if(($FinishFew -or $FinishCluster) -and !$RouteFile){throw 'Endgame selection requires a route file'}
 [Digger]::FinishFew=[bool]$FinishFew
 if($RouteRows){
-    $counts=[int[]]$RouteRows.Split(',')
-    if(!$RouteFile -or $counts.Count -ne 10 -or @($counts|Where-Object {$_ -lt 0 -or $_ -gt 15}).Count){throw 'Use a route file and ten row counts'}
-    [Digger]::RouteRows=$counts
+    if(!$RouteFile){throw 'Use RouteRows with RouteFile'}
+    $profiles=foreach($profile in $RouteRows.Split('+')){
+        if($profile -notmatch '^[0-9]+(,[0-9]+){9}$'){throw 'Use ten row counts per layout'}
+        $counts=[int[]]$profile.Split(',')
+        if(@($counts|Where-Object {$_ -gt 15}).Count){throw 'At most 15 gems per row'}
+        $counts
+    }
+    [Digger]::RouteRows=[int[]]$profiles
 }
 if($RouteFile){
     if($LaneTest -or $Direct){throw 'Use a route file with a layered game'}

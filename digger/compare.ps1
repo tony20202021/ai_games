@@ -16,6 +16,7 @@ param(
     [switch]$ClusterCandidate,
     [switch]$FewCandidate,
     [string]$RouteRows,
+    [string]$BaselineRows,
     [string]$RouteBaseline,
     [string]$RouteCandidate,
     [ValidateRange(0,14)][int]$FinishCandidate,
@@ -29,6 +30,7 @@ param(
     [switch]$ChainCandidate,
     [switch]$DelayCandidate,
     [switch]$EarlyRiskOnly,
+    [switch]$BagVetoCandidate,
     [switch]$CrowdRisk,
     [string]$RiskBaseline,
     [string]$RiskCandidate,
@@ -71,7 +73,11 @@ for($i=0;$i -lt $delays.Count;$i++){
         $name=$names[($i+$order)%$names.Count]
         $dir="$root\$i-$name"
         $options=@('-Folder',$dir,'-Policy',"$root\$name.plan",'-Frames',"$Frames",'-Delay',"$($delays[$i])")
-        if($RouteRows -and (($RouteCandidate -and $name -eq "candidate") -or ($RouteBaseline -and $name -eq "rules"))){$options+=@("-RouteRows",$RouteRows)}
+        if($RouteCandidate -and $name -eq "candidate" -and $RouteRows){$options+=@("-RouteRows",$RouteRows)}
+        if($RouteBaseline -and $name -eq "rules"){
+            if($BaselineRows){$options+=@("-RouteRows",$BaselineRows)}
+            elseif($RouteRows){$options+=@("-RouteRows",$RouteRows)}
+        }
         if($RouteBaseline -and $name -eq "rules"){$options+=@("-RouteFile",$RouteBaseline)}
         if($ExitCandidate -and $name -eq "candidate"){$options+=@("-ExitModel",$ExitCandidate)}
         if($BothExits -or ($OpenCandidate -and $name -eq "candidate")){$options+="-OpenExit"}
@@ -96,6 +102,7 @@ for($i=0;$i -lt $delays.Count;$i++){
         if($HoldAdvice -and ($name -eq "candidate" -or $RiskBaseline)){$options+="-HoldAdvice"}
         if($CrowdRisk -and (($RiskCandidate -and $name -eq "candidate") -or ($RiskBaseline -and $name -eq "rules"))){$options+="-CrowdRisk"}
         if($EarlyRiskOnly -and $name -eq "candidate"){$options+="-EarlyRiskOnly"}
+        if($BagVetoCandidate -and $name -eq "candidate"){$options+="-BagVeto"}
         if($ChainCandidate -and $name -eq "candidate"){$options+="-ChainGems"}
         if($DelayCandidate -and $name -eq "candidate"){$options+="-TurnDelay"}
         if($RiskBaseline -and $name -eq "rules"){$options+=@("-RiskModel",$RiskBaseline)}
