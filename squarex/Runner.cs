@@ -14,7 +14,7 @@ public static class Runner {
         }
         return count;
     }
-    public static void Play(string local,string folder,string model,int frames,bool watch,int level,string compare,bool dodge,string retryModel,bool campaign,string bonus,string openings,string neural){
+    public static void Play(string local,string folder,string model,int frames,bool watch,int level,string compare,bool dodge,string retryModel,bool campaign,string bonus,string openings,string neural,bool reverse){
         var planner=Planner.Load(model);
         var retry=string.IsNullOrEmpty(retryModel)?null:Planner.Load(retryModel);
 
@@ -55,7 +55,7 @@ public static class Runner {
                     using(var report=new StreamWriter(Path.Combine(folder,"pair.csv"))){
                         report.AutoFlush=true;
                         report.WriteLine("level,policy,pink,frames,green,result,detours");
-                        foreach(string name in new[]{"previous","candidate"}){
+                        foreach(string name in reverse?new[]{"candidate","previous"}:new[]{"previous","candidate"}){
                             Core.Restore();
                             var policy=name=="previous"?Planner.Load(compare):planner;
                             var player=new SquareAgent{Dodge=dodge && name=="candidate"};

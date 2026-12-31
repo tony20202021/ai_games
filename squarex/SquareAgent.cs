@@ -20,7 +20,11 @@ public sealed class SquareAgent {
         int n=0;
         for(int y=231;y<=245;y+=2)for(int x=226;x<397;x+=2)
             if(Pixel(p,x,y)==0xffff55)n++;
-        return n>30;
+        if(n<180)return false;
+        // The hall of fame has a yellow heading that is absent during initials entry.
+        for(int y=75;y<=100;y+=2)for(int x=210;x<=390;x+=2)
+            if(Pixel(p,x,y)==0xffff55)return false;
+        return true;
     }
     public static bool Ready(int[] p){return Pixel(p,97,7)==0x5555ff && Pixel(p,202,180)==0x00aa00;}
     public void Read(int[] p){

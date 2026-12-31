@@ -14,7 +14,7 @@ $policy=[Planner]::Load("$PSScriptRoot\results\candidate.csv")
 $current=[Planner]::Load("$PSScriptRoot\results\hunt\candidate.csv")
 $current.AddBonus("$PSScriptRoot\results\extra\bonus.csv")
 $layouts=Get-Content "$PSScriptRoot\results\hunt\candidate.csv"
-foreach($sample in (@(1..7|ForEach-Object {"levels\map$_"})+@('levels\bonus','levels\initials','results\hunt\blue','results\level1','results\level2-16'))){
+foreach($sample in (@(1..7|ForEach-Object {"levels\map$_"})+@('levels\bonus','levels\initials','levels\restart','results\hunt\blue','results\level1','results\level2-16'))){
     $bmp=[Drawing.Bitmap]::FromFile("$PSScriptRoot\$sample.png")
     $pixels=[int[]]::new(640*400)
     try{
@@ -25,6 +25,10 @@ foreach($sample in (@(1..7|ForEach-Object {"levels\map$_"})+@('levels\bonus','le
     $agent.Read($pixels)
     if($sample -like '*initials'){
         if(![SquareAgent]::Initials($pixels)){throw 'Missing score prompt'}
+        continue
+    }
+    if($sample -like '*restart'){
+        if(![SquareAgent]::ScoreBoard($pixels) -or [SquareAgent]::Initials($pixels)){throw 'Restart mistaken for initials'}
         continue
     }
     if([SquareAgent]::ScoreBoard($pixels)){throw 'False score board'}

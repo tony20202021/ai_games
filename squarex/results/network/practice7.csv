@@ -1,0 +1,7 @@
+"level","policy","pink","frames","green","result","detours","round","neural"
+"7","baseline","384","1534","5","loss","0","1","False"
+"7","challenger","384","1812","5","loss","0","1","True"
+"7","challenger","768","1680","6","loss","0","2","True"
+"7","baseline","768","1734","6","loss","0","2","False"
+"7","baseline","268468224","2008","8","loss","0","3","False"
+"7","challenger","268468224","2008","8","loss","0","3","True"

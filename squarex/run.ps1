@@ -1,4 +1,4 @@
-param([ValidateRange(1,10000000)][int]$Frames=2400,[string]$Folder,[ValidateRange(0,7)][int]$Level=0,[switch]$Watch,[string]$Model,[string]$Compare,[switch]$Dodge,[string]$RetryModel,[switch]$Campaign,[string]$Openings,[switch]$Neural)
+param([ValidateRange(1,10000000)][int]$Frames=2400,[string]$Folder,[ValidateRange(0,7)][int]$Level=0,[switch]$Watch,[string]$Model,[string]$Compare,[switch]$Dodge,[string]$RetryModel,[switch]$Campaign,[string]$Openings,[switch]$Neural,[switch]$Reverse)
 $ErrorActionPreference='Stop'
 if($Campaign -and ($Level -or $Compare -or $Watch)){throw 'Use -Campaign for headless full games only'}
 if($Campaign -and !$PSBoundParameters.ContainsKey('Frames')){$Frames=90000}
@@ -22,4 +22,4 @@ Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\RiskNet
 Initialize-GameCore
 if(!$Model){$Model="$PSScriptRoot\results\watch.csv"}
 if($Compare){$Compare=(Resolve-Path $Compare).Path}
-[Runner]::Play($local,$dir.FullName,(Resolve-Path $Model).Path,$Frames,[bool]$Watch,$Level,$Compare,[bool]$Dodge,$RetryModel,[bool]$Campaign,"$PSScriptRoot\results\extra\bonus.csv",$Openings,$(if($Neural){"$PSScriptRoot\results\network"}))
+[Runner]::Play($local,$dir.FullName,(Resolve-Path $Model).Path,$Frames,[bool]$Watch,$Level,$Compare,[bool]$Dodge,$RetryModel,[bool]$Campaign,"$PSScriptRoot\results\extra\bonus.csv",$Openings,$(if($Neural){"$PSScriptRoot\results\network"}),[bool]$Reverse)
