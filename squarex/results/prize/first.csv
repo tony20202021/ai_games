@@ -1,0 +1,7 @@
+"pair","level","policy","marked","first","capture"
+"2","4","previous","8388608","32768","False"
+"2","4","candidate","8388608","32768","False"
+"3","4","candidate","64","64","True"
+"3","4","previous","64","16777216","False"
+"4","5","candidate","524288","32","False"
+"4","5","previous","524288","32","False"
