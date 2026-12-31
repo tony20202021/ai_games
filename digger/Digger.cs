@@ -1,0 +1,215 @@
+using System;
+using System.IO;
+using System.Collections.Generic;
+
+public partial class Digger {
+    const int Up=273,Down=274,Right=275,Left=276,Fire=282;
+    static readonly int[] keys={Right,Up,Left,Down};
+    static readonly int[] dx={1,0,-1,0},dy={0,-1,0,1};
+    readonly int[] pixels=new int[640*400];
+    readonly byte[] map=new byte[320*200];
+    readonly bool[] gems=new bool[150],bags=new bool[150];
+    readonly List<int> enemies=new List<int>();
+    int x,y,remaining,goal=-1,heading=0,held,missing,dead,blocked;
+    int[] w;
+    FrameWindow view;
+    bool closed;
+    string folder;
+    void Tick(int count){
+        if(view==null){Core.Tick(count);Core.Copy(pixels);return;}
+        for(int i=0;i<count && !closed;i++){
+            Core.Run();Core.Copy(pixels);closed=!view.Present(pixels);
+        }
+    }
+    void Hold(int key){
+        if(held==key)return;
+        if(held!=0)Core.Press(held,false);
+        held=key;if(key!=0)Core.Press(key,true);
+    }
+    public static int CountGems(string file){
+        var bot=new Digger();
+        using(var b=new System.Drawing.Bitmap(file)){
+            if(b.Width!=640 || b.Height!=400)throw new InvalidDataException("Expected 640x400 observation");
+            for(int j=0;j<400;j+=2)for(int i=0;i<640;i+=2)bot.pixels[j*640+i]=b.GetPixel(i,j).ToArgb();
+        }
+        bot.Read();return bot.remaining;
+    }
+    public void Read(){
+        for(int j=0;j<200;j++)for(int i=0;i<320;i++){
+            int c=pixels[1280*j+2*i];
+            map[j*320+i]=(byte)(((c&0x800000)!=0?1:0)+((c&0x8000)!=0?2:0));
+        }
+        remaining=0;enemies.Clear();
+        for(int id=0;id<150;id++){
+            int k=(25+18*(id/15))*320+20+20*(id%15);
+            int green=0,yellow=0,black=0;
+            for(int j=-5;j<=5;j++)for(int i=-6;i<=6;i++){
+                int c=map[k+j*320+i];
+                if(c==2)green++;else if(c==3)yellow++;else if(c==0)black++;
+            }
+            int bands=0;
+            if(green>=37 && black>=12){
+                for(int j=-4;j<=4;j++){
+                    int run=0;
+                    for(int i=-6;i<=7;i++){
+                        if(map[k+320*j+i]==2)run++;else run=0;
+                        if(run>=5){bands++;break;}
+                    }
+                }
+            }
+            gems[id]=bands>=3;
+            bags[id]=yellow>=64 && black>=28 && green<=12;
+            gold[id]=yellow>=45 && yellow<64 && black>=73 && green<=3;
+            tunnel[id]=black>=65 || gold[id];
+            if(gems[id])remaining++;
+        }
+        int best=0,bx=-1,by=-1;
+        for(int j=18;j<195;j++)for(int i=5;i<315;i++){
+            int k=j*320+i;
+            if(map[k]==2 && map[k+1]==2 && map[k-3]==0 && map[k+4]==0 &&
+                map[k-1]==3 && map[k+2]==3 && map[k-320]==2 && map[k+320]==2)
+                {
+                bool duplicate=false;
+                foreach(int e in enemies)if(Math.Abs(e%320-i)<5 && Math.Abs(e/320-j)<6)duplicate=true;
+                if(!duplicate)enemies.Add(k);
+            }
+            if(map[k]!=1 || map[k+1]!=1 || map[k-1]!=1 || map[k-320]!=1 || map[k+320]!=1 ||
+                map[k-321]!=1 || map[k+321]!=1 || map[k+319]!=1 || map[k-319]!=1)continue;
+            int red=0,black=0;
+            for(int v=-4;v<=4;v++)for(int u=-5;u<=5;u++){
+                byte c=map[k+v*320+u];
+                if(c==1)red++;else if(c==0)black++;
+            }
+            int score=red+black/2;
+            if(black>=13 && score>best){best=score;bx=i;by=j;}
+        }
+        if(bx>=0 && Math.Abs(bx-x)+Math.Abs(by-y)<=1)blocked++;else blocked=0;
+        x=bx;y=by;
+    }
+    static int Col(int a){return Math.Max(0,Math.Min(14,(a-10)/20));}
+    static int Row(int b){return Math.Max(0,Math.Min(9,(b-16)/18));}
+    static int Dist(int a,int b){return Math.Abs(a%15-b%15)+Math.Abs(a/15-b/15);}
+    int Danger(int id){
+        int danger=0;
+        foreach(int e in enemies){
+            int d=Math.Abs(20+20*(id%15)-e%320)+Math.Abs(25+18*(id/15)-e/320);
+            danger+=Math.Max(0,48-d);
+        }
+        return danger;
+    }
+    int Target(int here){
+        int chosen=-1,best=int.MinValue;
+        for(int i=0;i<150;i++)if(gems[i]){
+            int neighbors=0;
+            for(int j=0;j<150;j++)if(gems[j] && Dist(i,j)==1)neighbors++;
+            int score=-100*Dist(i,here)+w[0]*neighbors-w[1]*Danger(i)+(i==goal?w[2]:0);
+            if(score>best){best=score;chosen=i;}
+        }
+        return chosen;
+    }
+    int Move(int here){
+        if(brain!=null && blocked<4 && goal>=0)return Predict(here);
+        return Rule(here);
+    }
+    int Rule(int here){
+        int best=int.MinValue,dir=heading;
+        for(int d=0;d<4;d++){
+            int a=here%15+dx[d],b=here/15+dy[d];
+            if(a<0 || a>=15 || b<0 || b>=10)continue;
+            int next=b*15+a;
+            int score=(goal<0?0:-100*Dist(next,goal))+(gems[next]?65:0)
+                -w[3]*Danger(next)+(heading==d?w[4]:0)-(bags[next]?w[5]:0)
+                -(b>0 && bags[next-15]?w[6]:0);
+            if(blocked>5 && d==heading)score-=500;
+            if(score>best){best=score;dir=d;}
+        }
+        return dir;
+    }
+    bool CanShoot(){
+        foreach(int e in enemies){
+            int a=e%320-x,b=e/320-y;
+            if(Math.Abs(a*dy[heading]-b*dx[heading])<9 && a*dx[heading]+b*dy[heading]>0)return true;
+        }
+        return false;
+    }
+    int Play(int frames,int[] weights,int trial){
+        plan=new Plan();ignoreBag=-1;retryAfter=0;
+        w=weights;goal=-1;heading=0;missing=dead=blocked=0;
+        int min=150,first=-1,shots=0,fireWait=0,decisions=0,prev=150,older=150;
+        x=y=-1;
+        string label=trial<0?"play":"trial-"+trial;
+        using(TextWriter log=view==null?(TextWriter)new StreamWriter(Path.Combine(folder,label+".csv")):TextWriter.Null){
+            log.WriteLine("frame,x,y,gems,enemies,goal,direction,fire,strategy,phase,reason,bagCount,goldCount");
+            for(int t=0;!closed && (view!=null || t<frames);t+=3){
+                Read();
+                bool shoot=false;
+                if(x>=0){
+                    missing=0;decisions++;
+                    if(first<0){first=remaining;if(view==null)Core.Save(Path.Combine(folder,label+"-start.png"));}
+                    int stable=Math.Max(remaining,Math.Max(prev,older));
+                    older=prev;prev=remaining;
+                    min=Math.Min(min,stable);
+                    int here=Col(x)+Row(y)*15;
+                    bool ready=fireWait<=0;
+                    int axis=heading%2==0?Math.Abs(x-20-Col(x)*20):Math.Abs(y-25-Row(y)*18);
+                    if(layered){
+                        Strategy(here,t,ready);
+                        heading=Tactics(here,t,axis<=4 || blocked>=4,out shoot);
+                    }else{
+                        goal=Target(here);
+                        if(axis<=4 || blocked>=4)heading=Move(here);
+                        shoot=ready && CanShoot();
+                    }
+                    Hold(keys[heading]);
+                    if(shoot){shots++;fireWait=50;}
+                }else{
+                    missing++;
+                    reason="unseen";
+                    if(missing==10 && first>=0){dead++;goal=-1;plan=new Plan();}
+                    if(missing>8)Hold(0);
+                }
+                if(view==null)log.WriteLine(string.Join(",",t,x,y,remaining,enemies.Count,goal,heading,shoot?1:0,
+                    layered?plan.aim.ToString():"Direct",plan.phase,reason,Array.FindAll(bags,b=>b).Length,Array.FindAll(gold,b=>b).Length));
+                if(shoot)Core.Press(Fire,true);
+                Tick(3);fireWait-=3;
+                if(shoot)Core.Press(Fire,false);
+            }
+        }
+        Hold(0);if(view==null)Core.Save(Path.Combine(folder,label+"-end.png"));
+        int score=first<0?-100000:(first-min)*100-dead*150;
+        Console.WriteLine("trial={0} first={1} min={2} lostTrack={3} shots={4} decisions={5} value={6}",trial,first,min,dead,shots,decisions,score);
+        return score;
+    }
+    public static void Run(string root,string folder,bool watch,int frames,int trials,int seed,string policy,string model,bool layered){
+        var bot=new Digger{folder=folder,layered=layered};
+        if(!string.IsNullOrEmpty(model))bot.LoadModel(model);
+        int[] best=File.Exists(policy)?Array.ConvertAll(File.ReadAllText(policy).Trim().Split(','),int.Parse):new[]{25,4,50,8,24,200,75};
+        if(best.Length!=7)throw new InvalidDataException("Expected seven policy parameters");
+        Core.Start(root,"DIGGER.COM",800);
+        try{
+            if(watch)bot.view=new FrameWindow("Digger | AI Games");
+            bot.Tick(500);if(bot.closed)return;
+            bot.Hold(32);bot.Tick(6);bot.Hold(0);bot.Tick(65);
+            if(trials==0){bot.Play(frames,best,-1);return;}
+            Core.Snapshot();
+            var rng=new Random(seed);
+            int record=int.MinValue;
+            string report=Path.Combine(folder,"search.csv");
+            File.WriteAllText(report,"trial,value,weights"+Environment.NewLine);
+            for(int i=0;i<trials;i++){
+                Core.Restore();Core.Copy(bot.pixels);
+                int[] weights=(int[])best.Clone();
+                if(i>0){
+                    int[] range={100,12,200,22,80,480,250};
+                    for(int j=0;j<2;j++){int k=rng.Next(7);weights[k]=rng.Next(range[k]+1);}
+                }
+                int score=bot.Play(frames,weights,i);
+                File.AppendAllText(report,i+","+score+","+string.Join("/",weights)+Environment.NewLine);
+                if(score>record){
+                    record=score;best=weights;
+                    File.WriteAllText(Path.Combine(folder,"policy.txt"),string.Join(",",best)+Environment.NewLine);
+                }
+            }
+        }finally{if(bot.view!=null)bot.view.Dispose();Core.Close();}
+    }
+}
