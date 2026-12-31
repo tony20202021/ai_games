@@ -6,16 +6,26 @@ using System.IO;
 // an initial move without fire, evaluated at 120 ticks. Repeats stay together.
 public sealed class Risk {
     const string Version="Digger-Safety-16-20-2-v1";
-    readonly ActionValues net=new ActionValues(16,20,2,312);
-    static readonly double[] scale={1,1,1,1,100,100,100,100,50,4,1,1,1,1,120,1};
+    const string MotionVersion="Digger-Safety-18-20-2-v2";
+    readonly ActionValues net;
+    readonly string version;
+    public Risk(int width=16){
+        if(width!=16 && width!=18)throw new ArgumentException("Expected 16 or 18 inputs");
+        net=new ActionValues(width,20,2,312);
+        version=width==16?Version:MotionVersion;
+    }
+    public static bool UsesMotion(string file){
+        using(var reader=new StreamReader(file))return reader.ReadLine()==MotionVersion;
+    }
+    static readonly double[] scale={1,1,1,1,100,100,100,100,50,4,1,1,1,1,120,1,120,120};
     public static double[] Input(int[] values){
-        if(values.Length!=16)throw new ArgumentException("Expected 16 inputs");
+        if(values.Length!=16 && values.Length!=18)throw new ArgumentException("Expected 16 or 18 inputs");
         var x=new double[values.Length];
         for(int i=0;i<x.Length;i++)x[i]=values[i]/scale[i];
         return x;
     }
-    public static Func<int[],double> FromFile(string file){var r=new Risk();r.Load(file);return r.Utility;}
-    public void Load(string file){net.Load(file,Version);}
+    public static Func<int[],double> FromFile(string file){var r=new Risk(UsesMotion(file)?18:16);r.Load(file);return r.Utility;}
+    public void Load(string file){net.Load(file,version);}
     public double Utility(int[] values){
         var y=net.Predict(Input(values));
         return y[0]+.22*y[1];
@@ -31,10 +41,11 @@ public sealed class Risk {
         foreach(string s in File.ReadLines(csv)){
             var p=s.Replace("\"","").Split(',');
             if(p[0]=="run")continue;
-            if(p.Length!=24)throw new InvalidDataException(s);
-            var t=new Trial{run=p[0],id=p[0]+"/"+p[1],kind=p[2],action=p[3],values=new int[16],
+            if((p.Length!=24 && p.Length!=26) || (rows.Count>0 && rows[0].values.Length!=p.Length-8))throw new InvalidDataException(s);
+            var t=new Trial{run=p[0],id=p[0]+"/"+p[1],kind=p[2],action=p[3],values=new int[p.Length-8],
                 selected=p[20]=="1",deaths=int.Parse(p[22]),points=int.Parse(p[23])};
             for(int j=0;j<16;j++)t.values[j]=int.Parse(p[4+j]);
+            if(p.Length==26){t.values[16]=int.Parse(p[24]);t.values[17]=int.Parse(p[25]);}
             if(t.deaths<0 || t.deaths>2 || t.points<0)throw new InvalidDataException(s);
             rows.Add(t);
         }
@@ -50,7 +61,7 @@ public sealed class Risk {
         return rows;
     }
     static Risk Fit(List<Trial> examples,int epochs){
-        var r=new Risk();
+        var r=new Risk(examples[0].values.Length);
         var rows=examples.ToArray();
         var random=new Random(218);
         for(int pass=0;pass<epochs;pass++){
@@ -75,6 +86,21 @@ public sealed class Risk {
         }
         return best;
     }
+    public static void Evaluate(string model,string data,string output,double margin){
+        var rows=Read(data);
+        int width=UsesMotion(model)?18:16;
+        if(rows.Count==0 || rows[0].values.Length!=width)throw new InvalidDataException("Model and observations have different widths");
+        var brain=new Risk(width);
+        brain.Load(model);
+        using(var log=new StreamWriter(output)){
+            log.WriteLine("position,type,old,new,old_deaths,new_deaths,old_points,new_points");
+            for(int j=0;j<rows.Count;j+=4){
+                Trial old;
+                var next=Best(brain,rows,j,margin,out old);
+                log.WriteLine(string.Join(",",old.id,old.kind,old.action,next.action,old.deaths,next.deaths,old.points,next.points));
+            }
+        }
+    }
     public static void Train(string data,string output,int epochs,double margin){
         var rows=Read(data);
         var runs=new SortedSet<string>();foreach(var t in rows)runs.Add(t.run);
@@ -95,7 +121,7 @@ public sealed class Risk {
                 }
             }
         }
-        Fit(rows,epochs).net.Save(Path.Combine(output,"safety.net"),Version);
+        var fitted=Fit(rows,epochs);fitted.net.Save(Path.Combine(output,"safety.net"),fitted.version);
         Console.WriteLine("starts={0} changed={1} deaths={2}->{3} points={4}->{5}",rows.Count/4,changed,priorDeaths,afterDeaths,priorPoints,afterPoints);
     }
 }

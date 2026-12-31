@@ -226,7 +226,53 @@ public partial class Digger {
         return dir;
     }
     int seenX,seenY,seenAt,moving=-1,escapeDir=-1,escapeCol,escapeUntil;
+    // Estimate enemy motion over two observations. Reject ambiguous matches
+    // when several sprites cross or split, and never link across respawns.
+    readonly List<int>[] tracks={new List<int>(),new List<int>(),new List<int>()};
+    readonly int[] stamps={-100,-100,-100};
+    readonly List<int> velocityX=new List<int>(),velocityY=new List<int>();
+    public static bool Forecast;
+    void TrackEnemies(int now){
+        int slot=now/3%3,prior=(slot+1)%3;
+        if(now==0 || now-seenAt>9 || now<=seenAt)
+            for(int i=0;i<3;i++)stamps[i]=-100;
+        velocityX.Clear();velocityY.Clear();
+        foreach(int e in enemies){
+            int a=0,b=0,hits=0;
+            if(stamps[prior]==now-6){
+                foreach(int old in tracks[prior]){
+                    int u=e%320-old%320,v=e/320-old/320;
+                    if(Math.Abs(u)+Math.Abs(v)>14)continue;
+                    hits++;a=u;b=v;
+                }
+            }
+            if(hits==1){
+                foreach(int other in enemies){
+                    if(e==other)continue;
+                    if(Math.Abs(e%320-a-other%320)+Math.Abs(e/320-b-other/320)<=14)hits++;
+                }
+            }
+            velocityX.Add(hits==1?a:0);velocityY.Add(hits==1?b:0);
+        }
+        stamps[slot]=now;tracks[slot].Clear();tracks[slot].AddRange(enemies);
+    }
+    int Clearance(int d,bool forecast){
+        int here=Col(x)+Row(y)*15,n=Next(here,d);
+        if(n<0 || bags[n] || (n>=15 && bags[n-15]) || FallCost(n)>0)return -1;
+        int closest=120;
+        for(int i=0;i<enemies.Count;i++){
+            int e=enemies[i],vx=forecast?velocityX[i]:0,vy=forecast?velocityY[i]:0;
+            for(int step=1;step<=3;step++){
+                int advance=step*(tunnel[n]?10:8);
+                int ex=Math.Min(300,Math.Max(20,e%320+step*vx));
+                int ey=Math.Min(187,Math.Max(25,e/320+step*vy));
+                closest=Math.Min(closest,Math.Abs(ex-x-dx[d]*advance)+Math.Abs(ey-y-dy[d]*advance));
+            }
+        }
+        return closest;
+    }
     void Track(int now){
+        if(Forecast)TrackEnemies(now);
         if(now==0 || now-seenAt>9)moving=-1;
         else{
             int a=x-seenX,b=y-seenY;
@@ -286,7 +332,15 @@ public partial class Digger {
     }
     public static Func<int[],double> RiskEstimate;
     public static double RiskThreshold=.18;
-    public static bool HoldAdvice;
+    public static bool HoldAdvice,MotionRisk,CrowdRisk;
+    int[] RiskInput(int here,int d){
+        int[] f=ActionInput(here,d);
+        if(MotionRisk){
+            Array.Resize(ref f,18);
+            f[16]=Clearance(d,false);f[17]=Clearance(d,true);
+        }
+        return f;
+    }
     int adviceUntil,adviceDir=-1,adviceX,adviceY;
     int Advise(int here,int now,int direction,bool fire){
         if(fire || plan.aim==Aim.Shoot || plan.aim==Aim.Mine || plan.aim==Aim.Trap ||
@@ -298,12 +352,13 @@ public partial class Digger {
             }
             adviceDir=-1;return direction;
         }
+        if(CrowdRisk && (Crowd(here,4)<2 || Crowd(here,3)<1 || Crowd(here,1)>0))return direction;
         if(Crowd(here,4)==0 && !(here>=15 && bags[here-15]))return direction;
-        double threshold=RiskEstimate(ActionInput(here,direction))+RiskThreshold;
+        double threshold=RiskEstimate(RiskInput(here,direction))+RiskThreshold;
         int best=direction;
         for(int d=0;d<4;d++){
             if(d==direction || Next(here,d)<0)continue;
-            double value=RiskEstimate(ActionInput(here,d));
+            double value=RiskEstimate(RiskInput(here,d));
             if(value>threshold){threshold=value;best=d;}
         }
         if(best!=direction){reason="risk";adviceUntil=now+(HoldAdvice?21:12);
@@ -318,6 +373,54 @@ public partial class Digger {
             if(near<0 || Dist(here,id)<Dist(here,near))near=id;
         }
         return near;
+    }
+    public static bool BreakAway,CheckExits;
+    int sideUntil,sideDirection,sideRetry;
+    static int SideScore(int[] f){
+        if(f[0]==0 || f[11]!=0 || f[8]>16)return int.MinValue;
+        return f[13]*12+f[12]*14-f[8]*3-f[4];
+    }
+    public static int FirstSide(string image,int px,int py,int motion,string aim,int direction,bool fire){
+        var b=ObserveImage(image);b.moving=motion;
+        if(b.x!=px || b.y!=py)throw new System.IO.InvalidDataException("Mismatched position "+image);
+        b.plan.aim=(Aim)Enum.Parse(typeof(Aim),aim);
+        return b.TurnAway(Col(px)+15*Row(py),0,direction,fire);
+    }
+    int TurnAway(int here,int now,int direction,bool fire){
+        if(fire || plan.aim==Aim.Shoot || plan.aim==Aim.Trap || plan.aim==Aim.Mine ||
+           reason=="drop_dodge" || blocked>=3){sideUntil=0;return direction;}
+        if(now>=sideUntil){
+            if(now<sideRetry || moving!=direction || Crowd(here,4)<2 || Crowd(here,3)<1 || Crowd(here,1)>0)return direction;
+            int best=int.MinValue;
+            int legalSides=0;
+            for(int d=(direction+1)%2;d<4;d+=2){
+                int n=Next(here,d);
+                if(n<0 || (n>=15 && bags[n-15]) || FallCost(n)>0)continue;
+                int score=SideScore(ActionInput(here,d));
+                if(score!=int.MinValue)legalSides++;
+                if(score>best){best=score;sideDirection=d;}
+            }
+            if(best==int.MinValue)return direction;
+            if(CheckExits && legalSides==1 && ActionInput(here,direction)[14]<48)return direction;
+            sideUntil=now+21;sideRetry=now+90;
+        }
+        int next=Next(here,sideDirection);
+        if(next<0 || bags[next] || (next>=15 && bags[next-15]) || Danger(next)>20 || FallCost(next)>0){
+            sideUntil=0;return direction;
+        }
+        Select(Aim.Escape,next,now,"break_away",9);goal=next;
+        return sideDirection;
+    }
+    public static bool KeepLead;
+    bool KeepDistance(int here,int enemy){
+        if(!KeepLead || moving<0 || blocked>=3 || Crowd(here,4)<2 ||
+           GoalDirection(here,enemy)!=(moving+2)%4)return false;
+        int n=Next(here,moving);
+        if(n<0 || bags[n] || (n>=15 && bags[n-15]) || FallCost(n)>0 || Danger(n)>12)return false;
+        if(!tunnel[n] && !gems[n])return false;
+        int far=Next(n,moving);
+        if(far<0 || bags[far] || (far>=15 && bags[far-15]) || FallCost(far)>0 || Danger(far)>12)return false;
+        return true;
     }
     public static bool CrossSafe;
     bool ContinueAcross(int here,int enemy){
@@ -408,6 +511,10 @@ public partial class Digger {
         if(drop && now<plan.until && (plan.phase==Phase.Clear || here==plan.via))return;
         if(ready && enemy>=0 && distance<=4 && ClearShot(here,enemy) &&
            (!Guard || distance>=3 || (moving==heading && CanShoot()))){
+            if(KeepDistance(here,enemy)){
+                Select(Aim.Escape,Next(here,moving),now,"keep_lead",9);
+                return;
+            }
             if(ContinueAcross(here,enemy)){
                 Select(Aim.Escape,Next(here,moving),now,"cross_safe",9);
                 return;
@@ -481,7 +588,7 @@ public partial class Digger {
         }
         if((Guard || ShaftOnly) && reason=="falling_bag")return escapeDir;
         if(reason=="drop_dodge")return dodgeDir;
-        if(reason=="cross_safe")return moving;
+        if(reason=="cross_safe" || reason=="keep_lead")return moving;
         if(plan.aim==Aim.Shoot){
             int dir=GoalDirection(here,goal);
             if(dir==heading && (!(Guard || (AimLast && remaining<=3)) || moving==dir) && CanShoot() && ClearShot(here,goal)){

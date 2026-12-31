@@ -7,6 +7,9 @@ param(
     [switch]$LootCandidate,
     [switch]$GoldCandidate,
     [switch]$VaryCandidate,
+    [switch]$CheckCandidate,
+    [switch]$BreakCandidate,
+    [switch]$LeadCandidate,
     [switch]$CrossCandidate,
     [switch]$SideCandidate,
     [switch]$AvoidRepeatCandidate,
@@ -23,6 +26,8 @@ param(
     [switch]$FallingPath,
     [switch]$HoldAdvice,
     [switch]$SafeCandidate,
+    [switch]$CrowdRisk,
+    [string]$RiskBaseline,
     [string]$RiskCandidate,
     [switch]$BothEarly,
     [switch]$ShaftCandidate,
@@ -71,6 +76,9 @@ for($i=0;$i -lt $delays.Count;$i++){
         if($LootCandidate -and $name -eq "candidate"){$options+="-TrackLoot"}
         if($GoldCandidate -and $name -eq "candidate"){$options+="-SettledGold"}
         if($VaryCandidate -and $name -eq "candidate"){$options+="-VaryStart"}
+        if($CheckCandidate -and $name -eq "candidate"){$options+="-CheckExits"}
+        if(($BreakCandidate -or $CheckCandidate) -and $name -eq "candidate"){$options+="-BreakAway"}
+        if($LeadCandidate -and $name -eq "candidate"){$options+="-KeepLead"}
         if($CrossCandidate -and $name -eq "candidate"){$options+="-CrossSafe"}
         if($SideCandidate -and $name -eq "candidate"){$options+="-SideGem"}
         if($AvoidRepeatCandidate -and $name -eq "candidate"){$options+="-AvoidRepeat"}
@@ -82,7 +90,9 @@ for($i=0;$i -lt $delays.Count;$i++){
         if($CornerCandidate -and $name -eq "candidate"){$options+="-EarlyCorner"}
         if($AimLast -and $name -eq "candidate"){$options+="-AimLast"}
         if($BothFalling -or ($FallingPath -and $name -eq "candidate")){$options+="-FallingPath"}
-        if($HoldAdvice -and $name -eq "candidate"){$options+="-HoldAdvice"}
+        if($HoldAdvice -and ($name -eq "candidate" -or $RiskBaseline)){$options+="-HoldAdvice"}
+        if($CrowdRisk -and (($RiskCandidate -and $name -eq "candidate") -or ($RiskBaseline -and $name -eq "rules"))){$options+="-CrowdRisk"}
+        if($RiskBaseline -and $name -eq "rules"){$options+=@("-RiskModel",$RiskBaseline)}
         if($RiskCandidate -and $name -eq "candidate"){$options+=@("-RiskModel",$RiskCandidate)}
         if($SafeCandidate -and $name -eq "candidate"){$options+="-SafeDescent"}
         if($ShaftCandidate -and $name -eq "candidate"){$options+="-ShaftOnly"}

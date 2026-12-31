@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Runs,[Parameter(Mandatory)][string]$OutputFile)
+param([switch]$Motion,[Parameter(Mandatory)][string]$Runs,[Parameter(Mandatory)][string]$OutputFile)
 $ErrorActionPreference='Stop'
 $mode=$null
 $rows=foreach($name in $Runs.Split(',')){
@@ -15,6 +15,7 @@ $rows=foreach($name in $Runs.Split(',')){
         $results=@(Import-Csv "$($d.FullName)\branches.csv")
         $features=@(Import-Csv "$($d.FullName)\features.csv")
         if($features.Count -ne 4 -or $results.Count -ne 10){throw "Incomplete case $d"}
+        if($Motion){$predictions=Import-Csv "$($d.FullName)\forecast.csv"}
         foreach($f in $features){
             $attempts=@($results|Where-Object {$_.action -eq $f.direction -and $_.fire -eq '0'})
             if($attempts.Count -ne 2 -or $attempts[0].repeat -eq $attempts[1].repeat){throw "Incomplete direction $d"}
@@ -22,6 +23,12 @@ $rows=foreach($name in $Runs.Split(',')){
             foreach($prop in $f.PSObject.Properties){$row.Add($prop.Name,$prop.Value)}
             $row.deaths=($attempts|Measure-Object -Property grave -Sum).Sum
             $row.points=($attempts|Measure-Object -Property gain -Sum).Sum
+            if($Motion){
+                $pred=@($predictions|Where-Object action -eq $f.direction)
+                if($pred.Count -ne 1){throw "Missing forecast $d"}
+                $row.staticDistance=$pred[0].staticDistance
+                $row.projectedDistance=$pred[0].projectedDistance
+            }
             [pscustomobject]$row
         }
     }

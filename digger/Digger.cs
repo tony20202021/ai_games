@@ -249,7 +249,7 @@ public partial class Digger {
         return 0;
     }
     int Play(int frames,int[] weights,int trial){
-        Array.Clear(goldAge,0,goldAge.Length);Array.Clear(bagSeenUntil,0,bagSeenUntil.Length);overhead=-1;dodgeUntil=0;
+        Array.Clear(goldAge,0,goldAge.Length);Array.Clear(bagSeenUntil,0,bagSeenUntil.Length);overhead=-1;dodgeUntil=sideRetry=sideUntil=0;
         Array.Clear(fallingUntil,0,fallingUntil.Length);
         Array.Clear(routeAttempts,0,routeAttempts.Length);leg=0;routeStarted=RouteSearch?0:-1000;followUntil=adviceUntil=escapeUntil=0;escapeDir=moving=-1;seenAt=-100;
         memory=layered && weights.Length==8?new RouteMemory():null;
@@ -274,7 +274,7 @@ public partial class Digger {
                     string menu=Screen();
                     if(menu!=lastMenu){
                         if(lastMenu!=""){
-                            Array.Clear(goldAge,0,goldAge.Length);Array.Clear(bagSeenUntil,0,bagSeenUntil.Length);overhead=-1;dodgeUntil=0;
+                            Array.Clear(goldAge,0,goldAge.Length);Array.Clear(bagSeenUntil,0,bagSeenUntil.Length);overhead=-1;dodgeUntil=sideRetry=sideUntil=0;
                             Hold(0);goal=-1;plan=new Plan();fireWait=missing=blocked=0;
                             routeBoard=RouteRows==null;previousGems=-1;routeStarted=-1000;escapeUntil=adviceUntil=0;heading=0;seenAt=-100;
                             if(memory!=null)memory=new RouteMemory();
@@ -328,11 +328,12 @@ public partial class Digger {
                     bool ready=fireWait<=0;
                     int axis=heading%2==0?Math.Abs(x-20-Col(x)*20):Math.Abs(y-25-Row(y)*18);
                     if(layered){
-                        if(finishRoutes.Count>0 || AimLast || SafeDescent || Guard || EarlyTurns || ShaftOnly || GroupEscape || RiskEstimate!=null)Track(t);
+                        if(Forecast || BreakAway || KeepLead || CrossSafe || DodgeDrop || finishRoutes.Count>0 || AimLast || SafeDescent || Guard || EarlyTurns || ShaftOnly || GroupEscape || RiskEstimate!=null)Track(t);
                         if(FallingPath || DodgeDrop)NoteBag(here,t);
                         Strategy(here,t,ready);
                         if(memory!=null && plan.aim==Aim.Emerald)memory.target=plan.target;
                         heading=Tactics(here,t,axis<=4 || blocked>=4,out shoot);
+                        if(BreakAway)heading=TurnAway(here,t,heading,shoot);
                         if(RiskEstimate!=null)heading=Advise(here,t,heading,shoot);
                         if(SafeDescent)heading=CheckDescent(here,t,heading);
                         if(routeBoard && finishRoutes.Count>0 && (t==0 || absent>=10))ArmFinish(t);

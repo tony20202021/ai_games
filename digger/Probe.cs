@@ -58,7 +58,7 @@ public partial class Digger {
         Hold(keys[heading]);
         if(firing){Core.Press(Fire,true);readyAt=elapsed+w[5];}
     }
-    public static bool DropCases;
+    public static bool DropCases,CrowdCases,LeadCases;
     public static void Collect(int limit,int length,int repeats){
         int next=0;
         var seen=new Dictionary<string,int>();
@@ -67,7 +67,15 @@ public partial class Digger {
             int cell=Col(bot.x)+15*Row(bot.y);
             int gem=bot.plan.aim==Aim.Emerald?bot.plan.target:-1;
             string type=null;
-            if(DropCases){
+            if(LeadCases){
+                if(bot.reason!="keep_lead")return;
+                type="lead";
+            }
+            else if(CrowdCases){
+                if(bot.Crowd(cell,4)<2 || bot.Crowd(cell,3)<1 || bot.Crowd(cell,1)>0)return;
+                type="crowd";
+            }
+            else if(DropCases){
                 if(bot.reason!="drop_dodge" || bot.dodgeUntil!=time+21)return;
                 type="drop";
             }
@@ -94,6 +102,16 @@ public partial class Digger {
                 data.WriteLine("direction,available,forward,reverse,turn,enemyAhead,enemyLeft,enemyRight,enemyBehind,localDanger,group,bagAbove,bagAhead,gem,tunnel,distance,progress,selected,fire");
                 for(int d=0;d<4;d++){
                     data.WriteLine("RULD"[d]+","+string.Join(",",bot.ActionInput(cell,d))+","+(bot.heading==d?1:0)+","+(shoot?1:0));
+                }
+            }
+            if(Forecast){
+                using(var data=new StreamWriter(Path.Combine(dst,"forecast.csv"))){
+                    data.WriteLine("action,staticDistance,projectedDistance");
+                    for(int d=0;d<4;d++)data.WriteLine(string.Join(",","RULD"[d],bot.Clearance(d,false),bot.Clearance(d,true)));
+                }
+                using(var data=new StreamWriter(Path.Combine(dst,"tracks.csv"))){
+                    data.WriteLine("x,y,dx6,dy6");
+                    for(int j=0;j<bot.enemies.Count;j++)data.WriteLine(string.Join(",",bot.enemies[j]%320,bot.enemies[j]/320,bot.velocityX[j],bot.velocityY[j]));
                 }
             }
             if(ContinueCases)File.WriteAllText(Path.Combine(dst,"continuation.txt"),"21");

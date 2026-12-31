@@ -8,6 +8,9 @@ param(
     [switch]$TrackLoot,
     [switch]$SettledGold,
     [switch]$VaryStart,
+    [switch]$CheckExits,
+    [switch]$BreakAway,
+    [switch]$KeepLead,
     [switch]$CrossSafe,
     [switch]$SideGem,
     [switch]$AvoidRepeat,
@@ -27,10 +30,13 @@ param(
     [string]$LoadBoard,
     [switch]$AimLast,
     [switch]$FallingPath,
+    [switch]$LeadCases,
+    [switch]$CrowdCases,
     [switch]$DropCases,
     [switch]$ContinueCases,
     [switch]$HoldAdvice,
     [switch]$SafeDescent,
+    [switch]$CrowdRisk,
     [string]$RiskModel,
     [ValidateRange(0,1)][double]$RiskThreshold=0.18,
     [switch]$AutoStart,
@@ -67,6 +73,9 @@ if(!$Policy){$Policy=if($Direct){"$PSScriptRoot\results\policy.txt"}else{"$PSScr
 Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Digger.cs","$PSScriptRoot\Scenes.cs","$PSScriptRoot\Strategy.cs","$PSScriptRoot\Risk.cs","$PSScriptRoot\Probe.cs","$PSScriptRoot\Review.cs","$shared\ActionValues.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
 if($Watch -and $Review){throw "Review is for headless runs"}
 if($RiskModel){
+    [Digger]::MotionRisk=[Risk]::UsesMotion((Resolve-Path $RiskModel).Path)
+    [Digger]::Forecast=[Digger]::MotionRisk
+    [Digger]::CrowdRisk=[bool]$CrowdRisk
     [Digger]::RiskEstimate=[Risk]::FromFile((Resolve-Path $RiskModel).Path)
     [Digger]::RiskThreshold=$RiskThreshold
 }
@@ -102,6 +111,9 @@ if($ExitModel){
 [Digger]::TrackLoot=[bool]$TrackLoot
 [Digger]::SettledGold=[bool]$SettledGold
 [Digger]::VaryStart=[bool]$VaryStart
+[Digger]::CheckExits=[bool]$CheckExits
+[Digger]::BreakAway=[bool]$BreakAway
+[Digger]::KeepLead=[bool]$KeepLead
 [Digger]::CrossSafe=[bool]$CrossSafe
 [Digger]::SideGem=[bool]$SideGem
 [Digger]::AvoidRepeat=[bool]$AvoidRepeat
@@ -131,6 +143,15 @@ if($LoadBoard){[Digger]::LoadBoard=(Resolve-Path -LiteralPath $LoadBoard).Path}
 [Digger]::PreciseBags=[bool]($PreciseBags -or $ShaftOnly)
 [Digger]::Guard=[bool]$Guard
 [Digger]::RecordDecisions=[bool]$Review
+if($LeadCases){
+    if(!$Cases -or !$KeepLead -or $CrowdCases -or $DropCases){throw 'Use -LeadCases with -Cases and -KeepLead only'}
+    [Digger]::LeadCases=$true
+}
+if($CrowdCases){
+    if(!$Cases -or $DropCases){throw 'Use -CrowdCases with -Cases and without -DropCases'}
+    [Digger]::CrowdCases=$true
+    [Digger]::Forecast=$true
+}
 if($DropCases){
     if(!$Cases -or !$DodgeDrop){throw 'Use -DropCases with -Cases and -DodgeDrop'}
     [Digger]::DropCases=$true
