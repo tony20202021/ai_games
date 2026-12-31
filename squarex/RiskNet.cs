@@ -48,14 +48,14 @@ public sealed class RiskNet {
             while(Y.Count<X.Count)Y.Add(lost && X.Count-Y.Count<=3);
         }
     }
-    public void Train(Dataset data){
+    public void Train(Dataset data,bool adapt=false){
         var rng=new Random(62421);
-        for(int i=0;i<w.Length;i++)w[i]=(rng.NextDouble()-0.5)*0.4;
+        if(!adapt)for(int i=0;i<w.Length;i++)w[i]=(rng.NextDouble()-0.5)*0.4;
         int n=data.X.Count;
         int[] order=new int[n];
         for(int i=0;i<n;i++)order[i]=i;
-        for(int epoch=0;epoch<7;epoch++){
-            double rate=0.025/(1+epoch*0.4);
+        for(int epoch=0;epoch<(adapt?4:7);epoch++){
+            double rate=(adapt?0.0015:0.025)/(1+epoch*0.4);
             for(int i=n-1;i>=0;i--){
                 int k=rng.Next(i+1),id=order[k];order[k]=order[i];order[i]=id;
                 var x=data.X[id];
@@ -70,6 +70,47 @@ public sealed class RiskNet {
         }
         Console.WriteLine("Training moves "+n);
     }
+    static Dataset ReadSet(string root){
+        var files=Directory.GetFiles(root,"*.csv");
+        Array.Sort(files,StringComparer.Ordinal);
+        var set=new Dataset();
+        foreach(string file in files){
+            var rows=File.ReadAllLines(file);
+            if(rows.Length<2 || !rows[0].StartsWith("episode,frame,layout,dir,outcome,risk,"))throw new FormatException(file);
+            for(int i=1;i<rows.Length;i++){
+                var a=rows[i].Split(',');
+                if(a.Length!=6+Width || (a[5]!="0" && a[5]!="1"))throw new FormatException(file);
+                var x=new double[Width];
+                for(int j=0;j<Width;j++)x[j]=double.Parse(a[6+j],CultureInfo.InvariantCulture);
+                set.X.Add(x);set.Y.Add(a[5]=="1");
+            }
+        }
+        if(set.X.Count==0 || !set.Y.Contains(true) || !set.Y.Contains(false))throw new Exception("Need both safe and risky decisions in "+root);
+        return set;
+    }
+    string Evaluate(Dataset set){
+        double brier=0,entropy=0;
+        int n=set.X.Count;
+        for(int i=0;i<n;i++){
+            double p=Predict(set.X[i]),target=set.Y[i]?1:0;
+            brier+=(target-p)*(target-p);
+            entropy-=Math.Log(Math.Max(1e-10,set.Y[i]?p:1-p));
+        }
+        return string.Join(",",n,set.Y.FindAll(x=>x).Count,(brier/n).ToString("F6",CultureInfo.InvariantCulture),(entropy/n).ToString("F6",CultureInfo.InvariantCulture));
+    }
+    public static void Adapt(string source,string input,string output){
+        var train=ReadSet(Path.Combine(input,"train"));
+        var heldout=ReadSet(Path.Combine(input,"test"));
+        var model=Load(Path.Combine(source,"risk.txt"));
+        string before=model.Evaluate(heldout);
+        model.Train(train,true);
+        string path=Path.Combine(output,"risk.txt");
+        model.Save(path);
+        File.Copy(Path.Combine(source,"strength.txt"),Path.Combine(output,"strength.txt"));
+        string after=Load(path).Evaluate(heldout);
+        File.WriteAllLines(Path.Combine(output,"metrics.csv"),new[]{"policy,decisions,positive,brier,log_loss","simulation,"+before,"adapted,"+after});
+        Console.WriteLine(before+" -> "+after);
+    }
     public void Save(string path){
         File.WriteAllLines(path,Array.ConvertAll(w,v=>v.ToString("R",CultureInfo.InvariantCulture)));
     }
@@ -79,5 +120,31 @@ public sealed class RiskNet {
         if(rows.Length!=net.w.Length)throw new FormatException("Unexpected network size");
         for(int i=0;i<rows.Length;i++)net.w[i]=double.Parse(rows[i],CultureInfo.InvariantCulture);
         return net;
+    }
+}
+
+// Buffer a single life. Unfinished runs never become false negative examples.
+public sealed class RiskTrace {
+    readonly string file;
+    readonly List<string> pending=new List<string>();
+    int episode;
+    public RiskTrace(string folder){
+        file=Path.Combine(folder,"risk.csv");
+        File.WriteAllText(file,"episode,frame,layout,dir,outcome,risk,x0,x1,x2,x3,x4,x5,x6,x7,x8,x9,x10,x11,x12,x13,x14,x15"+Environment.NewLine);
+    }
+    public void Record(long frame,Board board,int node,int dir){
+        var values=RiskNet.Features(board,node,dir);
+        var features=string.Join(",",Array.ConvertAll(values,x=>x.ToString("R",CultureInfo.InvariantCulture)));
+        pending.Add(string.Join(",",episode,frame,board.Layout,dir)+",{0},{1},"+features);
+    }
+    public void Finish(string outcome){
+        if(pending.Count==0)return;
+        if(outcome=="win" || outcome=="loss"){
+            using(var log=new StreamWriter(file,true)){
+                for(int i=0;i<pending.Count;i++)
+                    log.WriteLine(string.Format(pending[i],outcome,outcome=="loss" && pending.Count-i<=3?1:0));
+            }
+        }
+        pending.Clear();episode++;
     }
 }

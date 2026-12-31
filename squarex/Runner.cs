@@ -14,7 +14,7 @@ public static class Runner {
         }
         return count;
     }
-    public static void Play(string local,string folder,string model,int frames,bool watch,int level,string compare,bool dodge,string retryModel,bool campaign,string bonus,string openings,string neural,bool reverse){
+    public static void Play(string local,string folder,string model,int frames,bool watch,int level,string compare,bool dodge,string retryModel,bool campaign,string bonus,string openings,string neural,bool reverse,bool compareNeural,string baseNet){
         var planner=Planner.Load(model);
         var retry=string.IsNullOrEmpty(retryModel)?null:Planner.Load(retryModel);
 
@@ -26,7 +26,8 @@ public static class Runner {
         }
         planner.AddBonus(bonus);
         int[] p=new int[640*400];
-        var agent=new SquareAgent{Dodge=dodge};
+        var trace=new RiskTrace(folder);
+        var agent=new SquareAgent{Dodge=dodge,Trace=trace};
         Core.Start(local,"SQUAREX.EXE",10000);
         try{
             using(var view=watch?new FrameWindow("Squarex  |  AI Games  |  DOSBox Pure"):null){
@@ -58,7 +59,9 @@ public static class Runner {
                         foreach(string name in reverse?new[]{"candidate","previous"}:new[]{"previous","candidate"}){
                             Core.Restore();
                             var policy=name=="previous"?Planner.Load(compare):planner;
-                            var player=new SquareAgent{Dodge=dodge && name=="candidate"};
+                            if(compareNeural && name=="previous")
+                                policy.Attach(RiskNet.Load(Path.Combine(baseNet,"risk.txt")),int.Parse(File.ReadAllText(Path.Combine(baseNet,"strength.txt"))));
+                            var player=new SquareAgent{Trace=trace,Dodge=dodge && name=="candidate"};
                             Core.Tap(275);
                             long start=Core.Frames;
                             int green=0;
@@ -66,6 +69,7 @@ public static class Runner {
                             ulong spawn=0;
                             while(Core.Frames-start<frames){
                                 Core.Tick(4);Core.Copy(p);
+                                player.Frame=Core.Frames-start;
                                 int action=player.Next(p,policy);
                                 if(player.Turns==1 && action>=0)spawn=player.Map.Pink;
                                 green=Math.Max(green,player.Green);
@@ -73,6 +77,7 @@ public static class Runner {
                                 if(player.Map.Open==0 && RedSquares(p)>=5){result="win";break;}
                                 if(action>=0)Core.Tap(Board.Keys[action],2);
                             }
+                            trace.Finish(result);
                             Core.Save(Path.Combine(folder,name+".png"));
                             report.WriteLine(string.Join(",",level,name,spawn,Core.Frames-start,green,result,player.Detours));
                         }
@@ -94,6 +99,7 @@ public static class Runner {
                         if(watch && !view.Present(p))break;
                         if(SquareAgent.ScoreBoard(p)){
                             if(layout!=0)File.AppendAllText(progress,string.Join(",",Core.Frames-begin,layout,lives.Count,"game-over")+Environment.NewLine);
+                            trace.Finish("unknown");
                             layout=0;alternate=false;agent.Reset();
                             bool prompt=SquareAgent.Initials(p);
                             if(prompt && (!entered || Core.Frames-lastMove>600)){
@@ -107,6 +113,7 @@ public static class Runner {
                             continue;
                         }
                         entered=false;
+                        agent.Frame=Core.Frames-begin;
                         int next=agent.Next(p,alternate?retry:planner);
                         int left=Reserves(p);
                         string status=null;
@@ -123,10 +130,12 @@ public static class Runner {
                             status=agent.Bonus?"bonus":"start";
                         }
                         if(lives.Update(left) && layout!=0){
+                            trace.Finish("loss");
                             alternate=retry!=null && !alternate;
                             status=alternate?"retry-alternate":"retry";
                         }
                         if(layout!=0 && agent.Map.Open==0 && RedSquares(p)>=5){
+                            trace.Finish("win");
                             clears++;
                             status="clear";
                             Core.Save(Path.Combine(folder,"clear-"+clears+".png"));

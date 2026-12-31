@@ -5,6 +5,8 @@ public sealed class SquareAgent {
     public readonly Board Map=new Board();
     public int X=-1,Y=-1,Turns,Green;
     public bool Dodge,Bonus;
+    public RiskTrace Trace;
+    public long Frame;
     public int Detours;
     ulong traffic;
     int last=-1,dir=-1,still=0;
@@ -97,6 +99,8 @@ public sealed class SquareAgent {
                 break;
             }
         }
+        if(Trace!=null && !Bonus && still==0 && (X!=oldX || Y!=oldY))
+            Trace.Record(Frame,Map,node,move);
         Map.Trail=trail;Map.Open=open;
         last=node;dir=move;Turns++;
         return move;

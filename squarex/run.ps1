@@ -1,4 +1,4 @@
-param([ValidateRange(1,10000000)][int]$Frames=2400,[string]$Folder,[ValidateRange(0,7)][int]$Level=0,[switch]$Watch,[string]$Model,[string]$Compare,[switch]$Dodge,[string]$RetryModel,[switch]$Campaign,[string]$Openings,[switch]$Neural,[switch]$Reverse)
+param([ValidateRange(1,10000000)][int]$Frames=2400,[string]$Folder,[ValidateRange(0,7)][int]$Level=0,[switch]$Watch,[string]$Model,[string]$Compare,[switch]$Dodge,[string]$RetryModel,[switch]$Campaign,[string]$Openings,[switch]$Neural,[switch]$Reverse,[string]$NetworkFolder,[switch]$CompareNeural)
 $ErrorActionPreference='Stop'
 if($Campaign -and ($Level -or $Compare -or $Watch)){throw 'Use -Campaign for headless full games only'}
 if($Campaign -and !$PSBoundParameters.ContainsKey('Frames')){$Frames=90000}
@@ -22,5 +22,7 @@ $dir=New-Item -ItemType Directory -Path $Folder
 Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\RiskNet.cs","$PSScriptRoot\Planner.cs","$PSScriptRoot\SquareAgent.cs","$PSScriptRoot\Runner.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
 Initialize-GameCore
 if(!$Model){$Model="$PSScriptRoot\results\watch.csv"}
+if($NetworkFolder){$NetworkFolder=(Resolve-Path $NetworkFolder).Path}
+elseif($Neural){$NetworkFolder="$PSScriptRoot\results\network"}
 if($Compare){$Compare=(Resolve-Path $Compare).Path}
-[Runner]::Play($local,$dir.FullName,(Resolve-Path $Model).Path,$Frames,[bool]$Watch,$Level,$Compare,[bool]$Dodge,$RetryModel,[bool]$Campaign,"$PSScriptRoot\results\extra\bonus.csv",$Openings,$(if($Neural){"$PSScriptRoot\results\network"}),[bool]$Reverse)
+[Runner]::Play($local,$dir.FullName,(Resolve-Path $Model).Path,$Frames,[bool]$Watch,$Level,$Compare,[bool]$Dodge,$RetryModel,[bool]$Campaign,"$PSScriptRoot\results\extra\bonus.csv",$Openings,$NetworkFolder,[bool]$Reverse,[bool]$CompareNeural,"$PSScriptRoot\results\network")
