@@ -48,7 +48,7 @@ public partial class Digger {
     }
     public static bool RecordDecisions;
     public static int SearchTarget=-1;
-    public static bool SaveBoards,SaveEndings,LaneTest,BendTest,ShotTest,WideSearch,SweepSearch;
+    public static bool SaveBoards,SaveEndings,SaveRetries,LaneTest,BendTest,ShotTest,WideSearch,SweepSearch;
     public static string LoadBoard;
     int beforeAdvice;
     public static Action<Digger,int,bool,int> Examine;
@@ -63,6 +63,15 @@ public partial class Digger {
         if(held==key)return;
         if(held!=0)Core.Press(held,false);
         held=key;if(key!=0)Core.Press(key,true);
+    }
+    void SavePracticeFrame(string path,int tick){
+        Core.SavePractice(path);
+        SaveObservation(path+".png",tick);
+    }
+    void SaveObservation(string path,int tick){
+        if(tick==0 && !string.IsNullOrEmpty(LoadBoard) && File.Exists(LoadBoard+".png"))
+            File.Copy(LoadBoard+".png",path,true);
+        else Core.Save(path);
     }
     public static int CountGems(string file){return GemCells(file).Length;}
     static Digger ObserveImage(string file){
@@ -224,6 +233,7 @@ public partial class Digger {
         }
         return value;
     }
+    public static int PracticeCycles=800;
     public static bool AutoStart,EarlyRiskOnly;
     static bool EarlyLayout(int initial){
         return initial==30 || initial==41 || initial==51 || initial==65;
@@ -264,6 +274,7 @@ public partial class Digger {
         int confirmed=-1,lastReading=-1,board=0,previousGems=-1;
         bool earlyLayout=false;
         var endings=new HashSet<string>();
+        int lastRoute=-1,lastTarget=-1;
         x=y=-1;
         string lastMenu="";int menuStart=0;
         string label=trial<0?"play":"trial-"+trial;
@@ -310,7 +321,7 @@ public partial class Digger {
                     if(remaining>65)earlyLayout=false;
                     if(SaveBoards && boardStart){
                         string path=Path.Combine(folder,"board-"+(++board)+".gz");
-                        Core.SavePractice(path);
+                        SavePracticeFrame(path,t);
                         File.AppendAllText(Path.Combine(folder,"starts.csv"),string.Join(",",board,t,x,y,remaining,Points())+Environment.NewLine);
                     }
                     if(SaveEndings && held==0 && absent>=10 && remaining>=1 && remaining<=5 &&
@@ -320,13 +331,13 @@ public partial class Digger {
                         string key=string.Join("-",cells);
                         if(endings.Add(key)){
                             string file="ending-"+key+".gz";
-                            Core.SavePractice(Path.Combine(folder,file));
+                            SavePracticeFrame(Path.Combine(folder,file),t);
                             File.AppendAllText(Path.Combine(folder,"starts.csv"),string.Join(",",0,t,x,y,remaining,reading,file)+Environment.NewLine);
                         }
                     }
                     previousGems=remaining;
                     missing=0;decisions++;
-                    if(first<0){first=remaining;if(view==null)Core.Save(Path.Combine(folder,label+"-start.png"));}
+                    if(first<0){first=remaining;if(view==null)SaveObservation(Path.Combine(folder,label+"-start.png"),t);}
                     int stable=Math.Max(remaining,Math.Max(prev,older));
                     older=prev;prev=remaining;
                     min=Math.Min(min,stable);
@@ -346,7 +357,17 @@ public partial class Digger {
                         beforeAdvice=heading;
                         if(RiskEstimate!=null && (!EarlyRiskOnly || earlyLayout))heading=Advise(here,t,heading,shoot);
                         if(SafeDescent)heading=CheckDescent(here,t,heading);
-                        if(routeBoard && finishRoutes.Count>0 && (t==0 || absent>=10))ArmFinish(t);
+                        if(routeBoard && finishRoutes.Count>0 && (t==0 || absent>=10)){
+                            if(SaveRetries && lastRoute>=0 && !boardStart && held==0 && remaining>0 &&
+                               remaining<=FinishLimit && gems[lastTarget] && Math.Abs(x-160)<=6 && Math.Abs(y-187)<=5){
+                                string file="retry-"+lastTarget+"-"+t+".gz";
+                                SavePracticeFrame(Path.Combine(folder,file),t);
+                                File.AppendAllText(Path.Combine(folder,"retries.csv"),
+                                    string.Join(",",lastRoute,t,lastTarget,remaining,file)+Environment.NewLine);
+                            }
+                            ArmFinish(t);
+                            lastRoute=routeStarted==t?t:-1;lastTarget=FinishTarget;
+                        }
                         if(routeBoard && finishRoutes.Count>0 && remaining<=FinishLimit && TurnToNeighbor(t)){
                             heading=2;shoot=false;reason="route_5";
                             plan.aim=Aim.Emerald;plan.phase=Phase.Travel;goal=plan.target=27;
@@ -394,7 +415,7 @@ public partial class Digger {
         if(best.Length!=7 && !(layered && best.Length==8 && best[7]>=0 && best[7]<=2000))
             throw new InvalidDataException("Expected seven policy parameters and optional route penalty");
 
-        Core.Start(root,"DIGGER.COM",800);
+        Core.Start(root,"DIGGER.COM",watch?800:PracticeCycles);
         try{
             if(watch)bot.view=new FrameWindow("Digger | AI Games");
             bot.Tick(500+delay);if(bot.closed)return;
@@ -403,10 +424,27 @@ public partial class Digger {
                 Core.LoadPractice(LoadBoard);
                 // The first presented image after unserialization may still
                 // be from startup. Do not feed stale pixels to the planner.
-                bot.Tick(4);
+                string image=LoadBoard+".png";
+                if(File.Exists(image)){
+                    var screen=ObserveImage(image);
+                    Array.Copy(screen.pixels,bot.pixels,bot.pixels.Length);
+                }else bot.Tick(4); // Legacy snapshots did not save the image.
                 bot.Read();
                 string meta=Path.Combine(Path.GetDirectoryName(LoadBoard),"starts.csv");
-                if(File.Exists(meta)){
+                string retries=Path.Combine(Path.GetDirectoryName(LoadBoard),"retries.csv");
+                if(Path.GetFileName(LoadBoard).StartsWith("retry-") && File.Exists(retries)){
+                    bool found=false;
+                    foreach(string line in File.ReadLines(retries)){
+                        var a=line.Split(',');
+                        if(a.Length!=5 || a[4]!=Path.GetFileName(LoadBoard))continue;
+                        int target=int.Parse(a[2]);
+                        if(target<0 || target>=150 || !bot.gems[target] || bot.remaining!=int.Parse(a[3]) ||
+                           Math.Abs(bot.x-160)>8 || Math.Abs(bot.y-187)>8)
+                            throw new InvalidDataException("Mismatched retry checkpoint");
+                        found=true;
+                    }
+                    if(!found)throw new InvalidDataException("Missing retry start");
+                }else if(File.Exists(meta)){
                     bool found=false;
                     foreach(string line in File.ReadLines(meta)){
                         var a=line.Split(',');

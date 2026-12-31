@@ -24,6 +24,8 @@ param(
     [switch]$BendTest,
     [ValidateRange(0,14)][int]$FinishColumn,
     [switch]$LaneTest,
+    [ValidateSet(800,1000,1500)][int]$PracticeCycles=800,
+    [switch]$SaveRetries,
     [switch]$SaveEndings,
     [switch]$EarlyCorner,
     [switch]$SaveBoards,
@@ -94,7 +96,7 @@ if($RiskModel){
 }
 [Digger]::AutoStart=[bool]$AutoStart
 [Digger]::EarlyTurns=[bool]$EarlyTurns
-if(($SaveEndings -or $SaveBoards -or $LoadBoard) -and ($Watch -or $Trials)){throw 'Use practice boards in a single headless run'}
+if(($SaveRetries -or $SaveEndings -or $SaveBoards -or $LoadBoard) -and ($Watch -or $Trials)){throw 'Use practice boards in a single headless run'}
 [Digger]::EarlyCorner=[bool]$EarlyCorner
 if($SweepSearch){
     if($WideSearch){throw 'Choose a single search direction'}
@@ -149,6 +151,9 @@ if($RouteFile){
 }
 [Digger]::LaneTest=[bool]$LaneTest
 if($PSBoundParameters.ContainsKey('FinishColumn')){[Digger]::FinishColumn=$FinishColumn}
+if($SaveRetries -and (!$RouteFile -or $LaneTest -or $Direct)){throw 'Use SaveRetries with RouteFile in a layered game'}
+[Digger]::PracticeCycles=$PracticeCycles
+[Digger]::SaveRetries=[bool]$SaveRetries
 [Digger]::SaveEndings=[bool]$SaveEndings
 [Digger]::SaveBoards=[bool]$SaveBoards
 if($LoadBoard){[Digger]::LoadBoard=(Resolve-Path -LiteralPath $LoadBoard).Path}
