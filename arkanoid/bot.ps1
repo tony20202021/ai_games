@@ -19,7 +19,8 @@ if ($Neural) {
     if ($RL -or ($Learn -and (Test-Path $rlPath))) {$net.Load($rlPath)}
     else {$net.Load("$PSScriptRoot\policy.bin")}
 }
-Add-Type -Path "$PSScriptRoot\Tracker.cs" -ReferencedAssemblies System.Drawing
+Add-Type -Path "$PSScriptRoot\Tracker.cs","$PSScriptRoot\boss\BossDodge.cs" -ReferencedAssemblies System.Drawing
+if ($Items -and !$Observe) {$dodge=[BossDodge]::new("$PSScriptRoot\results\boss\policy.csv")}
 if ($NewGame) {
     & "$PSScriptRoot\game.ps1" restart
     Start-Sleep -Seconds 3
@@ -97,6 +98,7 @@ try {
         $original=$next
         if ($Items -and !$Observe -and $tracker.Active) {
             $next=$tracker.Assist($original)
+            if ($tracker.Boss) {$next=$dodge.Choose($tracker,$next)}
             if ($Learn -and $next -ne $original -and $tracker.X -ge 0 -and $tracker.Paddle -ge 0) {$net.Override()}
             if (($fireDown -and $ms -ge $fireDue) -or (!$fireDown -and $tracker.Fire -and $ms -ge $fireDue)) {
                 $fireDown=!$fireDown

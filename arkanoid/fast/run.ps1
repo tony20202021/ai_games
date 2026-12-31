@@ -56,7 +56,7 @@ if (!$ShotWeights) {$ShotWeights="$root\strategy\shots.bin"}
 Copy-Item -LiteralPath $ModelPath -Destination "$folder\weights.bin"
 if ($ColdStart) {[IO.File]::WriteAllBytes("$folder\shots.bin",(New-Object byte[] (24*8)))}
 elseif ($Mode -like '*Strategy') {Copy-Item -LiteralPath $ShotWeights -Destination "$folder\shots.bin"}
-Add-Type -Path "$PSScriptRoot\Core.cs","$PSScriptRoot\FastRunner.cs","$PSScriptRoot\Contacts.cs","$root\Tracker.cs","$root\Policy.cs","$root\strategy\ShotPolicy.cs" -ReferencedAssemblies System.Drawing
+Add-Type -Path "$PSScriptRoot\Core.cs","$PSScriptRoot\FastRunner.cs","$PSScriptRoot\Contacts.cs","$root\Tracker.cs","$root\boss\BossDodge.cs","$root\Policy.cs","$root\strategy\ShotPolicy.cs" -ReferencedAssemblies System.Drawing
 $opener=$null
 $refModel=$null
 $board=2
@@ -66,4 +66,4 @@ if ($CompareStairs -or $CompareThird) {
     $refModel=$opener
 }
 if ($ContactModel -and !$ContactTraining) {$contactMode=-1} else {$contactMode=$ContactTraining}
-[FastRunner]::Batch($local,$folder,"$folder\weights.bin","$folder\shots.bin",$Mode,$Episodes,$Seconds,$Seed,$Step,$opener,$refModel,$board,$Train,$aims,$contactMode,$FinishThird.IsPresent)
+[FastRunner]::Batch($local,$folder,"$folder\weights.bin","$folder\shots.bin",$Mode,$Episodes,$Seconds,$Seed,$Step,$opener,$refModel,$board,$Train,$aims,$contactMode,$FinishThird.IsPresent,"$root\results\boss\policy.csv")

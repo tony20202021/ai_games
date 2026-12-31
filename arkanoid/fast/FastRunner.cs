@@ -3,6 +3,7 @@ using System.IO;
 using System.Globalization;
 using System.Diagnostics;
 public static partial class FastRunner {
+    static BossDodge dodge;
     static void Tick(int frames){for(int i=0;i<frames;i++)Core.Run();}
     static Tracker StartRound(int seed){
         var t=new Tracker();
@@ -48,6 +49,7 @@ public static partial class FastRunner {
                 action=shot.Steer(ms,action,t.X,t.Y,t.VX,t.VY,t.Paddle,t.Width,t.Target,t.Layout,
                     t.Balls==1&&!t.ExitOpen&&!t.Attached&&t.Item=="");
                 int next=t.Assist(action);
+                if(t.Boss && dodge!=null)next=dodge.Choose(t,next);
                 if(next!=held){
                     if(held!=0)Core.Press(held<0?276:275,false);
                     if(next!=0)Core.Press(next<0?276:275,true);
@@ -92,7 +94,8 @@ public static partial class FastRunner {
         t.Round=round;
         return t;
     }
-    public static void Batch(string local,string folder,string weights,string shots,string mode,int episodes,int seconds,int seed,int step,string opener=null,string reference=null,int board=2,int train=0,int[] aims=null,int contacts=0,bool finishThird=false){
+    public static void Batch(string local,string folder,string weights,string shots,string mode,int episodes,int seconds,int seed,int step,string opener=null,string reference=null,int board=2,int train=0,int[] aims=null,int contacts=0,bool finishThird=false,string bossPolicy=null){
+        dodge=String.IsNullOrEmpty(bossPolicy)?null:new BossDodge(bossPolicy);
         CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
         Core.Start(local);
         try{
@@ -186,6 +189,7 @@ public static partial class FastRunner {
                     return 0;
                 }
                 int next=t.Assist(action);
+                if(t.Boss && dodge!=null)next=dodge.Choose(t,next);
                 if(learn && next!=action && t.X>=0 && t.Paddle>=0)policy.Override();
                 if(next!=direction){
                     if(direction!=0)Core.Press(direction<0?276:275,false);

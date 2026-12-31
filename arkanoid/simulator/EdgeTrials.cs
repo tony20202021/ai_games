@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Globalization;
 
-public static class EdgeTrials {
+public static partial class EdgeTrials {
     // Tentative wall labels for the outer ring seen on round 26.
     static string Ring(bool mirror){
         var rows=new[]{"00000000000","00000000000","00000000000","00000000000",
@@ -80,7 +80,7 @@ public static class EdgeTrials {
         }
     }
     // After an edge shot, lead the ball and brake before the projected interception.
-    static int Recover(Tracker t,int previous,int fps){
+    static int Recover(Tracker t,int previous,int fps,int offset=0){
         if(t.X<0 || t.Paddle<0)return 0;
         double vx=t.VX,vy=t.VY;
         double aim=t.Target;
@@ -91,7 +91,9 @@ public static class EdgeTrials {
             aim=t.X+Math.Sign(vx)*angle*(347-t.Y);
         }
         double folded=Math.Abs(aim-83)%692;
-        aim=Math.Max(104,Math.Min(408,83+Math.Min(folded,692-folded)));
+        aim=83+Math.Min(folded,692-folded);
+        if(vy>0 && t.Y>=209)aim-=offset;
+        aim=Math.Max(104,Math.Min(408,aim));
         double speed=Math.Max(-820,Math.Min(820,(t.Paddle-previous)*fps));
         double error=aim-t.Paddle-speed*Math.Abs(speed)/20000-speed*0.5/fps;
         return Math.Abs(error)<6?0:Math.Sign(error);

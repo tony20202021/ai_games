@@ -18,6 +18,8 @@ public sealed class Tracker {
     public int Round,Removed;
     public bool Resume,Title,HasLaserTarget;
     public int Permanent;
+    const int BossGlyph=-2099031913;
+    public bool Boss {get{return Active && glyph==BossGlyph && !Practice;}}
     const int RoundThreeGlyph=-1885236203;
     static bool Fixed(int i){
         int row=i/11, col=i%11;
@@ -136,7 +138,7 @@ public sealed class Tracker {
             pending=panel;
             if(!first && (changed<4 || count==0 || Paddle<0)) return;
             NextRound=!first; Active=true; Round++;
-            if(first && Resume) Round=panel==-1915971465?4:panel==RoundThreeGlyph?3:panel==1362455218?2:1;
+            if(first && Resume) Round=panel==BossGlyph?33:panel==-1915971465?4:panel==RoundThreeGlyph?3:panel==1362455218?2:1;
             Permanent=Practice?Array.FindAll(trainingWalls,v=>v).Length:panel==RoundThreeGlyph?24:0;
             glyph=panel; changed=0;
             Array.Copy(cells,occupied,cells.Length);
