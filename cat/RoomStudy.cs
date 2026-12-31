@@ -41,7 +41,11 @@ public partial class Cat {
         if(t==0){priorBirdX=-1;emptyFrames=0;chasing=false;}
         if(t>=36 && policies.TryGetValue(scene,out policy)){
             var cmd=Command(policy,t);
-            if(scene=="shelf" && policy.Length==9){ClimbHeight();cmd=Climb(cmd,policy[6],policy[7],policy[8]);}
+            if(scene=="shelf" && (policy.Length==9 || RoutesFile!=null)){
+                if(t>36 || RoutesFile==null)ClimbHeight();
+                if(policy.Length==9)cmd=Climb(cmd,policy[6],policy[7],policy[8]);
+                cmd=RouteMove(t-36,cmd);
+            }
             if(scene=="hearts" && policy.Length==9)return Approach(cmd,policy[6],policy[7],policy[8]);
             if(scene=="bird" && policy.Length==9){
                 emptyFrames=EmptyTable()?emptyFrames+1:0;
@@ -73,12 +77,14 @@ public partial class Cat {
     }
     static readonly int[] shelfStart={150,120,4,3,1,1};
     static readonly int[] standard={110,110,5,5,0,1};
+    public static bool RecordMoves;
     bool testTracks=true;
     int Attempt(string scene,int[] a,int limit,string caption,StreamWriter log){
         Core.RestoreDecision();
         ResetEvasion();
         int catches=0,streak=0,won=0,outside=0,spent=0;
         string goal=scene=="hearts"?"bonus":"tally";
+        var history=RecordMoves && scene=="shelf"?new List<string>():null;
         int empty=0,height=0;
         BeginClimb();
         priorBirdX=-1;
@@ -87,11 +93,13 @@ public partial class Cat {
             if(scene=="bird" && catches!=0 && a.Length==9)cmd=Pursue(cmd,a[6],a[7],a[8]);
             if(scene=="shelf" && a.Length==9)cmd=Climb(cmd,a[6],a[7],a[8]);
             if(scene=="hearts" && a.Length==9 && t>0)cmd=Approach(cmd,a[6],a[7],a[8]);
+            if(scene=="shelf" && testTracks)cmd=RouteMove(t,cmd);
             if(RoomHold>0 && testTracks && HasBroom(scene))cmd=t==0?directions[0]:FromWall(t-6,cmd);
             if(Tracks>0 && testTracks && HasBroom(scene)){
                 cmd=t==0?directions[0]:LeaveTracks(t-6,cmd);
             }
             if(t>0 && testTracks && HasBroom(scene))cmd=EvadeIfNeeded(cmd,false);
+            int px=climbX,py=climbY,spider=SpiderX;
             Step(6,cmd);
             spent=t+6;
             string current=Observe(pixels);
@@ -108,6 +116,10 @@ public partial class Cat {
             }
             if(current=="shelf" && scene=="shelf"){
                 height=Math.Max(height,ClimbHeight());
+                if(history!=null && px>=0 && py>=0){
+                    ReadFloor();
+                    history.Add(string.Join(",",t,px,py,spider,string.Join("+",cmd),climbX,climbY,BroomX,Prints,height));
+                }
                 if(caption=="candidate" && !File.Exists(Path.Combine(folder,"candidate.png"))){
                     var trace=Path.Combine(folder,"shelf.csv");
                     if(t==0)File.WriteAllText(trace,"t,x,y,spider,cmd,peak"+Environment.NewLine);
@@ -152,6 +164,13 @@ public partial class Cat {
             if(outside>=5)break;
         }
         int value=won!=0?20000-spent:scene=="hearts"?catches:500*catches+height;
+        if(history!=null){
+            string moves=Path.Combine(folder,"moves.csv");
+            if(!File.Exists(moves))File.WriteAllText(moves,"round,start,variant,t,x,y,spider,cmd,nx,ny,broomAfter,printsAfter,peak,win,missing,frames"+Environment.NewLine);
+            using(var output=new StreamWriter(moves,true)){
+                foreach(var row in history)output.WriteLine(string.Join(",",caption,row,won,catches,spent));
+            }
+        }
         log.WriteLine(string.Join(",",caption,scene,string.Join("/",a),won,catches,spent,value));
         if(won!=0 && !File.Exists(Path.Combine(folder,"success.png")))Save("success");
         return value;

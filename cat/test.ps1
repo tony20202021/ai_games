@@ -1,9 +1,9 @@
 $ErrorActionPreference='Stop'
 $shared=Join-Path $PSScriptRoot '..\shared'
-Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Cat.cs","$PSScriptRoot\Practice.cs","$PSScriptRoot\RoomStudy.cs","$PSScriptRoot\Tank.cs","$PSScriptRoot\Motion.cs","$PSScriptRoot\Bird.cs","$PSScriptRoot\Hearts.cs","$PSScriptRoot\Windows.cs","$PSScriptRoot\Dogs.cs","$PSScriptRoot\Series.cs","$PSScriptRoot\Shelf.cs","$PSScriptRoot\Maneuvers.cs","$PSScriptRoot\Tracks.cs","$PSScriptRoot\Bins.cs","$PSScriptRoot\StreetStudy.cs","$PSScriptRoot\WindowNet.cs","$shared\ActionValues.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
+Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Cat.cs","$PSScriptRoot\Practice.cs","$PSScriptRoot\RoomStudy.cs","$PSScriptRoot\Tank.cs","$PSScriptRoot\Motion.cs","$PSScriptRoot\Bird.cs","$PSScriptRoot\Hearts.cs","$PSScriptRoot\Windows.cs","$PSScriptRoot\Dogs.cs","$PSScriptRoot\Series.cs","$PSScriptRoot\Shelf.cs","$PSScriptRoot\ShelfRoute.cs","$PSScriptRoot\Maneuvers.cs","$PSScriptRoot\Tracks.cs","$PSScriptRoot\Bins.cs","$PSScriptRoot\StreetStudy.cs","$PSScriptRoot\WindowNet.cs","$shared\ActionValues.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 $agent=[Cat]::new()
-$frames=@{'maneuvers\mouse'='street';'maneuvers\rope-cat'='street';'maneuvers\4-744'='bird';'maneuvers\4-780'='bird';'maneuvers\4-840'='bird';'maneuvers\7-342'='street';'maneuvers\edge-1000'='street';'maneuvers\walk-28-108'='street';'maneuvers\walk-20-108'='street';'maneuvers\window-3849'='street';'maneuvers\3-60'='bird';'maneuvers\3-168'='bird';'dogs\dogs-6666'='dogs';'dogs\dogs-8520'='dogs';climber='shelf';'idle-shelf'='shelf';'upper-heart'='hearts';'dogs\start'='dogs';'dogs\probe-1800'='dogs';'dogs\after-0'='dogs';'dogs\after-1'='dogs';dogs='dogs';dogs2='dogs';jump='street';fall='street';upper='street';ground='street';low='hearts';pair='hearts';shelf='shelf';'flight-15'='bird';'flight-45'='bird';released='bird';bird='bird';'tank\magenta'='aquarium';'tank\blue'='aquarium';street='street';climb='street';fishbowl='fishbowl';aquarium='aquarium';cheese='cheese';'first\sample-12100'='hearts';'first\other-13204'='bonus';'first\other-11960'='tally'}
+$frames=@{'top-layout'='shelf';'top-shelf'='shelf';'maneuvers\mouse'='street';'maneuvers\rope-cat'='street';'maneuvers\4-744'='bird';'maneuvers\4-780'='bird';'maneuvers\4-840'='bird';'maneuvers\7-342'='street';'maneuvers\edge-1000'='street';'maneuvers\walk-28-108'='street';'maneuvers\walk-20-108'='street';'maneuvers\window-3849'='street';'maneuvers\3-60'='bird';'maneuvers\3-168'='bird';'dogs\dogs-6666'='dogs';'dogs\dogs-8520'='dogs';climber='shelf';'idle-shelf'='shelf';'upper-heart'='hearts';'dogs\start'='dogs';'dogs\probe-1800'='dogs';'dogs\after-0'='dogs';'dogs\after-1'='dogs';dogs='dogs';dogs2='dogs';jump='street';fall='street';upper='street';ground='street';low='hearts';pair='hearts';shelf='shelf';'flight-15'='bird';'flight-45'='bird';released='bird';bird='bird';'tank\magenta'='aquarium';'tank\blue'='aquarium';street='street';climb='street';fishbowl='fishbowl';aquarium='aquarium';cheese='cheese';'first\sample-12100'='hearts';'first\other-13204'='bonus';'first\other-11960'='tally'}
 $shelfShots=@{}
 foreach($name in $frames.Keys){
     $bmp=[Drawing.Bitmap]::FromFile("$PSScriptRoot\results\$name.png")
@@ -36,7 +36,7 @@ foreach($name in $frames.Keys){
         $target=if($name -like '*blue'){@(232,282)}else{@(128,270)}
         if([math]::Abs($agent.CatX-$target[0]) -gt 24 -or [math]::Abs($agent.CatY-$target[1]) -gt 16){throw "$name cat missing at $($agent.CatX),$($agent.CatY)"}
     }
-    if($name -eq 'idle-shelf' -or $name -eq 'climber'){$shelfShots[$name]=$pixels}
+    if($name -in 'idle-shelf','climber','top-shelf','top-layout'){$shelfShots[$name]=$pixels}
     if($scene -eq 'dogs'){
         $count=$agent.Bowls()
         if($name -eq 'dogs\dogs-8520'){
@@ -115,6 +115,12 @@ if($agent.ClimbHeight() -ne 0){throw 'First frame should initialize the bookcase
 $null=$agent.Observe($shelfShots['climber'])
 $climb=$agent.ClimbHeight()
 if([math]::Abs($agent.CatX-433) -gt 12 -or [math]::Abs($climb-76) -gt 12){throw 'Shelf tracking failed'}
+$agent.BeginClimb()
+$null=$agent.Observe($shelfShots['top-layout'])
+$null=$agent.ClimbHeight()
+$null=$agent.Observe($shelfShots['top-shelf'])
+$climb=$agent.ClimbHeight()
+if([math]::Abs($agent.CatX-542) -gt 12 -or [math]::Abs($climb-298) -gt 12){throw "Lost cat above flowers at $($agent.CatX) $climb"}
 'Shelf background subtraction passed'
 $net=[WindowNet]::new()
 $net.Load("$PSScriptRoot\results\window-net\windows.net")
@@ -127,3 +133,10 @@ foreach($weights in 'windows','tuned'){
     if($net.Evaluate("$dir\test.csv") -ne "snapshots=58 possible=27 chosen=$hits all=35/522"){throw "New window model regression $weights"}
 }
 'Expanded window models passed'
+$routes="$PSScriptRoot\results\routes"
+$temp=[IO.Path]::GetTempFileName()
+try{
+    if([Cat]::FitRoutes("$routes\moves.csv",$temp) -ne 793){throw 'Wrong movement count'}
+    if([IO.File]::ReadAllText($temp).Trim().Replace("`r","") -ne [IO.File]::ReadAllText("$routes\routes.csv").Trim().Replace("`r","")){throw 'Movement fit regression'}
+}finally{Remove-Item -LiteralPath $temp}
+'Shelf movement examples reproduced'

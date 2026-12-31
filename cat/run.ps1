@@ -1,4 +1,4 @@
-param([string]$CandidateNet,[switch]$Guide,[switch]$UsePairs,[ValidateRange(0,240)][int]$RoomHold=0,[switch]$AvoidHound,[switch]$Evade,[switch]$TraceBins,[switch]$Dodge,[switch]$ValidateBins,[switch]$Route,[switch]$Landing,[switch]$NeuralWindows,[switch]$UseBins,[ValidateRange(0,180)][int]$EdgeHold=0,[switch]$TestBins,[ValidateRange(0,60)][int]$Tracks=0,[switch]$Maneuvers,[string]$Series,[string]$WindowBatch,[string]$ReplayDive,[switch]$CompareRoom,[ValidateSet("cheese","hearts","bird","shelf","dogs","street","aquarium")][string]$LearnRoom,[ValidateRange(0,10000)][int]$Rounds=6,[int]$Seed=481,[string]$Policies,[string]$Practice,[switch]$Compact,[switch]$Collect,[switch]$Watch,[switch]$Train,[ValidateRange(1,100)][int]$Trials=5,[ValidateRange(1,1000000)][int]$Frames=2400,[string]$Folder,[string]$Model)
+param([string]$ShelfRoutes,[string]$FitRoutes,[switch]$RecordMoves,[string]$CandidateNet,[switch]$Guide,[switch]$UsePairs,[ValidateRange(0,240)][int]$RoomHold=0,[switch]$AvoidHound,[switch]$Evade,[switch]$TraceBins,[switch]$Dodge,[switch]$ValidateBins,[switch]$Route,[switch]$Landing,[switch]$NeuralWindows,[switch]$UseBins,[ValidateRange(0,180)][int]$EdgeHold=0,[switch]$TestBins,[ValidateRange(0,60)][int]$Tracks=0,[switch]$Maneuvers,[string]$Series,[string]$WindowBatch,[string]$ReplayDive,[switch]$CompareRoom,[ValidateSet("cheese","hearts","bird","shelf","dogs","street","aquarium")][string]$LearnRoom,[ValidateRange(0,10000)][int]$Rounds=6,[int]$Seed=481,[string]$Policies,[string]$Practice,[switch]$Compact,[switch]$Collect,[switch]$Watch,[switch]$Train,[ValidateRange(1,100)][int]$Trials=5,[ValidateRange(1,1000000)][int]$Frames=2400,[string]$Folder,[string]$Model)
 $ErrorActionPreference='Stop'
 if($Watch -and $Train){throw 'Use either -Watch or -Train'}
 $shared=Join-Path $PSScriptRoot '..\shared'
@@ -14,15 +14,23 @@ if(!(Test-Path "$game\CAT.EXE")){
 if(!$Folder){$Folder="$PSScriptRoot\runs\$(Get-Date -Format yyyyMMdd-HHmmss-fff)"}
 $dir=New-Item -ItemType Directory $Folder
 if(!$Model){$Model="$PSScriptRoot\results\opening.txt"}
-Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Cat.cs","$PSScriptRoot\Practice.cs","$PSScriptRoot\RoomStudy.cs","$PSScriptRoot\Tank.cs","$PSScriptRoot\Motion.cs","$PSScriptRoot\Bird.cs","$PSScriptRoot\Hearts.cs","$PSScriptRoot\Windows.cs","$PSScriptRoot\Dogs.cs","$PSScriptRoot\Series.cs","$PSScriptRoot\Shelf.cs","$PSScriptRoot\Maneuvers.cs","$PSScriptRoot\Tracks.cs","$PSScriptRoot\Bins.cs","$PSScriptRoot\StreetStudy.cs","$PSScriptRoot\WindowNet.cs","$shared\ActionValues.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
+Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Cat.cs","$PSScriptRoot\Practice.cs","$PSScriptRoot\RoomStudy.cs","$PSScriptRoot\Tank.cs","$PSScriptRoot\Motion.cs","$PSScriptRoot\Bird.cs","$PSScriptRoot\Hearts.cs","$PSScriptRoot\Windows.cs","$PSScriptRoot\Dogs.cs","$PSScriptRoot\Series.cs","$PSScriptRoot\Shelf.cs","$PSScriptRoot\ShelfRoute.cs","$PSScriptRoot\Maneuvers.cs","$PSScriptRoot\Tracks.cs","$PSScriptRoot\Bins.cs","$PSScriptRoot\StreetStudy.cs","$PSScriptRoot\WindowNet.cs","$shared\ActionValues.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
+if($FitRoutes){
+    $steps=[Cat]::FitRoutes((Resolve-Path -LiteralPath $FitRoutes).Path,"$($dir.FullName)\routes.csv")
+    Write-Output "Saved $steps shelf movements"
+    return
+}
+if($ShelfRoutes){[Cat]::RoutesFile=(Resolve-Path -LiteralPath $ShelfRoutes).Path}
 Initialize-GameCore
 if($Collect -and ($Watch -or $Train)){throw "Collection requires headless play"}
+if($RecordMoves -and (!$Series -or $LearnRoom -ne "shelf")){throw "Use -RecordMoves with -Series and -LearnRoom shelf"}
+[Cat]::RecordMoves=[bool]$RecordMoves
 if($Guide){$UsePairs=$true}
 [Cat]::Guide=[bool]$Guide
 [Cat]::UsePairs=[bool]$UsePairs
 if($ValidateBins){$Route=$true}
 if($Landing -and $Route){throw "Choose one bin experiment"}
-if($NeuralWindows -or ($Watch -and !$PSBoundParameters.ContainsKey("NeuralWindows"))){[Cat]::WindowModel="$PSScriptRoot\results\window-net\windows.net"}
+if($NeuralWindows -or ($Watch -and !$PSBoundParameters.ContainsKey("NeuralWindows"))){[Cat]::WindowModel="$PSScriptRoot\results\window-net-v2\tuned.net"}
 if($CandidateNet){
     $candidate=(Resolve-Path -LiteralPath $CandidateNet).Path
     if($CompareRoom){
