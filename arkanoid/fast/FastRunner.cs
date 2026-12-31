@@ -36,7 +36,7 @@ public static class FastRunner {
         }finally{Core.Close();}
     }
     static void Play(string folder,string weights,string shots,string mode,int episode,int seconds,int seed,int step,string csv){
-        bool learn=mode=="Learn", strategy=mode=="Strategy"||mode=="TrainStrategy";
+        bool learn=mode=="Learn"||mode=="FineTune", strategy=mode=="Strategy"||mode=="TrainStrategy";
         var policy=new Policy();policy.Load(weights);
         var shot=strategy?new ShotPolicy(shots,mode=="TrainStrategy",seed):null;
         var t=StartRound(seed);
@@ -80,7 +80,7 @@ public static class FastRunner {
         }
         timer.Stop();
         if(learn){
-            policy.Learn(weights);
+            policy.Learn(weights,mode=="FineTune"?0.25:1.0);
             File.Copy(weights,prefix+"rl.bin");
         }
         if(strategy)shot.Finish(shots,prefix+"shots.csv");

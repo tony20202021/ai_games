@@ -65,7 +65,9 @@ public class Policy {
     public void Reward(double value) {
         if(trace.Count>0) trace[trace.Count-1].reward+=value;
     }
-    public int Learn(string path) {
+    public int Learn(string path) {return Learn(path,1.0);}
+    public int Learn(string path,double rateFactor) {
+        if(!(rateFactor>0 && rateFactor<=1)) throw new ArgumentOutOfRangeException("rateFactor");
         if(trace.Count==0) throw new Exception("No playable frames");
         double[] gradient=new double[w.Length];
         double g=0;
@@ -79,7 +81,7 @@ public class Policy {
         double norm=0;
         foreach(double v in gradient) norm+=v*v;
         if(!(norm>0)) throw new Exception("No learning signal");
-        double scale=Math.Min(0.003,0.12/Math.Sqrt(norm));
+        double scale=rateFactor*Math.Min(0.003,0.12/Math.Sqrt(norm));
         using(var writer=new BinaryWriter(File.Create(path+".tmp")))
             for(int i=0;i<w.Length;i++) writer.Write(w[i]+scale*gradient[i]);
         if(File.Exists(path)) File.Replace(path+".tmp",path,null);

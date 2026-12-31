@@ -25,6 +25,7 @@ public sealed class Tracker {
             return new string(map);
         }
     }
+    internal bool Practice=false;
     int glyph,pending;
     // Compare the panel glyphs so transitions do not depend on a particular digit.
     int Panel(){
@@ -64,7 +65,7 @@ public sealed class Tracker {
         if(Lit(360*640+432)&&Lit(368*640+432)&&Lit(380*640+432)&&Lit(352*640+444)) gateSeen=ms;
         ExitOpen=ms-gateSeen<650;
         NextRound=false;
-        int panel=Panel(),count=0;
+        int panel=Practice?1:Panel(),count=0;
         Array.Clear(columns,0,11);
         for(int cell=0;cell<cells.Length;cell++){
             int y=18+16*(cell/11),x=82+32*(cell%11);
@@ -81,7 +82,8 @@ public sealed class Tracker {
             int pos=(212+32*(i/2))*640+464+64*(i%2);
             if(White(pos+4)&&White(pos+24)&&White(pos+40)) lives++;
         }
-        bool first=!Active && count==66 && lives==4 && panel!=0;
+        if(Practice) lives=4;
+        bool first=!Active && (Practice? count>0 : count==66 && lives==4 && panel!=0);
         if(!Active && !first) return;
         if(panel==0){changed=0;return;}
         if(first || panel!=glyph){
@@ -173,7 +175,7 @@ public sealed class Tracker {
         }
         for(int y=344;y>=14;y-=2)
             for(int x=78;x<=424;x+=2)
-                if(Ball(y*640+x) && ++Balls==1) { X=x+5; Y=y+5; }
+                if((Practice ? pixels[y*640+x]==0xf79322 && pixels[(y+9)*640+x+9]==0xf79322 : Ball(y*640+x)) && ++Balls==1) { X=x+5; Y=y+5; }
     }
     public void Update(Bitmap b,long ms) {
         if(b.Width!=640||b.Height!=400) throw new ArgumentException("Expected 640x400");

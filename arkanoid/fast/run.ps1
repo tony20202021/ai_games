@@ -3,7 +3,7 @@ param(
     [ValidateRange(1,3600)][int]$Seconds=15,
     [ValidateRange(0,2000000000)][int]$Seed=1,
     [ValidateRange(1,4)][int]$Step=2,
-    [ValidateSet('Learn','Evaluate','Strategy','TrainStrategy')][string]$Mode='Evaluate',
+    [ValidateSet('Learn','FineTune','Evaluate','Strategy','TrainStrategy')][string]$Mode='Evaluate',
     [string]$ModelPath,[string]$ShotWeights,[string]$Folder
 )
 $ErrorActionPreference='Stop'
