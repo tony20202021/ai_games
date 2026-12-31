@@ -38,6 +38,17 @@ public static class Review {
         }
         return true;
     }
+    public static void Extract(string dir,string prefix,int[] snapshots){
+        var requested=new HashSet<int>(snapshots);
+        foreach(int t in requested)if(t<0 || t%3!=0)throw new ArgumentException("Expected a nonnegative multiple of 3");
+        var m=new byte[320*200];
+        using(var frames=new GZipStream(File.OpenRead(Path.Combine(dir,prefix+".frames.gz")),CompressionMode.Decompress)){
+            for(int t=0;requested.Count>0;t+=3){
+                if(!ReadFrame(frames,m))throw new InvalidDataException("Requested frame beyond end");
+                if(requested.Remove(t))Picture(m,Path.Combine(dir,prefix+"-"+t+".png"));
+            }
+        }
+    }
     public static void Inspect(string dir,string prefix,int[] snapshots){
         var requested=new HashSet<int>(snapshots);
         var m=new byte[320*200];

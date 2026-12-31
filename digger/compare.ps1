@@ -1,5 +1,13 @@
 [CmdletBinding()]
 param(
+    [switch]$BothExits,
+    [string]$ExitCandidate,
+    [switch]$OpenCandidate,
+    [switch]$DodgeCandidate,
+    [switch]$LootCandidate,
+    [switch]$GoldCandidate,
+    [switch]$VaryCandidate,
+    [switch]$CrossCandidate,
     [switch]$SideCandidate,
     [switch]$AvoidRepeatCandidate,
     [switch]$ClusterCandidate,
@@ -57,6 +65,13 @@ for($i=0;$i -lt $delays.Count;$i++){
         $options=@('-Folder',$dir,'-Policy',"$root\$name.plan",'-Frames',"$Frames",'-Delay',"$($delays[$i])")
         if($RouteRows -and (($RouteCandidate -and $name -eq "candidate") -or ($RouteBaseline -and $name -eq "rules"))){$options+=@("-RouteRows",$RouteRows)}
         if($RouteBaseline -and $name -eq "rules"){$options+=@("-RouteFile",$RouteBaseline)}
+        if($ExitCandidate -and $name -eq "candidate"){$options+=@("-ExitModel",$ExitCandidate)}
+        if($BothExits -or ($OpenCandidate -and $name -eq "candidate")){$options+="-OpenExit"}
+        if($BothExits -or ($DodgeCandidate -and $name -eq "candidate")){$options+="-DodgeDrop"}
+        if($LootCandidate -and $name -eq "candidate"){$options+="-TrackLoot"}
+        if($GoldCandidate -and $name -eq "candidate"){$options+="-SettledGold"}
+        if($VaryCandidate -and $name -eq "candidate"){$options+="-VaryStart"}
+        if($CrossCandidate -and $name -eq "candidate"){$options+="-CrossSafe"}
         if($SideCandidate -and $name -eq "candidate"){$options+="-SideGem"}
         if($AvoidRepeatCandidate -and $name -eq "candidate"){$options+="-AvoidRepeat"}
         if($ClusterCandidate -and ($name -eq "candidate" -or ($RouteBaseline -and $name -eq "rules"))){$options+="-FinishCluster"}

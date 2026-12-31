@@ -25,7 +25,7 @@ if($Examples -gt 0){
     }
     foreach($group in $top|Group-Object run){
         $frames=@($group.Group|ForEach-Object {$_.frames.Split(',')}|Sort-Object -Unique)
-        [Review]::Inspect("$root\$($group.Name)",'play',[int[]]$frames)
+        [Review]::Extract("$root\$($group.Name)",'play',[int[]]$frames)
     }
 }
 $report|Group-Object flags|Sort-Object Count -Descending|Select-Object Count,Name

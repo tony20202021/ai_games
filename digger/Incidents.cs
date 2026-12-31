@@ -5,6 +5,31 @@ using System.IO.Compression;
 // Evidence in the approach to a grave, not a classification of the killer.
 // Use the original logged commands but re-evaluate vision with today's detector.
 public partial class Digger {
+    // Replay the original observations, without claiming that the suggested
+    // commands would have produced the recorded subsequent frames.
+    public static void AuditDrop(string dir,int start,int end){
+        var b=new Digger();
+        FallingPath=true;
+        using(var src=new GZipStream(File.OpenRead(Path.Combine(dir,"play.frames.gz")),CompressionMode.Decompress))
+        using(var log=new StreamWriter(Path.Combine(dir,"drop-"+start+"-"+end+".csv"))){
+            log.WriteLine("frame,x,y,overhead,rawGold,confirmedGold,side");
+            for(int t=0;t<=end;t+=3){
+                if(!Review.ReadFrame(src,b.map))throw new InvalidDataException("Short recording");
+                if(t<start-90)continue;
+                b.ReadMap();
+                int raw=Array.IndexOf(b.gold,true);
+                b.ConfirmGold();
+                int side=-1;
+                if(b.x>=0){
+                    b.Track(t);
+                    int here=Col(b.x)+15*Row(b.y);
+                    b.NoteBag(here,t);
+                    side=b.Dodge(here,t);
+                }
+                if(t>=start)log.WriteLine(string.Join(",",t,b.x,b.y,b.overhead,raw,Array.IndexOf(b.gold,true),side));
+            }
+        }
+    }
     public static void IncidentLog(string root){
         PreciseBags=true;
         using(var log=new StreamWriter(Path.Combine(root,"incidents.csv"))){

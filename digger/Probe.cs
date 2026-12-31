@@ -58,6 +58,7 @@ public partial class Digger {
         Hold(keys[heading]);
         if(firing){Core.Press(Fire,true);readyAt=elapsed+w[5];}
     }
+    public static bool DropCases;
     public static void Collect(int limit,int length,int repeats){
         int next=0;
         var seen=new Dictionary<string,int>();
@@ -66,7 +67,11 @@ public partial class Digger {
             int cell=Col(bot.x)+15*Row(bot.y);
             int gem=bot.plan.aim==Aim.Emerald?bot.plan.target:-1;
             string type=null;
-            if(cell>=15 && bot.bags[cell-15] && Math.Abs(bot.x-20-20*(cell%15))<=8)type="shaft";
+            if(DropCases){
+                if(bot.reason!="drop_dodge" || bot.dodgeUntil!=time+21)return;
+                type="drop";
+            }
+            else if(cell>=15 && bot.bags[cell-15] && Math.Abs(bot.x-20-20*(cell%15))<=8)type="shaft";
             else if(bot.Crowd(cell,3)>=2)type="group";
             else if(gem>=0 && bot.EnterGem(cell)>=0)type="turn";
             else if(shoot)type="shot";

@@ -64,13 +64,16 @@ public partial class Digger {
         held=key;if(key!=0)Core.Press(key,true);
     }
     public static int CountGems(string file){return GemCells(file).Length;}
-    public static int[] GemCells(string file){
+    static Digger ObserveImage(string file){
         var bot=new Digger();
         using(var b=new System.Drawing.Bitmap(file)){
             if(b.Width!=640 || b.Height!=400)throw new InvalidDataException("Expected 640x400 observation");
             for(int j=0;j<400;j+=2)for(int i=0;i<640;i+=2)bot.pixels[j*640+i]=b.GetPixel(i,j).ToArgb();
         }
-        bot.Read();var cells=new List<int>();
+        bot.Read();return bot;
+    }
+    public static int[] GemCells(string file){
+        var bot=ObserveImage(file);var cells=new List<int>();
         for(int i=0;i<150;i++)if(bot.gems[i])cells.Add(i);
         return cells.ToArray();
     }
@@ -80,6 +83,26 @@ public partial class Digger {
             map[j*320+i]=(byte)(((c&0x800000)!=0?1:0)+((c&0x8000)!=0?2:0));
         }
         ReadMap();
+    }
+    public static bool SettledGold,TrackLoot;
+    readonly int[] bagSeenUntil=new int[150];
+    void MaskMovingLoot(int time){
+        for(int i=0;i<150;i++){
+            if(bags[i] && BagStripe((25+18*(i/15))*320+20+20*(i%15)))bagSeenUntil[i]=time+36;
+            if(!gold[i])continue;
+            for(int p=i;p>=0 && p>=i-60;p-=15){
+                if(bagSeenUntil[p]>time){gold[i]=false;break;}
+                if(p!=i && !tunnel[p])break;
+            }
+        }
+    }
+    readonly byte[] goldAge=new byte[150];
+    void ConfirmGold(){
+        for(int i=0;i<150;i++){
+            if(!gold[i])goldAge[i]=0;
+            else if(goldAge[i]<3)goldAge[i]++;
+            gold[i]=goldAge[i]>=3;
+        }
     }
     void ReadMap(){
         remaining=0;enemies.Clear();
@@ -226,6 +249,7 @@ public partial class Digger {
         return 0;
     }
     int Play(int frames,int[] weights,int trial){
+        Array.Clear(goldAge,0,goldAge.Length);Array.Clear(bagSeenUntil,0,bagSeenUntil.Length);overhead=-1;dodgeUntil=0;
         Array.Clear(fallingUntil,0,fallingUntil.Length);
         Array.Clear(routeAttempts,0,routeAttempts.Length);leg=0;routeStarted=RouteSearch?0:-1000;followUntil=adviceUntil=escapeUntil=0;escapeDir=moving=-1;seenAt=-100;
         memory=layered && weights.Length==8?new RouteMemory():null;
@@ -243,11 +267,14 @@ public partial class Digger {
             log.WriteLine("frame,x,y,gems,enemies,goal,direction,fire,strategy,phase,reason,bagCount,goldCount,points,respawns,penalties,avoidGoal");
             for(int t=0;!closed && (view!=null || t<frames);t+=3){
                 Read();
+                if(TrackLoot)MaskMovingLoot(t);
+                if(SettledGold)ConfirmGold();
                 if(record!=null)record.Write(map,0,map.Length);
                 if(view!=null || AutoStart){
                     string menu=Screen();
                     if(menu!=lastMenu){
                         if(lastMenu!=""){
+                            Array.Clear(goldAge,0,goldAge.Length);Array.Clear(bagSeenUntil,0,bagSeenUntil.Length);overhead=-1;dodgeUntil=0;
                             Hold(0);goal=-1;plan=new Plan();fireWait=missing=blocked=0;
                             routeBoard=RouteRows==null;previousGems=-1;routeStarted=-1000;escapeUntil=adviceUntil=0;heading=0;seenAt=-100;
                             if(memory!=null)memory=new RouteMemory();
@@ -302,7 +329,7 @@ public partial class Digger {
                     int axis=heading%2==0?Math.Abs(x-20-Col(x)*20):Math.Abs(y-25-Row(y)*18);
                     if(layered){
                         if(finishRoutes.Count>0 || AimLast || SafeDescent || Guard || EarlyTurns || ShaftOnly || GroupEscape || RiskEstimate!=null)Track(t);
-                        if(FallingPath)NoteBag(here,t);
+                        if(FallingPath || DodgeDrop)NoteBag(here,t);
                         Strategy(here,t,ready);
                         if(memory!=null && plan.aim==Aim.Emerald)memory.target=plan.target;
                         heading=Tactics(here,t,axis<=4 || blocked>=4,out shoot);

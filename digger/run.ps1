@@ -2,6 +2,13 @@
 param(
     [ValidateRange(0,119)][int]$SearchTarget,
     [switch]$SweepSearch,
+    [string]$ExitModel,
+    [switch]$OpenExit,
+    [switch]$DodgeDrop,
+    [switch]$TrackLoot,
+    [switch]$SettledGold,
+    [switch]$VaryStart,
+    [switch]$CrossSafe,
     [switch]$SideGem,
     [switch]$AvoidRepeat,
     [switch]$FinishCluster,
@@ -20,6 +27,7 @@ param(
     [string]$LoadBoard,
     [switch]$AimLast,
     [switch]$FallingPath,
+    [switch]$DropCases,
     [switch]$ContinueCases,
     [switch]$HoldAdvice,
     [switch]$SafeDescent,
@@ -83,6 +91,18 @@ if($ShotTest -and $BendTest){throw 'Choose one route experiment'}
 if($ShotTest){$LaneTest=$true;[Digger]::ShotTest=$true}
 if($BendTest){$LaneTest=$true;[Digger]::BendTest=$true}
 if($LaneTest -and (!$LoadBoard -or $Cases -or $Direct -or $SaveEndings -or $SaveBoards)){throw 'Lane test needs a single ending checkpoint'}
+if($ExitModel){
+    if(!$DodgeDrop){throw 'Use -DodgeDrop with -ExitModel'}
+    $line=(Get-Content -LiteralPath $ExitModel -Raw).Trim()
+    if($line -notmatch '^-?\d{1,3}(,-?\d{1,3}){5}$'){throw 'Invalid exit model'}
+    [Digger]::ExitWeights=[int[]]$line.Split(',')
+}
+[Digger]::OpenExit=[bool]$OpenExit
+[Digger]::DodgeDrop=[bool]$DodgeDrop
+[Digger]::TrackLoot=[bool]$TrackLoot
+[Digger]::SettledGold=[bool]$SettledGold
+[Digger]::VaryStart=[bool]$VaryStart
+[Digger]::CrossSafe=[bool]$CrossSafe
 [Digger]::SideGem=[bool]$SideGem
 [Digger]::AvoidRepeat=[bool]$AvoidRepeat
 [Digger]::FinishCluster=[bool]$FinishCluster
@@ -111,6 +131,10 @@ if($LoadBoard){[Digger]::LoadBoard=(Resolve-Path -LiteralPath $LoadBoard).Path}
 [Digger]::PreciseBags=[bool]($PreciseBags -or $ShaftOnly)
 [Digger]::Guard=[bool]$Guard
 [Digger]::RecordDecisions=[bool]$Review
+if($DropCases){
+    if(!$Cases -or !$DodgeDrop){throw 'Use -DropCases with -Cases and -DodgeDrop'}
+    [Digger]::DropCases=$true
+}
 if($Cases){
     [Digger]::ContinueCases=[bool]$ContinueCases
     if($Watch -or $Trials -or $Direct){throw "Collect situations in a single headless layered game"}
