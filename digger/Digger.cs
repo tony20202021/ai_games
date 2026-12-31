@@ -14,7 +14,18 @@ public partial class Digger {
     int[] w;
     FrameWindow view;
     bool closed;
-    public static bool PreciseBags;
+    public static bool PreciseBags,FilterBonus=true;
+    // The cherry occupies the top-right spawn. Its stem is green, with red
+    // fruit below. Do not mask the cell when the player moves through it.
+    bool BonusVisible(){
+        int green=0,red=0;
+        for(int j=18;j<=32;j++)for(int i=293;i<=306;i++){
+            int c=map[j*320+i];
+            if(j<=25 && c==2)green++;
+            if(j>=26 && c==1)red++;
+        }
+        return green>=28 && red>=40;
+    }
     // Confirm the black stripe across a yellow bag. A dirt/tunnel boundary can
     // have the same total area in black and yellow, but lacks this pattern.
     bool BagStripe(int k){
@@ -36,7 +47,7 @@ public partial class Digger {
         return false;
     }
     public static bool RecordDecisions;
-    public static Action<Digger,int,bool> Examine;
+    public static Action<Digger,int,bool,int> Examine;
     string folder;
     void Tick(int count){
         if(view==null){Core.Tick(count);Core.Copy(pixels);return;}
@@ -86,6 +97,7 @@ public partial class Digger {
             tunnel[id]=black>=65 || gold[id];
             if(gems[id])remaining++;
         }
+        bool bonus=FilterBonus && BonusVisible();
         int best=0,bx=-1,by=-1;
         for(int j=18;j<195;j++)for(int i=5;i<315;i++){
             int k=j*320+i;
@@ -98,6 +110,7 @@ public partial class Digger {
             }
             if(map[k]!=1 || map[k+1]!=1 || map[k-1]!=1 || map[k-320]!=1 || map[k+320]!=1 ||
                 map[k-321]!=1 || map[k+321]!=1 || map[k+319]!=1 || map[k-319]!=1)continue;
+            if(bonus && i>=292 && i<=307 && j>=26 && j<=32)continue;
             int red=0,black=0;
             for(int v=-4;v<=4;v++)for(int u=-5;u<=5;u++){
                 byte c=map[k+v*320+u];
@@ -224,7 +237,7 @@ public partial class Digger {
                     if(menu!=lastMenu){
                         if(lastMenu!=""){
                             Hold(0);goal=-1;plan=new Plan();fireWait=missing=blocked=0;
-                            escapeUntil=0;heading=0;seenAt=-100;
+                            escapeUntil=adviceUntil=0;heading=0;seenAt=-100;
                             if(memory!=null)memory=new RouteMemory();
                         }
                         if(view==null && menu!="")Core.Save(Path.Combine(folder,menu+"-"+t+".png"));
@@ -267,7 +280,7 @@ public partial class Digger {
                         if(axis<=4 || blocked>=4)heading=Move(here);
                         shoot=ready && CanShoot();
                     }
-                    if(Examine!=null)Examine(this,t,shoot);
+                    if(Examine!=null)Examine(this,t,shoot,fireWait);
                     Hold(keys[heading]);
                     if(shoot){shots++;fireWait=layered?w[5]:50;}
                 }else{

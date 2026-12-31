@@ -14,6 +14,14 @@ public partial class Digger {
         Check(b.plan.aim==expected,"Expected "+expected+" got "+b.plan.aim);
         return b;
     }
+    public static string Locate(string file){
+        var b=new Digger();
+        using(var image=new System.Drawing.Bitmap(file)){
+            for(int j=0;j<200;j++)for(int i=0;i<320;i++)b.pixels[j*1280+i*2]=image.GetPixel(i,j).ToArgb();
+        }
+        b.Read();
+        return string.Join(",",b.x,b.y,b.BonusVisible());
+    }
     public static int ReadScore(string file){
         var b=new Digger();
         using(var image=new System.Drawing.Bitmap(file)){
@@ -127,6 +135,18 @@ public partial class Digger {
         Check(b.CheckDescent(65,12,3)==3,"protect intentional undercut");
         b.plan.aim=Aim.Emerald;
         Check(b.CheckDescent(65,30,3)==3,"release after crossing");
+        b.adviceDir=2;b.adviceUntil=42;b.adviceX=b.x;b.adviceY=b.y;b.reason="keep";
+        HoldAdvice=true;
+        Check(b.Advise(65,33,3,false)==2,"hold advice through crossing");
+        Check(b.Advise(65,36,3,true)==3,"fire interrupts held advice");
+        Check(b.Advise(65,39,3,false)==3,"do not resume cancelled advice");
+        HoldAdvice=false;
+        var vision=new Digger();
+        for(int j=18;j<=25;j++)for(int i=296;i<301;i++)vision.map[j*320+i]=2;
+        for(int j=27;j<=31;j++)for(int i=294;i<304;i++)vision.map[j*320+i]=1;
+        Check(vision.BonusVisible(),"bonus with green stem");
+        for(int j=18;j<=25;j++)for(int i=296;i<301;i++)vision.map[j*320+i]=0;
+        Check(!vision.BonusVisible(),"red alone is not the bonus");
         Console.WriteLine("Digger goals, tactics, interruptions and persistence passed");
     }
 }

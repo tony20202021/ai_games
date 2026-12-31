@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$SafeDescent,[string]$RiskModel,[ValidateRange(0,1)][double]$RiskThreshold=0.18,[switch]$AutoStart,[ValidateRange(0,200)][int]$Cases=0,[switch]$ShaftOnly,[switch]$GroupEscape,[switch]$EarlyTurns,[switch]$PreciseBags,[switch]$Guard,[switch]$Review,[ValidateRange(0,600)][int]$Delay=0,[switch]$Direct,[switch]$Neural,[switch]$Watch,[ValidateRange(1,1000000)][int]$Frames=2200,[ValidateRange(0,200)][int]$Trials=0,[int]$Seed=391,[string]$Folder,[string]$Policy)
+param([switch]$ContinueCases,[switch]$HoldAdvice,[switch]$SafeDescent,[string]$RiskModel,[ValidateRange(0,1)][double]$RiskThreshold=0.18,[switch]$AutoStart,[ValidateRange(0,200)][int]$Cases=0,[switch]$ShaftOnly,[switch]$GroupEscape,[switch]$EarlyTurns,[switch]$PreciseBags,[switch]$Guard,[switch]$Review,[ValidateRange(0,600)][int]$Delay=0,[switch]$Direct,[switch]$Neural,[switch]$Watch,[ValidateRange(1,1000000)][int]$Frames=2200,[ValidateRange(0,200)][int]$Trials=0,[int]$Seed=391,[string]$Folder,[string]$Policy)
 $ErrorActionPreference='Stop'
 if($Watch -and $Trials){throw 'Choose training or watch mode'}
 $shared="$PSScriptRoot\..\shared"
@@ -21,6 +21,7 @@ if($RiskModel){
 }
 [Digger]::AutoStart=[bool]$AutoStart
 [Digger]::EarlyTurns=[bool]$EarlyTurns
+[Digger]::HoldAdvice=[bool]$HoldAdvice
 [Digger]::SafeDescent=[bool]$SafeDescent
 [Digger]::ShaftOnly=[bool]$ShaftOnly
 [Digger]::GroupEscape=[bool]$GroupEscape
@@ -28,6 +29,7 @@ if($RiskModel){
 [Digger]::Guard=[bool]$Guard
 [Digger]::RecordDecisions=[bool]$Review
 if($Cases){
+    [Digger]::ContinueCases=[bool]$ContinueCases
     if($Watch -or $Trials -or $Direct){throw "Collect situations in a single headless layered game"}
     [Digger]::Collect($Cases,120,2)
 }

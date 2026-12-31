@@ -125,10 +125,18 @@ public partial class Digger {
     }
     public static Func<int[],double> RiskEstimate;
     public static double RiskThreshold=.18;
-    int adviceUntil;
+    public static bool HoldAdvice;
+    int adviceUntil,adviceDir=-1,adviceX,adviceY;
     int Advise(int here,int now,int direction,bool fire){
         if(fire || plan.aim==Aim.Shoot || plan.aim==Aim.Mine || plan.aim==Aim.Trap ||
-            reason=="early_turn" || reason=="falling_bag" || now<adviceUntil)return direction;
+            reason=="early_turn" || reason=="falling_bag"){adviceDir=-1;return direction;}
+        if(now<adviceUntil){
+            if(HoldAdvice && adviceDir>=0 && blocked<4 && Next(here,adviceDir)>=0 &&
+                Math.Abs(x-adviceX)+Math.Abs(y-adviceY)<21){
+                reason="risk_hold";return adviceDir;
+            }
+            adviceDir=-1;return direction;
+        }
         if(Crowd(here,4)==0 && !(here>=15 && bags[here-15]))return direction;
         double threshold=RiskEstimate(ActionInput(here,direction))+RiskThreshold;
         int best=direction;
@@ -137,7 +145,8 @@ public partial class Digger {
             double value=RiskEstimate(ActionInput(here,d));
             if(value>threshold){threshold=value;best=d;}
         }
-        if(best!=direction){reason="risk";adviceUntil=now+12;}
+        if(best!=direction){reason="risk";adviceUntil=now+(HoldAdvice?21:12);
+            adviceDir=best;adviceX=x;adviceY=y;}
         return best;
     }
     int EnemyCell(int e){return Col(e%320)+Row(e/320)*15;}

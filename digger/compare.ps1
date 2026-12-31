@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$SafeCandidate,[string]$RiskCandidate,[switch]$BothEarly,[switch]$ShaftCandidate,[switch]$GroupCandidate,[switch]$TurnCandidate,[switch]$BagCandidate,[switch]$GuardCandidate,[switch]$Review,[Parameter(Mandatory)][string]$Folder,[string]$Candidate,[string]$Baseline,
+param([switch]$HoldAdvice,[switch]$SafeCandidate,[string]$RiskCandidate,[switch]$BothEarly,[switch]$ShaftCandidate,[switch]$GroupCandidate,[switch]$TurnCandidate,[switch]$BagCandidate,[switch]$GuardCandidate,[switch]$Review,[Parameter(Mandatory)][string]$Folder,[string]$Candidate,[string]$Baseline,
     [ValidateRange(500,100000)][int]$Frames=4500,[string]$Starts='0,7,19,33,48,64',[switch]$SkipNeural)
 $ErrorActionPreference='Stop'
 if(!$Baseline){$Baseline="$PSScriptRoot\results\baseline.plan"}
@@ -22,6 +22,7 @@ for($i=0;$i -lt $delays.Count;$i++){
         $name=$names[($i+$order)%$names.Count]
         $dir="$root\$i-$name"
         $options=@('-Folder',$dir,'-Policy',"$root\$name.plan",'-Frames',"$Frames",'-Delay',"$($delays[$i])")
+        if($HoldAdvice -and $name -eq "candidate"){$options+="-HoldAdvice"}
         if($RiskCandidate -and $name -eq "candidate"){$options+=@("-RiskModel",$RiskCandidate)}
         if($SafeCandidate -and $name -eq "candidate"){$options+="-SafeDescent"}
         if($ShaftCandidate -and $name -eq "candidate"){$options+="-ShaftOnly"}

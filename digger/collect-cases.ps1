@@ -1,11 +1,16 @@
 param([Parameter(Mandatory)][string]$Runs,[Parameter(Mandatory)][string]$OutputFile)
 $ErrorActionPreference='Stop'
+$mode=$null
 $rows=foreach($name in $Runs.Split(',')){
     if($name -notmatch '^[a-zA-Z0-9_-]+$'){throw 'Use local run names'}
     $path="$PSScriptRoot\runs\$name"
     if(!(Test-Path "$path\play-end.png")){throw "Not a finished run $name"}
     foreach($d in Get-ChildItem $path -Directory|Sort-Object Name){
         if(!(Test-Path "$($d.FullName)\case.csv")){continue}
+        $marker="$($d.FullName)\continuation.txt"
+        $duration=if(Test-Path $marker){[int](Get-Content $marker)}else{120}
+        if($null -ne $mode -and $duration -ne $mode){throw "Different action durations in the same training set"}
+        $mode=$duration
         $origin=Import-Csv "$($d.FullName)\case.csv"
         $results=@(Import-Csv "$($d.FullName)\branches.csv")
         $features=@(Import-Csv "$($d.FullName)\features.csv")

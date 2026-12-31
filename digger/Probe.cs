@@ -42,10 +42,26 @@ public partial class Digger {
             }
         }finally{Core.Close();}
     }
+    public static bool ContinueCases;
+    // Keep the initial action for one crossing, then let the ordinary planner
+    // react to the new observations. Start a fresh plan per alternative.
+    void ContinuePlan(int elapsed,ref int readyAt,ref bool firing){
+        if(x<0){
+            if(++missing>8)Hold(0);
+            return;
+        }
+        missing=0;
+        int cell=Col(x)+Row(y)*15;
+        int axis=heading%2==0?Math.Abs(x-20-Col(x)*20):Math.Abs(y-25-Row(y)*18);
+        Strategy(cell,elapsed,elapsed>=readyAt);
+        heading=Tactics(cell,elapsed,axis<=4 || blocked>=4,out firing);
+        Hold(keys[heading]);
+        if(firing){Core.Press(Fire,true);readyAt=elapsed+w[5];}
+    }
     public static void Collect(int limit,int length,int repeats){
         int next=0;
         var seen=new Dictionary<string,int>();
-        Examine=delegate(Digger bot,int time,bool shoot){
+        Examine=delegate(Digger bot,int time,bool shoot,int cooldown){
             if(time<next || limit<=0 || bot.Points()<0)return;
             int cell=Col(bot.x)+15*Row(bot.y);
             int gem=bot.plan.aim==Aim.Emerald?bot.plan.target:-1;
@@ -62,7 +78,7 @@ public partial class Digger {
             string dst=Path.Combine(bot.folder,type+"-"+time);
             Directory.CreateDirectory(dst);
             Core.Save(Path.Combine(dst,"fork.png"));
-            var experiment=new Digger{held=bot.held};
+            var experiment=new Digger{held=bot.held,w=bot.w,memory=bot.memory};
             Array.Copy(bot.pixels,experiment.pixels,bot.pixels.Length);
             experiment.Read();
             string origin=string.Join(",",time,type,bot.x,bot.y,bot.Points(),bot.remaining,bot.plan.aim,bot.goal,
@@ -75,11 +91,12 @@ public partial class Digger {
                     data.WriteLine("RULD"[d]+","+string.Join(",",bot.ActionInput(cell,d))+","+(bot.heading==d?1:0)+","+(shoot?1:0));
                 }
             }
-            experiment.Branches(dst,length,repeats,bot.heading,true);
+            if(ContinueCases)File.WriteAllText(Path.Combine(dst,"continuation.txt"),"21");
+            experiment.Branches(dst,length,repeats,bot.heading,true,cooldown);
             Core.RestoreDecision();
         };
     }
-    void Branches(string folder,int length,int repeats,int original,bool testShot=false){
+    void Branches(string folder,int length,int repeats,int original,bool testShot=false,int cooldown=0){
         int saved=held,points=Points(),count=remaining;
         Core.CaptureDecision();
         using(var log=new StreamWriter(Path.Combine(folder,"branches.csv"))){
@@ -90,12 +107,22 @@ public partial class Digger {
                 bool fire=option==4;
                 int d=fire?original:option;
                 Core.RestoreDecision();held=saved;
+                int readyAt=fire && ContinueCases?w[5]:cooldown;
+                bool firing=fire;
+                if(ContinueCases){
+                    plan=new Plan();heading=d;goal=ignoreBag=-1;retryAfter=missing=blocked=0;
+                    seenAt=-100;moving=-1;escapeUntil=0;x=y=-1;
+                }
                 Hold(keys[d]);
                 if(fire)Core.Press(Fire,true);
                 int first=-1,gain=0,lo=count,last=-1,ex=-1,ey=-1;
                 for(int f=3;f<=length;f+=3){
-                    Tick(3);if(fire && f==3)Core.Press(Fire,false);
+                    Tick(3);if(firing){Core.Press(Fire,false);firing=false;}
                     Read();
+                    if(ContinueCases && f<length){
+                        if(x>=0)Track(f);
+                        if(f>=21)ContinuePlan(f,ref readyAt,ref firing);
+                    }
                     int score=Points();
                     if(score==last && score>=0 && score%25==0)gain=Math.Max(gain,score-points);
                     last=score;

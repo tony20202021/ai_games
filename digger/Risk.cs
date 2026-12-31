@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 
 // The state is observed once per fork. The target is the outcome after holding
-// one direction for 120 emulator ticks, with fire off. Repeats stay together.
+// an initial move without fire, evaluated at 120 ticks. Repeats stay together.
 public sealed class Risk {
     const string Version="Digger-Safety-16-20-2-v1";
     readonly ActionValues net=new ActionValues(16,20,2,312);
