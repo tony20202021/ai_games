@@ -135,6 +135,32 @@ public static class Core {
         if(retro_serialize(branch,branchSize)==0)throw new Exception("Could not save decision");
         branchKeys=(bool[])keys.Clone();
     }
+    // Local training checkpoints only. Take between inputs, with keys released.
+    public static void SavePractice(string path){
+        if(Array.Exists(keys,k=>k))throw new InvalidOperationException("Release keys before capture");
+        CaptureDecision();
+        byte[] bytes=new byte[branchSize];
+        Marshal.Copy(branch,bytes,0,bytes.Length);
+        using(var file=File.Create(path))
+        using(var zip=new System.IO.Compression.GZipStream(file,System.IO.Compression.CompressionMode.Compress))
+            zip.Write(bytes,0,bytes.Length);
+    }
+    public static void LoadPractice(string path){
+        CaptureDecision();
+        byte[] bytes=new byte[branchSize];
+        using(var file=File.OpenRead(path))
+        using(var zip=new System.IO.Compression.GZipStream(file,System.IO.Compression.CompressionMode.Decompress)){
+            int pos=0;
+            while(pos<bytes.Length){
+                int got=zip.Read(bytes,pos,bytes.Length-pos);
+                if(got==0)throw new InvalidDataException("Short practice checkpoint");
+                pos+=got;
+            }
+            if(zip.ReadByte()!=-1)throw new InvalidDataException("Unexpected checkpoint size");
+        }
+        Marshal.Copy(bytes,0,branch,bytes.Length);
+        RestoreDecision();
+    }
     public static void RestoreDecision(){
         for(int i=0;i<keys.Length;i++) if(keys[i])Press(i,false);
         Run();

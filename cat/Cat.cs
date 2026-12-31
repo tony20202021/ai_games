@@ -2,7 +2,8 @@ using System;
 using System.IO;
 
 
-public class Cat {
+public partial class Cat {
+    public static bool Collect,Compact;
     const int Up=273,Right=275,Left=276,Alt=308;
     readonly int[] pixels=new int[640*400];
     readonly int[] sums=new int[321*201];
@@ -23,6 +24,31 @@ public class Cat {
         windows=0;x=y=-1;side=0;
         bool walls=Color(32,120)==0 && Color(606,120)==0 && Color(600,112)==0;
         if(walls && purple>1150 && cyan>50)return "fishbowl";
+        if(cyan<100 && purple<900 && (purple>30 || room>1200)){
+            int icons=0;
+            for(int j=8;j<380;j+=32)for(int col=0;col<4;col++){
+                int color=Color(new[]{68,148,492,572}[col],j);
+                if(color==0xaaaaaa || color==0xaa00aa)icons++;
+            }
+            if(icons>=34)return "tally";
+        }
+        if(room>500 || cyan>900){
+            int red=0,magenta=0,green=0;
+            for(int j=0;j<42;j+=2)for(int i=0;i<640;i+=6){
+                int c=Color(i,j);
+                if(c==0xaa0000)red++;
+                if(c==0xaa00aa)magenta++;
+                if(c==0x00aa00)green++;
+            }
+            if(red>350 && green>300 && Color(100,56)==0x00aa00)return "hearts";
+            if(magenta>350 && magenta<1000 && cyan>900 && cyan<2100 && Color(100,56)==0x00aaaa)return "bonus";
+        }
+        if(room>500 && walls){
+            int wedge=0;
+            for(int j=130;j<320;j+=10)for(int i=56;i<302;i+=10)
+                if(Color(i,j)==0x00aa00)wedge++;
+            if(wedge>280)return "cheese";
+        }
         if(room>500)return "room";
         if(cyan>2100)return "aquarium";
         if(purple>1150 && cyan<650)return "title";
@@ -92,7 +118,7 @@ public class Cat {
                             height=380-y;
                             if(height>=200 && height<240)Save("climb-"+t+"-"+a);
                         }
-                        inside=scene=="room" || scene=="fishbowl" || scene=="aquarium"?inside+1:0;
+                        inside=scene=="room" || scene=="cheese" || scene=="hearts" || scene=="fishbowl" || scene=="aquarium"?inside+1:0;
                         if(inside>=4){Save("room-"+t+"-"+a);break;}
                     }
                     int score=(inside>=4?1000:0)+Math.Min(250,height);
@@ -105,16 +131,28 @@ public class Cat {
         File.WriteAllText(Path.Combine(folder,"opening.txt"),walks[best]+","+jumps[best]+Environment.NewLine);
     }
     static int Max(int[] a){int n=0;foreach(int v in a)n=Math.Max(n,v);return n;}
+    long descendUntil;
+    public int[] WindowMove(int dx,int dy){
+        if(Core.Frames<descendUntil)return new int[0];
+        if(dy>=34 && Math.Abs(dx)<44){
+            descendUntil=Core.Frames+30;
+            return Math.Abs(dx)<18?new[]{Down}:new[]{dx>0?Right:Left,Down};
+        }
+        if(Math.Abs(dy)<=30 && Math.Abs(dx)>=16)return new[]{dx>0?Right:Left};
+        if(Math.Abs(dx)<24)return dy>10?new int[0]:new[]{Up};
+        if(dy>30)return new[]{dx>0?Right:Left};
+        return new[]{dx>0?Right:Left,Up};
+    }
     int[] AimAtWindow(int fallback){
+        if(Core.Frames<descendUntil)return new int[0];
         if(windows==0 || x<0 || y>235)return new[]{fallback,Up};
-        int best=int.MaxValue,dx=0;
+        int best=int.MaxValue,dx=0,vertical=0;
         for(int w=0;w<12;w++)if((windows&(1<<w))!=0){
             int offset=80+160*(w%4)-x,dy=64+64*(w/4)-y;
             int distance=Math.Abs(offset)+Math.Abs(dy)+(dy>36?110:0);
-            if(distance<best){best=distance;dx=offset;}
+            if(distance<best){best=distance;dx=offset;vertical=dy;}
         }
-        if(Math.Abs(dx)<24)return new[]{Up};
-        return new[]{dx>0?Right:Left,Up};
+        return WindowMove(dx,vertical);
     }
     int[] Swim(int t){
         int count=0,sx=0,sy=0;
@@ -136,6 +174,7 @@ public class Cat {
         return new[]{tx>x?Right:Left,ty>y?274:Up};
     }
     void Play(int frames,string model){
+        LoadPolicy("cheese");LoadPolicy("hearts");
         int walk=17,jump=100;
         if(File.Exists(model)){
             string[] values=File.ReadAllText(model).Trim().Split(',');
@@ -152,9 +191,17 @@ public class Cat {
                 string scene=Observe(pixels);
                 int t=(int)(Core.Frames-phase);
                 if(scene!=last){
+                    if((scene=="tally" || scene=="bonus") && view==null)Save(scene+"-"+(Core.Frames-start));
                     if(scene=="street"){dir=side<0?Left:Right;phase=Core.Frames;t=0;}
-                    if(scene=="room" || scene=="fishbowl" || scene=="aquarium"){rooms++;phase=Core.Frames;t=0;}
+                    if(scene=="room" || scene=="cheese" || scene=="hearts" || scene=="fishbowl" || scene=="aquarium"){rooms++;phase=Core.Frames;t=0;}
                     last=scene;
+                }
+                if(Collect){
+                    if((scene=="street" && y>0 && y<210 && !File.Exists(Path.Combine(folder,"rope.gz"))))Core.SavePractice(Path.Combine(folder,"rope.gz"));
+                    if((scene=="room" || scene=="cheese" || scene=="hearts" || scene=="fishbowl" || scene=="aquarium") && t==(scene=="aquarium"?0:36))
+                        Core.SavePractice(Path.Combine(folder,scene+"-"+(Core.Frames-start)+".gz"));
+                    if(!Compact && scene!="street" && scene!="other" && t%30==0)Save("sample-"+(Core.Frames-start));
+                    if(!Compact && scene=="other" && (Core.Frames-start)%20<6)Save("other-"+(Core.Frames-start));
                 }
                 int[] keys=new int[0];int ticks=6;
                 if(scene=="street"){
@@ -167,10 +214,12 @@ public class Cat {
                     }
                     if(t<walk){keys=new[]{dir};ticks=walk-t;}
                     else if(t<walk+jump){keys=new[]{Up};ticks=walk+jump-t;}
+                    else if(Core.Frames<descendUntil)keys=new int[0];
+                    else if(windows!=0 && y>=0 && y<210)keys=AimAtWindow(dir);
                     else if(t<310){keys=new[]{dir,Up};ticks=12;}
-                    else if(t<520){keys=windows!=0 && y>=0 && y<210?AimAtWindow(dir):new[]{Up};ticks=12;}
+                    else if(t<520){keys=new[]{Up};ticks=12;}
                     else keys=AimAtWindow((t/150)%2==0?Left:Right);
-                }else if(scene=="room")keys=new[]{(t/110)%2==0?Left:Right,Up,Alt};
+                }else if(scene=="room" || scene=="cheese" || scene=="hearts")keys=RoomMove(scene,t);
                 else if(scene=="fishbowl")keys=t<70?new[]{274}:new[]{(t/90)%2==0?Right:Left,Up};
                 else if(scene=="aquarium")keys=Swim(t);
                 else if(scene=="title" && t>300){
@@ -178,7 +227,7 @@ public class Cat {
                     phase=Core.Frames;last="";continue;
                 }
                 log.WriteLine(string.Join(",",Core.Frames-start,scene,x,y,windows,string.Join("+",keys)));
-                if(view==null && t==0 && scene!="other")Save(scene+"-"+(Core.Frames-start));
+                if(view==null && t==0 && scene!="other" && (!Compact || scene!="street"))Save(scene+"-"+(Core.Frames-start));
                 Step(ticks,keys);
             }
         }
