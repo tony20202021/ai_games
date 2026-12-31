@@ -14,6 +14,28 @@ public partial class Digger {
     int[] w;
     FrameWindow view;
     bool closed;
+    public static bool PreciseBags;
+    // Confirm the black stripe across a yellow bag. A dirt/tunnel boundary can
+    // have the same total area in black and yellow, but lacks this pattern.
+    bool BagStripe(int k){
+        for(int row=-1;row<=3;row++){
+            int run=0;
+            for(int i=-6;i<=6;i++){
+                int cell=k+row*320+i;
+                if(map[cell]==0)run++;else run=0;
+                if(run>=7){
+                    int yellow=0;
+                    for(int j=cell-6;j<=cell;j++){
+                        if(map[j-320]==3)yellow++;
+                        if(map[j+320]==3)yellow++;
+                    }
+                    if(yellow>=5)return true;
+                }
+            }
+        }
+        return false;
+    }
+    public static bool RecordDecisions;
     string folder;
     void Tick(int count){
         if(view==null){Core.Tick(count);Core.Copy(pixels);return;}
@@ -58,7 +80,7 @@ public partial class Digger {
                 }
             }
             gems[id]=bands>=3;
-            bags[id]=yellow>=64 && black>=28 && green<=12;
+            bags[id]=yellow>=64 && black>=28 && green<=12 && (!PreciseBags || BagStripe(k));
             gold[id]=yellow>=45 && yellow<64 && black>=73 && green<=3;
             tunnel[id]=black>=65 || gold[id];
             if(gems[id])remaining++;
@@ -103,6 +125,7 @@ public partial class Digger {
             int neighbors=0;
             for(int j=0;j<150;j++)if(gems[j] && Dist(i,j)==1)neighbors++;
             int score=-100*Dist(i,here)+w[0]*neighbors-w[1]*Danger(i)+(i==goal?w[2]:0);
+            if(memory!=null)score-=memory.failed[i]*w[7];
             if(score>best){best=score;chosen=i;}
         }
         return chosen;
@@ -155,31 +178,41 @@ public partial class Digger {
         return value;
     }
     int Play(int frames,int[] weights,int trial){
+        escapeUntil=0;escapeDir=moving=-1;seenAt=-100;
+        memory=layered && weights.Length==8?new RouteMemory():null;
         plan=new Plan();ignoreBag=-1;retryAfter=0;
         w=weights;goal=-1;heading=0;missing=dead=blocked=0;
         int min=150,first=-1,shots=0,fireWait=0,decisions=0,prev=150,older=150;
         int confirmed=-1,lastReading=-1;
         x=y=-1;
         string label=trial<0?"play":"trial-"+trial;
+        using(var record=RecordDecisions?new System.IO.Compression.GZipStream(File.Create(Path.Combine(folder,label+".frames.gz")),System.IO.Compression.CompressionLevel.Fastest):null)
         using(TextWriter log=view==null?(TextWriter)new StreamWriter(Path.Combine(folder,label+".csv")):TextWriter.Null){
-            log.WriteLine("frame,x,y,gems,enemies,goal,direction,fire,strategy,phase,reason,bagCount,goldCount,points");
+            log.WriteLine("frame,x,y,gems,enemies,goal,direction,fire,strategy,phase,reason,bagCount,goldCount,points,respawns,penalties,avoidGoal");
             for(int t=0;!closed && (view!=null || t<frames);t+=3){
                 Read();
+                if(record!=null)record.Write(map,0,map.Length);
                 int reading=Points();
                 if(reading>=0 && reading==lastReading && reading%25==0)confirmed=Math.Max(confirmed,reading);
                 lastReading=reading;
                 bool shoot=false;
                 if(x>=0){
+                    int absent=missing;
                     missing=0;decisions++;
                     if(first<0){first=remaining;if(view==null)Core.Save(Path.Combine(folder,label+"-start.png"));}
                     int stable=Math.Max(remaining,Math.Max(prev,older));
                     older=prev;prev=remaining;
                     min=Math.Min(min,stable);
                     int here=Col(x)+Row(y)*15;
+                    if(memory!=null && memory.Observe(t,here,stable,absent)){
+                        plan=new Plan();goal=-1;fireWait=0;
+                    }
                     bool ready=fireWait<=0;
                     int axis=heading%2==0?Math.Abs(x-20-Col(x)*20):Math.Abs(y-25-Row(y)*18);
                     if(layered){
+                        if(Guard || EarlyTurns || ShaftOnly || GroupEscape)Track(t);
                         Strategy(here,t,ready);
+                        if(memory!=null && plan.aim==Aim.Emerald)memory.target=plan.target;
                         heading=Tactics(here,t,axis<=4 || blocked>=4,out shoot);
                     }else{
                         goal=Target(here);
@@ -195,7 +228,8 @@ public partial class Digger {
                     if(missing>8)Hold(0);
                 }
                 if(view==null)log.WriteLine(string.Join(",",t,x,y,remaining,enemies.Count,goal,heading,shoot?1:0,
-                    layered?plan.aim.ToString():"Direct",plan.phase,reason,Array.FindAll(bags,b=>b).Length,Array.FindAll(gold,b=>b).Length,confirmed));
+                    layered?plan.aim.ToString():"Direct",plan.phase,reason,Array.FindAll(bags,b=>b).Length,Array.FindAll(gold,b=>b).Length,confirmed,
+                    memory==null?0:memory.spawnCount,memory==null?0:memory.penalties,memory==null?-1:memory.previous));
                 if(shoot)Core.Press(Fire,true);
                 Tick(3);fireWait-=3;
                 if(shoot)Core.Press(Fire,false);
@@ -212,7 +246,8 @@ public partial class Digger {
         if(!string.IsNullOrEmpty(model))bot.LoadModel(model);
         if(!File.Exists(policy))throw new FileNotFoundException("Missing Digger policy",policy);
         int[] best=Array.ConvertAll(File.ReadAllText(policy).Trim().Split(','),int.Parse);
-        if(best.Length!=7)throw new InvalidDataException("Expected seven policy parameters");
+        if(best.Length!=7 && !(layered && best.Length==8 && best[7]>=0 && best[7]<=2000))
+            throw new InvalidDataException("Expected seven policy parameters and optional route penalty");
 
         Core.Start(root,"DIGGER.COM",800);
         try{

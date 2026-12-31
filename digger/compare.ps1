@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Folder,[string]$Candidate,[string]$Baseline,
+param([switch]$ShaftCandidate,[switch]$GroupCandidate,[switch]$TurnCandidate,[switch]$BagCandidate,[switch]$GuardCandidate,[switch]$Review,[Parameter(Mandatory)][string]$Folder,[string]$Candidate,[string]$Baseline,
     [ValidateRange(500,100000)][int]$Frames=4500,[string]$Starts='0,7,19,33,48,64',[switch]$SkipNeural)
 $ErrorActionPreference='Stop'
 if(!$Baseline){$Baseline="$PSScriptRoot\results\baseline.plan"}
@@ -21,7 +21,13 @@ for($i=0;$i -lt $delays.Count;$i++){
         $name=$names[($i+$order)%$names.Count]
         $dir="$root\$i-$name"
         $options=@('-Folder',$dir,'-Policy',"$root\$name.plan",'-Frames',"$Frames",'-Delay',"$($delays[$i])")
-        if($name -eq 'neural'){$options+='-Neural'}
+        if($ShaftCandidate -and $name -eq "candidate"){$options+="-ShaftOnly"}
+        if($GroupCandidate -and $name -eq "candidate"){$options+="-GroupEscape"}
+        if($TurnCandidate -and $name -eq "candidate"){$options+="-EarlyTurns"}
+        if($BagCandidate -and $name -eq "candidate"){$options+="-PreciseBags"}
+        if($Review){$options+="-Review"}
+        if($GuardCandidate -and $name -eq "candidate"){$options+="-Guard"}
+        if($name -eq "neural"){$options+='-Neural'}
         $output=& powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\run.ps1" @options
         if($LASTEXITCODE){throw "Failed $dir $output"}
         $data=@(Import-Csv "$dir\play.csv")

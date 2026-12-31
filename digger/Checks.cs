@@ -41,6 +41,37 @@ public partial class Digger {
     }
     public static void Checks(string root){
         CheckScore();
+        var mem=new RouteMemory();
+        mem.Observe(0,142,5,0);
+        mem.Observe(180,127,5,0);
+        mem.target=42;
+        Check(!mem.Observe(540,112,5,12) && mem.penalties==0,"disappearance away from start");
+        Check(!mem.Observe(570,142,5,2) && mem.penalties==0,"return without disappearance");
+        Check(mem.Observe(600,142,5,45) && mem.failed[42]>0 && mem.avoid[127]>0,"failed route");
+        var agent=new Digger{memory=mem,w=new[]{60,4,178,8,24,80,244,360}};
+        agent.gems[42]=agent.gems[17]=true;
+        Check(agent.Target(142)==17,"choose other target");
+        agent.gems[17]=false;
+        Check(agent.Target(142)==42,"keep the last reachable gem");
+        mem.Observe(690,127,4,0);
+        Check(mem.failed[42]==0 && mem.avoid[127]==0,"clear penalties on progress");
+        mem.target=17;
+        Check(mem.Observe(810,142,4,45) && mem.failed[17]==0,"no penalty after progress");
+        Console.WriteLine("Route memory passed");
+        var turn=new Digger{x=87,y=25,goal=18,moving=2};
+        turn.gems[18]=true;
+        Check(turn.EnterGem(3)==3,"hold down before crossing x=80");
+        turn.x=79;Check(turn.EnterGem(3)==-1,"do not turn too late");
+        turn.x=87;turn.enemies.Add(25*320+100);
+        Check(turn.EnterGem(3)==-1,"avoid turning into a threat");
+        var escape=new Digger{x=107,y=43,moving=2,heading=3};
+        escape.bags[4]=true;
+        Check(escape.LeaveShaft(19,138)==2,"escape to left before descending");
+        escape.bags[4]=false;escape.x=97;
+        Check(escape.LeaveShaft(19,144)==2,"leave falling column");
+        escape.x=82;
+        Check(escape.LeaveShaft(18,156)==-1,"release after leaving shaft");
+        Console.WriteLine("Early turn and falling bag cases passed");
         string model=Path.Combine(root,"results","scenes.net");
         char[] board=Parse(Path.Combine(root,"trap.txt"));
         bool fire;

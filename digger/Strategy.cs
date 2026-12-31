@@ -15,6 +15,86 @@ public partial class Digger {
     bool layered;
     int ignoreBag=-1,retryAfter;
     readonly bool[] tunnel=new bool[150],gold=new bool[150];
+    // Track failed approaches only after a long disappearance and a return to the start.
+    // A missing sprite alone is not proof of a death.
+    sealed class RouteMemory {
+        public readonly int[] path=new int[150],failed=new int[150],avoid=new int[150];
+        public int target=-1,previous=-1,penalties,spawnCount;
+        int last=-1,lowest=151,lastChange,launch,initial=151;
+        bool left;
+        public bool Observe(int now,int here,int stable,int absent){
+            bool respawn=absent>=10 && here==142 && left;
+            if(respawn){
+                spawnCount++;
+                if(target>=0 && stable>=lowest && now-lastChange>=480 && now-launch>=60){
+                    for(int i=0;i<150;i++){
+                        avoid[i]=Math.Min(6,avoid[i]/2+path[i]);
+                        if(failed[i]>0)failed[i]--;
+                    }
+                    failed[target]=3;
+                    previous=target;penalties++;
+                }
+                left=false;launch=now;last=-1;target=-1;
+                Array.Clear(path,0,path.Length);
+            }
+            if(here!=142)left=true;
+            if(stable>0 && stable<150){
+                if(stable<lowest || stable>initial+6 || stable>=lowest+10){
+                    initial=lowest=stable;
+                    lastChange=now;previous=-1;target=-1;
+                    Array.Clear(avoid,0,avoid.Length);Array.Clear(failed,0,failed.Length);
+                    Array.Clear(path,0,path.Length);
+                }
+            }
+            if(last!=here){path[here]=Math.Min(3,path[here]+1);last=here;}
+            return respawn;
+        }
+    }
+    RouteMemory memory;
+    public static bool Guard,EarlyTurns,ShaftOnly,GroupEscape;
+    int EnterGem(int here){
+        if(moving<0 || !gems[goal] || Crowd(here,2)>0)return -1;
+        int a=20+20*(goal%15)-x,b=25+18*(goal/15)-y;
+        int ahead=a*dx[moving]+b*dy[moving];
+        int cross=Math.Abs(a*dy[moving]-b*dx[moving]);
+        // Hold the turn before the next junction, not after passing it.
+        if(ahead<1 || ahead>14 || cross<12 || cross>25)return -1;
+        int dir=moving%2==0?(b>0?3:1):(a>0?0:2);
+        int turn=Next(goal,(dir+2)%4);
+        if(turn<0 || bags[turn] || (turn>=15 && bags[turn-15]) || Danger(turn)>15)return -1;
+        return dir;
+    }
+    int seenX,seenY,seenAt,moving=-1,escapeDir=-1,escapeCol,escapeUntil;
+    void Track(int now){
+        if(now==0 || now-seenAt>9)moving=-1;
+        else{
+            int a=x-seenX,b=y-seenY;
+            if(Math.Abs(a)>Math.Abs(b) && Math.Abs(a)>=3)moving=a>0?0:2;
+            if(Math.Abs(b)>Math.Abs(a) && Math.Abs(b)>=3)moving=b>0?3:1;
+        }
+        seenAt=now;seenX=x;seenY=y;
+    }
+    int Crowd(int cell,int radius){
+        int count=0;
+        foreach(int e in enemies)if(Dist(cell,EnemyCell(e))<=radius)count++;
+        return count;
+    }
+    // A turn is only accepted at a grid crossing. Keep the sideways command
+    // through the next crossing, even if the falling bag is now between cells.
+    int LeaveShaft(int here,int now){
+        if(now<escapeUntil && escapeDir>=0 && Math.Abs(x-escapeCol)<17)return escapeDir;
+        escapeDir=-1;
+        if(here<15 || !bags[here-15] || Math.Abs(x-20-20*(here%15))>8)return -1;
+        int best=int.MinValue;
+        for(int d=0;d<=2;d+=2){
+            int n=Next(here,d);
+            if(n<0 || bags[n])continue;
+            int s=(moving==d?60:0)+(heading==d?30:0)+(tunnel[n]?10:0)
+                -(bags[n-15]?55:0)-Danger(n)*3+(gems[n]?15:0);
+            if(s>best){best=s;escapeDir=d;}
+        }
+        escapeUntil=now+21;escapeCol=20+20*(here%15);return escapeDir;
+    }
     int EnemyCell(int e){return Col(e%320)+Row(e/320)*15;}
     int Nearest(int here){
         int near=-1;
@@ -74,9 +154,24 @@ public partial class Digger {
         reason="keep";
         int enemy=Nearest(here);
         int distance=enemy<0?100:Dist(here,enemy);
+        if(Guard || ShaftOnly){
+            int side=LeaveShaft(here,now);
+            if(side>=0){
+                Select(Aim.Escape,Next(here,side),now,"falling_bag",21);return;
+            }
+        }
+        if(Guard || GroupEscape){
+            bool shot=ready && enemy>=0 && ClearShot(here,enemy) && moving==heading && CanShoot();
+            if(distance<=3 && Crowd(here,4)>=2 && (Guard || !shot)){
+                if(plan.aim!=Aim.Escape || now>=plan.until || here==plan.target || Danger(plan.target)>16)
+                    Select(Aim.Escape,SafeCell(here),now,"crowd",36);
+                return;
+            }
+        }
         bool drop=plan.aim==Aim.Trap || plan.aim==Aim.Mine;
         if(drop && now<plan.until && (plan.phase==Phase.Clear || here==plan.via))return;
-        if(ready && enemy>=0 && distance<=4 && ClearShot(here,enemy)){
+        if(ready && enemy>=0 && distance<=4 && ClearShot(here,enemy) &&
+           (!Guard || distance>=3 || (moving==heading && CanShoot()))){
             if(plan.aim!=Aim.Shoot || plan.target!=enemy || now>=plan.until)
                 Select(Aim.Shoot,enemy,now,"clear_shot",15);
             return;
@@ -117,7 +212,7 @@ public partial class Digger {
             for(int d=0;d<4;d++){
                 int b=Next(a,d);
                 if(b<0 || bags[b] || done[b])continue;
-                int v=cost[a]+20+Danger(b)*w[3]/4+(b>=15 && bags[b-15]?w[6]:0)
+                int v=cost[a]+20+(memory==null?0:memory.avoid[b]*w[7]/10)+Danger(b)*w[3]/4+(b>=15 && bags[b-15]?w[6]:0)
                     +(gems[b]?0:3)+(a==here && d!=heading?w[4]/8:0)+(blocked>=5 && a==here && d==heading?140:0);
                 if(v<cost[b]){cost[b]=v;first[b]=a==here?d:first[a];}
             }
@@ -126,9 +221,10 @@ public partial class Digger {
     }
     int Tactics(int here,int now,bool aligned,out bool fire){
         fire=false;goal=plan.target;
+        if((Guard || ShaftOnly) && reason=="falling_bag")return escapeDir;
         if(plan.aim==Aim.Shoot){
             int dir=goal/15==here/15?(goal>here?0:2):(goal>here?3:1);
-            if(dir==heading && CanShoot() && ClearShot(here,goal)){
+            if(dir==heading && (!Guard || moving==dir) && CanShoot() && ClearShot(here,goal)){
                 fire=true;plan.phase=Phase.Trigger;return dir;
             }
             return aligned || dir%2==heading%2?dir:heading;
@@ -145,7 +241,18 @@ public partial class Digger {
             }
             if(plan.phase!=Phase.Recover)return dir;
         }
+        if(EarlyTurns && plan.aim==Aim.Emerald){
+            int dir=EnterGem(here);
+            if(dir>=0){reason="early_turn";return dir;}
+        }
         if(!aligned && blocked<4)return heading;
+        if(Guard && plan.aim==Aim.Emerald && here==goal && gems[goal]){
+            int ax=20+goal%15*20-x,ay=25+goal/15*18-y;
+            if(Math.Max(Math.Abs(ax),Math.Abs(ay))>=5){
+                reason="finish_gem";
+                return Math.Abs(ax)>Math.Abs(ay)?(ax>0?0:2):(ay>0?3:1);
+            }
+        }
         if(brain!=null && plan.aim==Aim.Emerald && blocked<4)return Predict(here);
         return PathStep(here,goal);
     }
