@@ -14,7 +14,21 @@ public sealed class Tracker {
 
     public int Bricks=-1,Reserves=-1,ItemX,ItemY,Balls;
     public string Item="";
-    int candidate=-1,stable,lifeCandidate=-1,lifeStable;
+    int lifeCandidate=-1,lifeStable;
+    public int Round,Removed;
+    readonly bool[] cells=new bool[165],occupied=new bool[165];
+    readonly int[] missing=new int[165];
+    int glyph,pending;
+    // Compare the panel glyphs so transitions do not depend on a particular digit.
+    int Panel(){
+        int hash=17,lit=0;
+        for(int y=322;y<=348;y+=2) for(int x=502;x<538;x+=2) {
+            int v=Lit(y*640+x)?1:0;
+            unchecked {hash=hash*31+v;}
+            lit+=v;
+        }
+        return lit>=24?hash:0;
+    }
     public bool Active,ExitOpen,NextRound;
     long gateSeen=-5000;
     int changed;
@@ -42,28 +56,48 @@ public sealed class Tracker {
     void ReadBoard(long ms){
         if(Lit(360*640+432)&&Lit(368*640+432)&&Lit(380*640+432)&&Lit(352*640+444)) gateSeen=ms;
         ExitOpen=ms-gateSeen<650;
-        bool one=Lit(332*640+520) && !Lit(332*640+514) && !Lit(340*640+514) && Lit(344*640+514);
-        changed=Active && !one && Lit(324*640+520) && Lit(346*640+520) && Lit(326*640+514)?changed+1:0;
-        NextRound=changed>=4;
-        int count=0; Array.Clear(columns,0,11);
-        for(int y=66;y<=146;y+=16)
-            for(int x=82;x<=402;x+=32){
-                int filled=0;
-                for(int j=0;j<14;j+=4)
-                    for(int i=0;i<30;i+=4)
-                        if(Lit((y+j)*640+x+i)) filled++;
-                if(filled>=28) {count++; columns[(x-82)/32]++;}
-            }
+        NextRound=false;
+        int panel=Panel(),count=0;
+        Array.Clear(columns,0,11);
+        for(int cell=0;cell<cells.Length;cell++){
+            int y=18+16*(cell/11),x=82+32*(cell%11);
+            int filled=0;
+            // Sample both phases of the checkerboard on dark bricks.
+            for(int j=0;j<14;j+=2)
+                for(int i=0;i<30;i+=4)
+                    if(Lit((y+j)*640+x+i)) filled++;
+            cells[cell]=filled>=22;
+            if(cells[cell]){count++;columns[cell%11]++;}
+        }
         int lives=0;
         for(int i=0;i<4;i++){
             int pos=(212+32*(i/2))*640+464+64*(i%2);
             if(White(pos+4)&&White(pos+24)&&White(pos+40)) lives++;
         }
-        if(!Active && count==66 && lives==4) {Active=true;Bricks=66;Reserves=4;}
-        if(!Active) return;
-        stable=count==candidate?stable+1:1;
-        candidate=count;
-        if(stable>=2 && count<Bricks && Bricks-count<=4) Bricks=count;
+        bool first=!Active && count==66 && lives==4 && panel!=0;
+        if(!Active && !first) return;
+        if(panel==0){changed=0;return;}
+        if(first || panel!=glyph){
+            changed=panel==pending?changed+1:1;
+            pending=panel;
+            if(!first && (changed<4 || count==0 || Paddle<0)) return;
+            NextRound=!first; Active=true; Round++;
+            glyph=panel; changed=0;
+            Array.Copy(cells,occupied,cells.Length);
+            Array.Clear(missing,0,missing.Length);
+            Bricks=count;Reserves=lives;lifeStable=0;
+            gateSeen=-5000;ExitOpen=false;stuckSince=-1;
+            last=-1000;prevX=prevY=0;
+            return;
+        }
+        changed=0;
+        for(int i=0;i<cells.Length;i++){
+            if(!occupied[i]) continue;
+            missing[i]=cells[i]?0:missing[i]+1;
+            if(missing[i]>=3){
+                occupied[i]=false;Bricks--;Removed++;
+            }
+        }
         lifeStable=lives==lifeCandidate?lifeStable+1:1;
         lifeCandidate=lives;
         if(lifeStable>=3 && Math.Abs(lives-Reserves)==1) Reserves=lives;
@@ -139,7 +173,7 @@ public sealed class Tracker {
         var data=b.LockBits(new Rectangle(0,0,640,400),ImageLockMode.ReadOnly,PixelFormat.Format32bppArgb);
         try { Marshal.Copy(data.Scan0,pixels,0,pixels.Length); }
         finally { b.UnlockBits(data); }
-        ReadBoard(ms); FindItem(); Balls=0; Detect(); AimShot(ms);
+        Balls=0; Detect(); ReadBoard(ms); FindItem(); AimShot(ms);
         Direction=0;
         if(ms-last>180) { VX=VY=0; falling=false; peak=0; }
         if(X<0) {Target=-1;return;}

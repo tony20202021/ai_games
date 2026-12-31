@@ -7,6 +7,7 @@ try {
         "Episode $i / $Episodes"
         & "$PSScriptRoot\bot.cmd" -NewGame -Learn -Items -Seconds $Seconds
         if ($LASTEXITCODE -ne 0) {throw "Training failed in episode $i"}
+        & "$PSScriptRoot\report.ps1" | Export-Csv "$folder\$i-rounds.csv" -NoTypeInformation -Encoding UTF8
         foreach ($file in 'rl.bin','tracking.csv','frame.png') {
             Copy-Item -LiteralPath "$PSScriptRoot\$file" -Destination "$folder\$i-$file"
         }

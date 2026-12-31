@@ -28,13 +28,13 @@ $tracker=New-Object Tracker
 $held=0
 $fireDown=$false
 $fireDue=0
-$previousBricks=66
+$previousRemoved=0
 $previousLives=4
 $losses=0
 $total=0
 $log=[IO.StreamWriter]::new("$PSScriptRoot\tracking.csv")
 try {
-    $log.WriteLine('ms,x,y,vx,vy,paddle,target,arrow,hits,bricks,reserves,reward,item,itemX,itemY,balls,exit,fire,assist,width,laser,attached,aim')
+    $log.WriteLine('ms,x,y,vx,vy,paddle,target,arrow,hits,bricks,reserves,reward,item,itemX,itemY,balls,exit,fire,assist,width,laser,attached,aim,round,removed')
     if ($NewGame) {
         for ($attempt=0;$attempt -lt 15 -and !$tracker.Active;$attempt++) {
             Send-GameKey space
@@ -53,19 +53,15 @@ try {
         if ($tracker.Active) {
             $lost=[Math]::Max(0,($previousLives-$tracker.Reserves))
             $losses+=$lost
-            $reward=($previousBricks-$tracker.Bricks)-5*$lost
+            $reward=($tracker.Removed-$previousRemoved)-5*$lost
+            if ($tracker.NextRound) {
+                $reward+=10
+                "Round $($tracker.Round) at $ms ms, $($tracker.Bricks) bricks"
+            }
             $previousLives=$tracker.Reserves
-            $previousBricks=$tracker.Bricks
+            $previousRemoved=$tracker.Removed
             $total+=$reward
             if ($Learn) {$net.Reward($reward)}
-            if ($tracker.Reserves -eq 0 -or $tracker.Bricks -eq 0) {break}
-        }
-        if ($tracker.NextRound) {
-            $total+=10
-            if ($Learn) {$net.Reward(10)}
-            "Round changed"
-            Start-Sleep -Milliseconds 350
-            break
         }
         $next=if ($Observe) {0} elseif ($Learn) {$net.Sample($tracker.X,$tracker.Y,$tracker.VX,$tracker.VY,$tracker.Paddle,$ms)} elseif ($Neural) {$net.Choose($tracker.X,$tracker.Y,$tracker.VX,$tracker.VY,$tracker.Paddle)} else {$tracker.Direction}
         $original=$next
@@ -85,7 +81,8 @@ try {
             $held=$next
             Set-Arrow $held $true
         }
-        $log.WriteLine((@($ms,$tracker.X,$tracker.Y,[int]$tracker.VX,[int]$tracker.VY,$tracker.Paddle,$tracker.Target,$held,$tracker.Hits,$tracker.Bricks,$tracker.Reserves,$reward,$tracker.Item,$tracker.ItemX,$tracker.ItemY,$tracker.Balls,[int]$tracker.ExitOpen,[int]$fireDown,[int]($next -ne $original),$tracker.Width,[int]$tracker.Laser,[int]$tracker.Attached,$tracker.Aim) -join ','))
+        $log.WriteLine((@($ms,$tracker.X,$tracker.Y,[int]$tracker.VX,[int]$tracker.VY,$tracker.Paddle,$tracker.Target,$held,$tracker.Hits,$tracker.Bricks,$tracker.Reserves,$reward,$tracker.Item,$tracker.ItemX,$tracker.ItemY,$tracker.Balls,[int]$tracker.ExitOpen,[int]$fireDown,[int]($next -ne $original),$tracker.Width,[int]$tracker.Laser,[int]$tracker.Attached,$tracker.Aim,$tracker.Round,$tracker.Removed) -join ','))
+        if ($tracker.Active -and $tracker.Reserves -eq 0) {break}
         Start-Sleep -Milliseconds 8
     }
 } finally {
@@ -96,6 +93,6 @@ if ($Learn) {
     if (!$tracker.Active) {throw 'Board not detected'}
     "Decisions trained: $($net.Learn($rlPath))"
 }
-"Bricks removed: $(66-$previousBricks), lives lost: $losses, reward: $total"
+"Round: $($tracker.Round), bricks removed: $previousRemoved, lives lost: $losses, reward: $total"
 "Estimated returns: $($tracker.Hits)"
 Save-GameFrame
