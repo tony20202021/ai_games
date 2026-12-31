@@ -1,7 +1,10 @@
-param([switch]$Alternative,[Parameter(Mandatory)][string]$Data,[Parameter(Mandatory)][ValidateRange(0,119)][int]$Target,[Parameter(Mandatory)][string]$Folder)
+param([switch]$Alternative,[Parameter(Mandatory)][string[]]$Data,[Parameter(Mandatory)][ValidateRange(0,119)][int]$Target,[Parameter(Mandatory)][string]$Folder)
 $ErrorActionPreference='Stop'
 $root=(New-Item $Folder -ItemType Directory).FullName
-$samples=@(Import-Csv $Data)
+$samples=@(Import-Csv -LiteralPath $Data)
+foreach($sample in $samples){
+    if($null -eq $sample.sweep){$sample|Add-Member -NotePropertyName sweep -NotePropertyValue '0'}
+}
 $games=@($samples|Group-Object series)
 $rank=foreach($g in $samples|Group-Object column,bend,shotY,sweep){
     $rows=@($g.Group)

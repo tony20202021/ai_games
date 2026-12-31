@@ -2,6 +2,7 @@
 param(
     [ValidateRange(0,119)][int]$SearchTarget,
     [switch]$SweepSearch,
+    [switch]$AvoidRepeat,
     [switch]$FinishCluster,
     [switch]$WideSearch,
     [switch]$FinishFew,
@@ -81,6 +82,7 @@ if($ShotTest -and $BendTest){throw 'Choose one route experiment'}
 if($ShotTest){$LaneTest=$true;[Digger]::ShotTest=$true}
 if($BendTest){$LaneTest=$true;[Digger]::BendTest=$true}
 if($LaneTest -and (!$LoadBoard -or $Cases -or $Direct -or $SaveEndings -or $SaveBoards)){throw 'Lane test needs a single ending checkpoint'}
+[Digger]::AvoidRepeat=[bool]$AvoidRepeat
 [Digger]::FinishCluster=[bool]$FinishCluster
 if(($FinishFew -or $FinishCluster) -and !$RouteFile){throw 'Endgame selection requires a route file'}
 [Digger]::FinishFew=[bool]$FinishFew

@@ -85,6 +85,8 @@ public partial class Digger {
     }
     static int FinishLimit {get{return FinishCluster?5:FinishFew?2:1;}}
     readonly int[] routeAttempts=new int[150];
+    public static bool AvoidRepeat;
+    int routeGems;
     void ArmFinish(int now){
         routeStarted=-1000;
         if(remaining>FinishLimit)Array.Clear(routeAttempts,0,routeAttempts.Length);
@@ -99,6 +101,13 @@ public partial class Digger {
         if(target<0)return;
         var choices=finishRoutes[target];
         int[] route=choices[Math.Min(routeAttempts[target],choices.Count-1)];
+        // A later bend cannot rescue a collision before the first crossing.
+        if(AvoidRepeat && routeAttempts[target]>0 && FinishTarget==target && leg<2 &&
+           remaining==routeGems && sweep==(route.Length==5)){
+            routeAttempts[target]=2;
+            return;
+        }
+        routeGems=remaining;
         routeAttempts[target]++;
         sweep=route.Length==5;
         FinishTarget=target;routeColumn=route[1];exitY=25+18*route[2];openingShot=route[3];

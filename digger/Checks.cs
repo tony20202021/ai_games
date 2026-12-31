@@ -203,6 +203,16 @@ public partial class Digger {
         retry.ArmFinish(0);Check(retry.routeColumn==13,"first approach");
         retry.ArmFinish(300);Check(retry.routeColumn==12,"try another approach");
         retry.ArmFinish(600);Check(retry.routeStarted<0,"return to ordinary control");
+        AvoidRepeat=true;
+        var earlyFail=new Digger{x=160,y=187,remaining=1};
+        earlyFail.gems[28]=true;
+        earlyFail.ArmFinish(0);earlyFail.leg=1;earlyFail.ArmFinish(300);
+        Check(earlyFail.routeStarted<0,"skip repeated entry after early death");
+        var lateFail=new Digger{x=160,y=187,remaining=1};
+        lateFail.gems[28]=true;
+        lateFail.ArmFinish(0);lateFail.leg=2;lateFail.ArmFinish(300);
+        Check(lateFail.routeStarted==300,"allow changed approach after bend");
+        AvoidRepeat=false;
         LoadRoutes(Path.Combine(root,"results","sweep27.route"));
         retry.gems[28]=false;retry.gems[27]=true;
         retry.ArmFinish(900);Check(retry.FinishRoute(true,out fire)==1,"start in center");
