@@ -1,4 +1,4 @@
-param([ValidateRange(1,3600)][int]$Seconds=30,[switch]$NewGame,[switch]$Observe,[switch]$Neural,[switch]$Learn,[switch]$RL,[switch]$Items,[string]$ModelPath="$PSScriptRoot\rl.bin",
+param([switch]$WatchMode,[ValidateRange(0,3600)][int]$Seconds=30,[switch]$NewGame,[switch]$Observe,[switch]$Neural,[switch]$Learn,[switch]$RL,[switch]$Items,[string]$ModelPath="$PSScriptRoot\rl.bin",
     [switch]$Strategy,[switch]$TrainStrategy,[int]$Seed=0,
     [string]$ShotWeights="$PSScriptRoot\strategy\shots.bin")
 $ErrorActionPreference='Stop'
@@ -35,6 +35,7 @@ function Set-Arrow([int]$direction,[bool]$down) {
     if (![ArcWindow]::PostMessage($hw,$msg,$vk,$lp)) {throw 'Arrow message failed'}
 }
 $tracker=New-Object Tracker
+$tracker.Resume=$WatchMode -and !$NewGame
 $held=0
 $fireDown=$false
 $fireDue=0
@@ -55,10 +56,24 @@ try {
         if (!$tracker.Active) {Save-GameFrame; throw 'Could not start round 1'}
     }
     $timer=[Diagnostics.Stopwatch]::StartNew()
-    while ($timer.Elapsed.TotalSeconds -lt $Seconds) {
+    $nextStart=0
+    while ($Seconds -eq 0 -or $timer.Elapsed.TotalSeconds -lt $Seconds) {
+        if ($proc.HasExited) {return}
         $bitmap=Get-GameFrame
         $ms=$timer.ElapsedMilliseconds
         try {$tracker.Update($bitmap,$ms)} finally {$bitmap.Dispose()}
+        if ($WatchMode -and $tracker.Title -and $ms -ge $nextStart) {
+            Set-Arrow $held $false
+            $held=0
+            if ($fireDown) {[void][ArcWindow]::PostMessage($hw,257,32,0xc0390001);$fireDown=$false}
+            $tracker=New-Object Tracker
+            $previousRemoved=0
+            $previousLives=4
+            if ($Strategy) {$shot=[ShotPolicy]::new($ShotWeights,$false,$Seed)}
+            Send-GameKey space
+            $nextStart=$ms+1500
+            continue
+        }
         $reward=0
         if ($tracker.Active) {
             $lost=[Math]::Max(0,($previousLives-$tracker.Reserves))
@@ -97,7 +112,7 @@ try {
             Set-Arrow $held $true
         }
         $log.WriteLine((@($ms,$tracker.X,$tracker.Y,[int]$tracker.VX,[int]$tracker.VY,$tracker.Paddle,$tracker.Target,$held,$tracker.Hits,$tracker.Bricks,$tracker.Reserves,$reward,$tracker.Item,$tracker.ItemX,$tracker.ItemY,$tracker.Balls,[int]$tracker.ExitOpen,[int]$fireDown,[int]($next -ne $original),$tracker.Width,[int]$tracker.Laser,[int]$tracker.Attached,$tracker.Aim,$tracker.Round,$tracker.Removed) -join ','))
-        if ($tracker.Active -and $tracker.Reserves -eq 0) {break}
+        if (!$WatchMode -and $tracker.Active -and $tracker.Reserves -eq 0) {break}
         Start-Sleep -Milliseconds 8
     }
 } finally {

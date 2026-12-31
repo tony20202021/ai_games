@@ -12,17 +12,17 @@ public sealed class PracticeWorld {
     public double X,Y,VX,VY,Paddle;
     public int Hits,Remaining,Removed,Deflections;
     public bool Miss;
-    public readonly bool[] Cells=new bool[165];
+    public readonly bool[] Cells=new bool[165],Walls=new bool[165];
     double velocity,time;
     readonly bool moving;
     double ObjectX {get{return 256+112*Math.Sin(1.7*time);}}
     const double ObjectY=274;
-    public string Map {get{return String.Concat(Array.ConvertAll(Cells,v=>v?"1":"0"));}}
+    public string Map {get{var chars=new char[165];for(int i=0;i<165;i++)chars[i]=Walls[i]?'2':Cells[i]?'1':'0';return new string(chars);}}
     public PracticeWorld(string map,double x,double y,double vx,double vy,double paddle,bool obstacle){
         if(map.Length!=165)throw new ArgumentException("Expected 15 rows of 11 cells");
         for(int i=0;i<165;i++){
-            if(map[i]!='0' && map[i]!='1')throw new ArgumentException("Only zero and one are allowed");
-            Cells[i]=map[i]=='1'; if(Cells[i]) Remaining++;
+            if(map[i]<'0' || map[i]>'2')throw new ArgumentException("Use 0, 1 or 2");
+            Walls[i]=map[i]=='2';Cells[i]=map[i]!='0';if(map[i]=='1')Remaining++;
         }
         double speed=Math.Sqrt(vx*vx+vy*vy);
         if(Remaining==0 || !(speed>=50 && speed<=900 && Math.Abs(vy)>0 && x>=MinX && x<=MaxX && y>=MinY && y<=347 && paddle>=104 && paddle<=408))
@@ -82,7 +82,7 @@ public sealed class PracticeWorld {
                 bool vertical=Contact(X,y)==brick;
                 if(side || !vertical){VX=-VX;x=X;}
                 if(vertical || !side){VY=-VY;y=Y;}
-                Cells[brick]=false;Remaining--;Removed++;
+                if(!Walls[brick]){Cells[brick]=false;Remaining--;Removed++;}
             }
             if(moving){
                 double a=x-ObjectX,b=y-ObjectY,d=a*a+b*b;
@@ -117,7 +117,7 @@ public sealed class PracticeWorld {
         Rect(p,Left-2,Ceiling,2,400-Ceiling,edge);
         Rect(p,Right,Ceiling,2,400-Ceiling,edge);
         for(int i=0;i<Cells.Length;i++) if(Cells[i])
-            Rect(p,82+32*(i%11),18+16*(i/11),30,14,0x228b98+(i/11)*0x050300);
+            Rect(p,82+32*(i%11),18+16*(i/11),30,14,Walls[i]?0x78859c:0x228b98+(i/11)*0x050300);
         if(moving) Rect(p,(int)ObjectX-11,263,22,22,0xc43871);
         Rect(p,(int)Paddle-24,352,48,16,0xffffff);
         int x=(int)Math.Round((X-Radius)/2)*2,y=(int)Math.Round((Y-Radius)/2)*2;

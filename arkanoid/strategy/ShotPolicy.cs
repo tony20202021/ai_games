@@ -50,11 +50,13 @@ public sealed class ShotPolicy {
         int n=0,depth=0,adjacent=0;
         for(int row=14;row>=0;row--){
             int c=(Fold(target+(347-25-16*row)*slope)-80)/32;
+            if(map[row*11+c]=='2'){if(col<0)col=-2;break;}
             if(map[row*11+c]=='1'){
                 if(col<0) col=c;
                 n++;
             }
         }
+        bool blocked=col==-2;
         if(col<0) col=(Fold(target+220*slope)-80)/32;
         for(int i=0;i<15;i++){
             int k=i*11+col;
@@ -63,7 +65,7 @@ public sealed class ShotPolicy {
             if(col<10 && map[k+1]=='1') adjacent++;
         }
         f[15]=n/10.0;f[16]=depth/10.0;f[17]=adjacent/20.0;
-        f[18]=n==0?1:0;f[19]=depth==1?1:0;
+        f[18]=blocked?-1:n==0?1:0;f[19]=depth==1?1:0;
         f[20]=col==0||col==10?1:0;f[21]=(col-5)/5.0;
         f[22]=depth==0?1:0;f[23]=Math.Abs(slope);
         return f;

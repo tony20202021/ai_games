@@ -16,12 +16,45 @@ public sealed class Tracker {
     public string Item="";
     int lifeCandidate=-1,lifeStable;
     public int Round,Removed;
+    public bool Resume,Title,HasLaserTarget;
+    public int Permanent;
+    const int RoundThreeGlyph=-1885236203;
+    static bool Fixed(int i){
+        int row=i/11, col=i%11;
+        return ((row==6 || row==14) && col>=3) || (row==10 && col<8);
+    }
+    readonly bool[] trainingWalls=new bool[165];
+    bool Wall(int i){return Practice?trainingWalls[i]:glyph==RoundThreeGlyph && Fixed(i);}
+    bool ClearShot(int x){
+        if(x<82 || x>=432 || (x-82)%32>=30)return false;
+        int col=(x-82)/32;
+        for(int i=154+col;i>=0;i-=11){
+            if(Wall(i))return false;
+            if(Active?occupied[i]:cells[i])return true;
+        }
+        return false;
+    }
+    public bool CanShoot(int paddle){return ClearShot(paddle-16)||ClearShot(paddle+16);}
+    int LaserAim(){
+        int best=int.MinValue,aim=-1;
+        for(int col=0;col<11;col++){
+            int center=97+32*col;
+            if(!ClearShot(center))continue;
+            for(int side=-1;side<=1;side+=2){
+                int pos=center+side*16;
+                if(pos<104||pos>408)continue;
+                int score=(ClearShot(center+side*32)?140:0)+columns[col]*20-Math.Abs(pos-Paddle);
+                if(score>best){best=score;aim=pos;}
+            }
+        }
+        return aim;
+    }
     readonly bool[] cells=new bool[165],occupied=new bool[165];
     readonly int[] missing=new int[165];
     public string Layout {
         get {
             char[] map=new char[occupied.Length];
-            for(int i=0;i<map.Length;i++) map[i]=occupied[i]?'1':'0';
+            for(int i=0;i<map.Length;i++) map[i]=Wall(i)?'2':occupied[i]?'1':'0';
             return new string(map);
         }
     }
@@ -58,7 +91,11 @@ public sealed class Tracker {
             if(value>best){best=value; Aim=center;}
         }
         Aim=Math.Max(104,Math.Min(406,Aim));
-        Fire=Laser || (Attached && (Math.Abs(Paddle-Aim)<=16 || ms-stuckSince>950));
+        if(Permanent>0 && Attached && glyph==RoundThreeGlyph)Aim=129;
+        int laserTarget=Laser?LaserAim():-1;
+        HasLaserTarget=laserTarget>=0;
+        if(HasLaserTarget)Aim=laserTarget;
+        Fire=(Laser && CanShoot(Paddle)) || (Attached && (Math.Abs(Paddle-Aim)<=16 || ms-stuckSince>950));
     }
     bool Lit(int i){return (pixels[i]&0xffffff)!=0;}
     void ReadBoard(long ms){
@@ -66,6 +103,12 @@ public sealed class Tracker {
         ExitOpen=ms-gateSeen<650;
         NextRound=false;
         int panel=Practice?1:Panel(),count=0;
+        Title=false;
+        if(!Practice && panel==0 && Paddle<0){
+            int logo=0;
+            for(int y=30;y<=110;y+=4)for(int x=180;x<460;x+=4)if(Lit(640*y+x))logo++;
+            Title=logo>500 && !Lit(16*640+70) && !Lit(16*640+438);
+        }
         Array.Clear(columns,0,11);
         for(int cell=0;cell<cells.Length;cell++){
             int y=18+16*(cell/11),x=82+32*(cell%11);
@@ -74,7 +117,8 @@ public sealed class Tracker {
             for(int j=0;j<14;j+=2)
                 for(int i=0;i<30;i+=4)
                     if(Lit((y+j)*640+x+i)) filled++;
-            cells[cell]=filled>=22;
+            if(Practice && !Active)trainingWalls[cell]=pixels[y*640+x]==0x78859c;
+            cells[cell]=filled>=22 && !(Practice?trainingWalls[cell]:panel==RoundThreeGlyph && Fixed(cell));
             if(cells[cell]){count++;columns[cell%11]++;}
         }
         int lives=0;
@@ -83,7 +127,7 @@ public sealed class Tracker {
             if(White(pos+4)&&White(pos+24)&&White(pos+40)) lives++;
         }
         if(Practice) lives=4;
-        bool first=!Active && (Practice? count>0 : count==66 && lives==4 && panel!=0);
+        bool first=!Active && (Practice? count>0 : panel!=0 && ((count==66 && lives==4) || (Resume && Paddle>=0 && count>0)));
         if(!Active && !first) return;
         if(panel==0){changed=0;return;}
         if(first || panel!=glyph){
@@ -91,6 +135,8 @@ public sealed class Tracker {
             pending=panel;
             if(!first && (changed<4 || count==0 || Paddle<0)) return;
             NextRound=!first; Active=true; Round++;
+            if(first && Resume) Round=panel==-1915971465?4:panel==RoundThreeGlyph?3:panel==1362455218?2:1;
+            Permanent=Practice?Array.FindAll(trainingWalls,v=>v).Length:panel==RoundThreeGlyph?24:0;
             glyph=panel; changed=0;
             Array.Copy(cells,occupied,cells.Length);
             Array.Clear(missing,0,missing.Length);
@@ -139,7 +185,11 @@ public sealed class Tracker {
             return 1;
         }
         if(Attached) return Math.Abs(Paddle-Aim)<=16?0:Math.Sign(Aim-Paddle);
-        if(Laser && VY<0 && Y>205 && Paddle>=0) return Math.Abs(Aim-Paddle)<18?0:Math.Sign(Aim-Paddle);
+        if(HasLaserTarget && Paddle>=0 && Balls==1 && !Fire){
+            double trip=(Math.Abs(Aim-Paddle)+Math.Abs(Target-Aim))/510.0+0.13;
+            if((VY<0 && Y>225 && Math.Abs(Aim-Paddle)<180) || (VY>0 && (347-Y)/VY>trip))
+                return Math.Abs(Aim-Paddle)<=8?0:Math.Sign(Aim-Paddle);
+        }
         if(Width>55 && VY>0 && Y>240 && Math.Abs(Target-Paddle)<Width/2-9) return 0;
         if(Item==""||Paddle<0||X<0||Balls>1||ItemY<240) return action;
         double drop=(344-ItemY)/145.0;

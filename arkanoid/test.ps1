@@ -67,3 +67,36 @@ if ((Select-PolicyWinner @($base,$better,$risky)).Name -ne 'better') {throw 'Bet
 $even=New-TestScore even @(14,1,6,9)
 if ($even.Median -ne 7.5) {throw 'Median'}
 'Selection checks passed'
+$t=New-Object Tracker
+$t.Resume=$true
+$t=Read-Sample Round3 $t
+if ($t.Round -ne 3 -or $t.Bricks -ne 42 -or $t.Permanent -ne 24) {throw 'Round three wall map'}
+if ($t.CanShoot(350) -or !$t.CanShoot(113)) {throw 'Blocked right or missing left opening'}
+if (($t.Layout -replace '[^2]','').Length -ne 24) {throw 'Wall labels'}
+$t=Read-Sample Round3 $t 200
+if ($t.Aim -ge 178) {throw 'Opening serve should aim left'}
+function Test-LaserLine([int]$column,[bool]$blocked) {
+    $b=[Drawing.Bitmap]::FromFile("$PSScriptRoot\tests\Laser.png")
+    $g=[Drawing.Graphics]::FromImage($b)
+    try {
+        $g.FillRectangle([Drawing.Brushes]::Black,78,14,356,200)
+        $g.FillRectangle([Drawing.Brushes]::White,(82+32*$column),82,30,14)
+        if ($blocked) {
+            $third=[Drawing.Bitmap]::FromFile("$PSScriptRoot\tests\Round3.png")
+            try {$g.DrawImage($third,[Drawing.Rectangle]::new(500,320,40,32),500,320,40,32,[Drawing.GraphicsUnit]::Pixel)}
+            finally {$third.Dispose()}
+        }
+        $t=New-Object Tracker
+        $t.Resume=$true
+        $t.Update($b,0)
+        if (!$t.Laser -or $t.Bricks -ne 1) {throw 'Laser scenario setup'}
+        if ($blocked) {
+            if ($t.Fire -or $t.HasLaserTarget) {throw 'Should not fire through walls'}
+        } elseif (!$t.HasLaserTarget -or !$t.CanShoot($t.Aim) -or $t.Fire -ne $t.CanShoot($t.Paddle)) {throw 'Incorrect gun alignment'}
+    } finally {$g.Dispose();$b.Dispose()}
+}
+0..10 | ForEach-Object {Test-LaserLine $_ $false}
+Test-LaserLine 8 $true
+'Wall and laser checks passed'
+if (!(Read-Sample Title).Title -or (Read-Sample Start).Title) {throw 'Title recognition'}
+'Title check passed'

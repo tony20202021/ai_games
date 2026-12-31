@@ -114,6 +114,7 @@ public static class Core {
     public static void Snapshot(){
         size=retro_serialize_size();
         if(size<=0 || size>256*1024*1024)throw new Exception("Invalid core state size");
+        if(state!=IntPtr.Zero)Marshal.FreeHGlobal(state);
         state=Marshal.AllocHGlobal((int)size);
         if(retro_serialize(state,size)==0)throw new Exception("Unable to save state");
     }

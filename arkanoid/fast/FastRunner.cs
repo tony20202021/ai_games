@@ -20,7 +20,73 @@ public static class FastRunner {
         }
         throw new Exception("Round not detected");
     }
-    public static void Batch(string local,string folder,string weights,string shots,string mode,int episodes,int seconds,int seed,int step){
+    // Capture a genuine round transition, with no keyboard input latched.
+    static void ReachStairs(string folder,string weights,string opener){
+        var policy=new Policy();policy.Load(weights);
+        int[] starts={34,38,11,8,2,21,5,17};
+        foreach(int start in starts){
+            Core.Restore();
+            var shot=new ShotPolicy(opener,false,1);
+            Tracker t=StartRound(start);
+            int held=0;bool fire=false;long due=0;
+            for(int frame=2;frame<Core.Fps*60;frame+=2){
+                Tick(2);
+                long ms=(long)Math.Round(frame*1000/Core.Fps);
+                Core.Copy(t.FramePixels);t.Analyze(ms);
+                if(t.Reserves<4) break;
+                if(t.NextRound && t.Bricks==66 && t.Round==2){
+                    if(held!=0)Core.Press(held<0?276:275,false);
+                    if(fire)Core.Press(32,false);
+                    Tick(3);
+                    Core.Save(Path.Combine(folder,"round2.png"));
+                    Core.Snapshot();
+                    Console.WriteLine("Captured round 2 after {0} ms, start {1}",ms,start);
+                    return;
+                }
+                int action=policy.Choose(t.X,t.Y,t.VX,t.VY,t.Paddle);
+                shot.Observe(ms,t.Round,0,t.Y,t.NextRound);
+                action=shot.Steer(ms,action,t.X,t.Y,t.VX,t.VY,t.Paddle,t.Width,t.Target,t.Layout,
+                    t.Balls==1&&!t.ExitOpen&&!t.Attached&&t.Item=="");
+                int next=t.Assist(action);
+                if(next!=held){
+                    if(held!=0)Core.Press(held<0?276:275,false);
+                    if(next!=0)Core.Press(next<0?276:275,true);
+                    held=next;
+                }
+                if(ms>=due && (fire||t.Fire)){
+                    fire=!fire;Core.Press(32,fire);due=ms+(fire?45:100);
+                }
+            }
+        }
+        throw new Exception("Could not reach round two with full reserves");
+    }
+    static Tracker StairStart(int seed){
+        Core.Restore();
+        var t=new Tracker();
+        Core.Copy(t.FramePixels);t.Analyze(0);
+        // The first presented frame after a restore can still belong to the previous game.
+        for(int i=0;i<12 && (!t.Active || t.Layout[22]!='1' || t.Layout[32]!='0');i++){
+            Core.Run();t=new Tracker();Core.Copy(t.FramePixels);t.Analyze(0);
+        }
+        if(!t.Active || t.Bricks!=66 || t.Layout[22]!='1' || t.Layout[32]!='0')
+            throw new Exception("Invalid second round snapshot");
+        t.Round=2;
+        for(int i=0;i<120;i++){
+            if(t.Y>=339)break;
+            Core.Run();Core.Copy(t.FramePixels);t.Analyze(0);
+        }
+        if(t.Y<339)throw new Exception("Missing ball on serve");
+        int arrow=seed%2==0?275:276;
+        Core.Press(arrow,true);Tick(2+(seed/2)%10);Core.Press(arrow,false);
+        Core.Press(32,true);Tick(2);Core.Press(32,false);
+        // Ignore the paddle movement before launch when estimating ball velocity.
+        t=new Tracker();
+        Core.Copy(t.FramePixels);t.Analyze(0);
+        if(!t.Active)throw new Exception("Invalid second round serve");
+        t.Round=2;
+        return t;
+    }
+    public static void Batch(string local,string folder,string weights,string shots,string mode,int episodes,int seconds,int seed,int step,string opener=null,string reference=null){
         CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
         Core.Start(local);
         try{
@@ -29,17 +95,30 @@ public static class FastRunner {
             Console.WriteLine("Emulator clock: {0:F3} Hz",Core.Fps);
             string csv=Path.Combine(folder,"scores.csv");
             File.WriteAllText(csv,"Episode,Reward,Lost,Removed,Round,Returns,Seconds,WallMs,Updates,AboveMs,Choices,Seed\n");
+            if(!String.IsNullOrEmpty(opener)){
+                ReachStairs(folder,weights,opener);
+                foreach(string model in new[]{"reference","candidate"}){
+                    string output=Path.Combine(folder,model);
+                    Directory.CreateDirectory(output);
+                    string table=Path.Combine(output,"scores.csv");
+                    File.Copy(csv,table);
+                    Console.WriteLine(model);
+                    for(int e=1;e<=episodes;e++)
+                        Play(output,weights,model=="reference"?reference:shots,"Strategy",e,seconds,seed+e-1,step,table,true);
+                }
+                return;
+            }
             for(int e=1;e<=episodes;e++){
                 if(e>1) Core.Restore();
                 Play(folder,weights,shots,mode,e,seconds,seed+e-1,step,csv);
             }
         }finally{Core.Close();}
     }
-    static void Play(string folder,string weights,string shots,string mode,int episode,int seconds,int seed,int step,string csv){
+    static void Play(string folder,string weights,string shots,string mode,int episode,int seconds,int seed,int step,string csv,bool stairs=false){
         bool learn=mode=="Learn"||mode=="FineTune", strategy=mode=="Strategy"||mode=="TrainStrategy";
         var policy=new Policy();policy.Load(weights);
         var shot=strategy?new ShotPolicy(shots,mode=="TrainStrategy",seed):null;
-        var t=StartRound(seed);
+        var t=stairs?StairStart(seed):StartRound(seed);
         double fps=Core.Fps;
         int direction=0,removed=0,lives=4,lost=0,reward=0,updates=0;
         bool pressed=false;

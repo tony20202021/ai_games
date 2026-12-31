@@ -9,7 +9,7 @@ Add-Type -Path "$PSScriptRoot\World.cs","$PSScriptRoot\Drills.cs","$root\Tracker
 $world=$null
 if ($Scenario) {
     $s=Get-Content -LiteralPath $Scenario -Raw |ConvertFrom-Json
-    if ($s.rows.Count -ne 15 -or @($s.rows|Where-Object {$_ -notmatch '^[01]{11}$'}).Count) {throw 'Expected fifteen rows of eleven cells'}
+    if ($s.rows.Count -ne 15 -or @($s.rows|Where-Object {$_ -notmatch '^[012]{11}$'}).Count) {throw 'Expected fifteen rows of eleven cells'}
     $world=[PracticeWorld]::new(($s.rows -join ''),$s.x,$s.y,$s.vx,$s.vy,$s.paddle,[bool]$s.obstacle)
     if (!$TrainStrategy) {$Episodes=1}
     if (!$ModelPath) {$ModelPath="$root\rl.bin"}
