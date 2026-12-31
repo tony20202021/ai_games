@@ -37,6 +37,7 @@ param(
     [switch]$ContinueCases,
     [switch]$HoldAdvice,
     [switch]$SafeDescent,
+    [switch]$PairFinish,
     [switch]$ChainGems,
     [switch]$TurnDelay,
     [switch]$EarlyRiskOnly,
@@ -77,6 +78,7 @@ $dir=if($Watch){Get-Item $local}else{New-Item -ItemType Directory $Folder}
 if(!$Policy){$Policy=if($Direct){"$PSScriptRoot\results\policy.txt"}else{"$PSScriptRoot\results\baseline.plan"}}
 Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Digger.cs","$PSScriptRoot\Scenes.cs","$PSScriptRoot\Strategy.cs","$PSScriptRoot\Risk.cs","$PSScriptRoot\Probe.cs","$PSScriptRoot\Review.cs","$shared\ActionValues.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
 if($Watch -and $Review){throw "Review is for headless runs"}
+[Digger]::PairFinish=[bool]$PairFinish
 [Digger]::ChainGems=[bool]$ChainGems
 if($RiskModel){
     [Digger]::MotionRisk=[Risk]::UsesMotion((Resolve-Path $RiskModel).Path)

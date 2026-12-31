@@ -81,6 +81,13 @@ public partial class Digger {
         Console.WriteLine("Route memory passed");
         Check(EarlyLayout(30) && EarlyLayout(41) && EarlyLayout(51) && EarlyLayout(65) &&
             !EarlyLayout(77) && !EarlyLayout(0) && !EarlyLayout(62),"known early layouts only");
+        var finishPair=new Digger{x=279,y=51,leg=3,routeStarted=0};
+        int oldTarget=FinishTarget;
+        FinishTarget=28;PairFinish=true;finishPair.gems[27]=true;
+        Check(finishPair.TurnToNeighbor(168) && !finishPair.TurnToNeighbor(270),"queue adjacent finish");
+        finishPair.enemies.Add(43*320+262);
+        Check(!finishPair.TurnToNeighbor(168),"enemy blocks finishing row");
+        PairFinish=false;FinishTarget=oldTarget;
         var chain=new Digger{x=188,y=187,goal=144,moving=0};
         chain.gems[144]=chain.gems[129]=true;
         Check(chain.ChainTurn(143)==1,"queue turn toward second emerald");

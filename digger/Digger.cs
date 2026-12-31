@@ -347,7 +347,10 @@ public partial class Digger {
                         if(RiskEstimate!=null && (!EarlyRiskOnly || earlyLayout))heading=Advise(here,t,heading,shoot);
                         if(SafeDescent)heading=CheckDescent(here,t,heading);
                         if(routeBoard && finishRoutes.Count>0 && (t==0 || absent>=10))ArmFinish(t);
-                        if((RouteSearch || (routeBoard && finishRoutes.Count>0)) && remaining<=FinishLimit && gems[FinishTarget]){
+                        if(routeBoard && finishRoutes.Count>0 && remaining<=FinishLimit && TurnToNeighbor(t)){
+                            heading=2;shoot=false;reason="route_5";
+                            plan.aim=Aim.Emerald;plan.phase=Phase.Travel;goal=plan.target=27;
+                        }else if((RouteSearch || (routeBoard && finishRoutes.Count>0)) && remaining<=FinishLimit && gems[FinishTarget]){
                             if(RouteSearch && absent>=10){leg=0;routeStarted=t;}
                             if(!RouteSearch && (blocked>=6 || FallCost(here)>0))routeStarted=-1000;
                             if(t-routeStarted<270 && blocked<6){

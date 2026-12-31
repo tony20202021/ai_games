@@ -153,6 +153,14 @@ public partial class Digger {
         reason="route_"+leg;
         return d;
     }
+    public static bool PairFinish;
+    bool TurnToNeighbor(int now){
+        if(!PairFinish || FinishTarget!=28 || leg<3 || now-routeStarted>=270 || blocked>=4 ||
+           !gems[27] || bags[12] || FallCost(27)>0 || x<265 || x>285 || y<40 || y>55)return false;
+        foreach(int e in enemies)
+            if(e%320<=x && e%320>=242 && Math.Abs(e/320-43)<=13)return false;
+        return true;
+    }
     int followUntil,followDir;
     public static bool EarlyCorner,AimLast,FallingPath,SafeDescent,Guard,EarlyTurns,ShaftOnly,GroupEscape;
     readonly int[] fallingUntil=new int[150];

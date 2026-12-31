@@ -27,6 +27,7 @@ param(
     [switch]$FallingPath,
     [switch]$HoldAdvice,
     [switch]$SafeCandidate,
+    [switch]$PairCandidate,
     [switch]$ChainCandidate,
     [switch]$DelayCandidate,
     [switch]$EarlyRiskOnly,
@@ -103,6 +104,7 @@ for($i=0;$i -lt $delays.Count;$i++){
         if($CrowdRisk -and (($RiskCandidate -and $name -eq "candidate") -or ($RiskBaseline -and $name -eq "rules"))){$options+="-CrowdRisk"}
         if($EarlyRiskOnly -and $name -eq "candidate"){$options+="-EarlyRiskOnly"}
         if($BagVetoCandidate -and $name -eq "candidate"){$options+="-BagVeto"}
+        if($PairCandidate -and $name -eq "candidate"){$options+="-PairFinish"}
         if($ChainCandidate -and $name -eq "candidate"){$options+="-ChainGems"}
         if($DelayCandidate -and $name -eq "candidate"){$options+="-TurnDelay"}
         if($RiskBaseline -and $name -eq "rules"){$options+=@("-RiskModel",$RiskBaseline)}
