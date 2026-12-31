@@ -265,6 +265,18 @@ public partial class Digger {
         clustered.ArmFinish(900);
         Check(!clustered.sweep,"same count with different positions");
         FinishCluster=false;
+        LoadRoutes(Path.Combine(root,"results","row26.route"));
+        FinishCluster=true;
+        var row=new Digger{x=160,y=187,remaining=4};
+        foreach(int g in new[]{25,26,41,48})row.gems[g]=true;
+        row.ArmFinish(0);
+        Check(row.exitY==133 && row.routeColumn==9,"turn lower with gem below target");
+        row.ArmFinish(400);
+        Check(row.routeColumn==10,"ordinary retry after lower turn");
+        row.routeAttempts[26]=0;row.gems[41]=false;row.gems[43]=true;
+        row.ArmFinish(800);
+        Check(row.exitY==115 && row.routeColumn==9,"no gem directly below");
+        FinishCluster=false;
         LoadRoutes(Path.Combine(root,"results","dual6.route"));
         var retry=new Digger{x=160,y=187,remaining=1};
         retry.gems[28]=true;

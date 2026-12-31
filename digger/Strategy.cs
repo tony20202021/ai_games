@@ -71,8 +71,9 @@ public partial class Digger {
     public static bool RouteSearch,FinishFew;
     static readonly Dictionary<int,List<int[]>> finishRoutes=new Dictionary<int,List<int[]>>();
     static readonly Dictionary<string,int[]> clusterRoutes=new Dictionary<string,int[]>();
+    static readonly Dictionary<int,int[]> belowRoutes=new Dictionary<int,int[]>();
     public static void LoadRoutes(string path){
-        finishRoutes.Clear();clusterRoutes.Clear();
+        finishRoutes.Clear();clusterRoutes.Clear();belowRoutes.Clear();
         foreach(string line in System.IO.File.ReadLines(path)){
             if(string.IsNullOrWhiteSpace(line))continue;
             var parts=line.Split('|');
@@ -80,6 +81,10 @@ public partial class Digger {
             if((a.Length!=4 && (a.Length!=5 || a[4]!=1)) || a[0]<0 || a[0]>=120 || a[0]%15<7 || a[1]<(a.Length==5?2:7) || a[1]>14 ||
                a[2]<a[0]/15+2 || a[2]>8 || a[3]<25 || a[3]>187)
                 throw new System.IO.InvalidDataException("Invalid route "+line);
+            if(parts.Length==2 && parts[1]=="below"){
+                belowRoutes.Add(a[0],a);
+                continue;
+            }
             if(parts.Length>1){
                 int[] cells=Array.ConvertAll(parts[1].Split('-'),int.Parse);
                 if(parts.Length!=2 || cells.Length>5 || Array.IndexOf(cells,a[0])<0)
@@ -136,6 +141,8 @@ public partial class Digger {
         if(target<0)return;
         var choices=finishRoutes[target];
         int[] route=choices[Math.Min(routeAttempts[target],choices.Count-1)];
+        int[] below;
+        if(routeAttempts[target]==0 && gems[target+15] && belowRoutes.TryGetValue(target,out below))route=below;
         if(clusterRoutes.Count>0 && routeAttempts[target]==0){
             var cells=new List<int>();
             for(int i=0;i<150;i++)if(gems[i])cells.Add(i);
