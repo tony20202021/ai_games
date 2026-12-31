@@ -224,7 +224,10 @@ public partial class Digger {
         }
         return value;
     }
-    public static bool AutoStart;
+    public static bool AutoStart,EarlyRiskOnly;
+    static bool EarlyLayout(int initial){
+        return initial==30 || initial==41 || initial==51 || initial==65;
+    }
     int CountColor(int x0,int y0,int x1,int y1,int color){
         int n=0;
         for(int j=y0;j<y1;j++)for(int i=x0;i<x1;i++)if(map[320*j+i]==color)n++;
@@ -259,6 +262,7 @@ public partial class Digger {
         int min=150,first=-1,shots=0,fireWait=0,decisions=0,prev=150,older=150;
         routeBoard=RouteRows==null;
         int confirmed=-1,lastReading=-1,board=0,previousGems=-1;
+        bool earlyLayout=false;
         var endings=new HashSet<string>();
         x=y=-1;
         string lastMenu="";int menuStart=0;
@@ -277,7 +281,7 @@ public partial class Digger {
                         if(lastMenu!=""){
                             Array.Clear(goldAge,0,goldAge.Length);Array.Clear(bagSeenUntil,0,bagSeenUntil.Length);overhead=-1;dodgeUntil=sideRetry=sideUntil=0;
                             Hold(0);goal=-1;plan=new Plan();fireWait=missing=blocked=0;
-                            routeBoard=RouteRows==null;previousGems=-1;routeStarted=-1000;escapeUntil=adviceUntil=0;heading=0;seenAt=-100;
+                            routeBoard=RouteRows==null;previousGems=-1;earlyLayout=false;routeStarted=-1000;escapeUntil=adviceUntil=0;heading=0;seenAt=-100;
                             if(memory!=null)memory=new RouteMemory();
                         }
                         if(view==null && menu!="")Core.Save(Path.Combine(folder,menu+"-"+t+".png"));
@@ -299,7 +303,11 @@ public partial class Digger {
                     int absent=missing;
                     bool boardStart=held==0 && remaining>=10 && Math.Abs(x-160)<=6 && Math.Abs(y-187)<=5 &&
                        (previousGems<0 || (absent>=10 && remaining>previousGems+8));
-                    if(boardStart){routeBoard=MatchRouteBoard();routeStarted=-1000;}
+                    if(boardStart){
+                        routeBoard=MatchRouteBoard();routeStarted=-1000;
+                        earlyLayout=EarlyLayout(remaining);
+                    }
+                    if(remaining>65)earlyLayout=false;
                     if(SaveBoards && boardStart){
                         string path=Path.Combine(folder,"board-"+(++board)+".gz");
                         Core.SavePractice(path);
@@ -336,7 +344,7 @@ public partial class Digger {
                         heading=Tactics(here,t,axis<=4 || blocked>=4,out shoot);
                         if(BreakAway)heading=TurnAway(here,t,heading,shoot);
                         beforeAdvice=heading;
-                        if(RiskEstimate!=null)heading=Advise(here,t,heading,shoot);
+                        if(RiskEstimate!=null && (!EarlyRiskOnly || earlyLayout))heading=Advise(here,t,heading,shoot);
                         if(SafeDescent)heading=CheckDescent(here,t,heading);
                         if(routeBoard && finishRoutes.Count>0 && (t==0 || absent>=10))ArmFinish(t);
                         if((RouteSearch || (routeBoard && finishRoutes.Count>0)) && remaining<=FinishLimit && gems[FinishTarget]){

@@ -79,6 +79,17 @@ public partial class Digger {
         mem.target=17;
         Check(mem.Observe(810,142,4,45) && mem.failed[17]==0,"no penalty after progress");
         Console.WriteLine("Route memory passed");
+        Check(EarlyLayout(30) && EarlyLayout(41) && EarlyLayout(51) && EarlyLayout(65) &&
+            !EarlyLayout(77) && !EarlyLayout(0) && !EarlyLayout(62),"known early layouts only");
+        var chain=new Digger{x=188,y=187,goal=144,moving=0};
+        chain.gems[144]=chain.gems[129]=true;
+        Check(chain.ChainTurn(143)==1,"queue turn toward second emerald");
+        chain.bags[114]=true;
+        Check(chain.ChainTurn(143)<0,"skip second emerald below bag");
+        chain.bags[114]=false;chain.gems[145]=true;
+        Check(chain.ChainTurn(143)<0,"prefer straight emerald chain");
+        chain.gems[145]=false;chain.enemies.Add(187*320+180);
+        Check(chain.ChainTurn(143)<0,"abandon chain near enemy");
         var turn=new Digger{x=87,y=25,goal=18,moving=2};
         turn.gems[18]=true;
         Check(turn.EnterGem(3)==3,"hold down before crossing x=80");

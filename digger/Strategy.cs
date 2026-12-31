@@ -212,6 +212,25 @@ public partial class Digger {
             if(!tunnel[p] || bags[p] || bags[p-15] || FallCost(p)>0 || Danger(p)>16)return false;
         return true;
     }
+    public static bool ChainGems;
+    int ChainTurn(int here){
+        if(moving<0 || !gems[goal] || Crowd(here,3)>0 || FallCost(goal)>0 ||
+           bags[goal] || (goal>=15 && bags[goal-15]))return -1;
+        int a=20+20*(goal%15)-x,b=25+18*(goal/15)-y;
+        int ahead=a*dx[moving]+b*dy[moving];
+        if(ahead<7 || ahead>15 || Math.Abs(a*dy[moving]-b*dx[moving])>3)return -1;
+        int straight=Next(goal,moving);
+        if(straight>=0 && gems[straight])return -1;
+        int choice=-1;
+        for(int d=(moving+1)%2;d<4;d+=2){
+            int n=Next(goal,d);
+            if(n<0 || !gems[n] || bags[n] || (n>=15 && bags[n-15]) ||
+               FallCost(n)>0 || Danger(n)>15 || Crowd(n,2)>0)continue;
+            if(choice>=0)return -1;
+            choice=d;
+        }
+        return choice;
+    }
     int EnterGem(int here){
         if(moving<0 || !gems[goal] || Crowd(here,2)>0)return -1;
         int a=20+20*(goal%15)-x,b=25+18*(goal/15)-y;
@@ -352,7 +371,7 @@ public partial class Digger {
     int adviceUntil,adviceDir=-1,adviceX,adviceY;
     int Advise(int here,int now,int direction,bool fire){
         if(fire || plan.aim==Aim.Shoot || plan.aim==Aim.Mine || plan.aim==Aim.Trap ||
-            reason=="early_turn" || reason=="falling_bag"){adviceDir=-1;return direction;}
+            reason=="early_turn" || reason=="chain_turn" || reason=="falling_bag"){adviceDir=-1;return direction;}
         if(now<adviceUntil){
             if(HoldAdvice && adviceDir>=0 && blocked<4 && Next(here,adviceDir)>=0 &&
                 Math.Abs(x-adviceX)+Math.Abs(y-adviceY)<21){
@@ -630,7 +649,9 @@ public partial class Digger {
             }
         }
         if(EarlyTurns && plan.aim==Aim.Emerald){
-            int dir=EnterGem(here);
+            int dir=ChainGems?ChainTurn(here):-1;
+            if(dir>=0){reason="chain_turn";return dir;}
+            dir=EnterGem(here);
             if(dir>=0){reason="early_turn";return dir;}
         }
         if(!aligned && blocked<4)return heading;

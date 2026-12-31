@@ -1,0 +1,4 @@
+run,target,start,closest,distance,away,back,changes,reason,gain
+4-candidate,59,993,993,19,1002,1020,1,gem_gone,50
+4-rules,38,2697,2697,18,2706,2721,1,keep,50
+5-rules,111,2397,2397,19,2406,2421,1,keep,0
