@@ -1,12 +1,22 @@
-param([ValidateRange(1,3600)][int]$Seconds=30,[switch]$NewGame,[switch]$Observe,[switch]$Neural,[switch]$Learn,[switch]$RL,[switch]$Items)
+param([ValidateRange(1,3600)][int]$Seconds=30,[switch]$NewGame,[switch]$Observe,[switch]$Neural,[switch]$Learn,[switch]$RL,[switch]$Items,[string]$ModelPath="$PSScriptRoot\rl.bin",
+    [switch]$Strategy,[switch]$TrainStrategy,[int]$Seed=0,
+    [string]$ShotWeights="$PSScriptRoot\strategy\shots.bin")
 $ErrorActionPreference='Stop'
+if ($TrainStrategy) {$Strategy=$true}
+if ($Strategy) {
+    if ($Learn -or $Observe) {throw 'Use strategy separately from low-level training and observation'}
+    Add-Type -Path "$PSScriptRoot\strategy\ShotPolicy.cs"
+    if (!$Seed) {$Seed=Get-Random -Minimum 1 -Maximum 2147483647}
+    $shot=[ShotPolicy]::new($ShotWeights,[bool]$TrainStrategy,$Seed)
+    "Shot policy seed $Seed"
+}
 if ($Learn -and (!$NewGame -or $Observe)) {throw 'Use -Learn with -NewGame and without -Observe'}
-$rlPath="$PSScriptRoot\rl.bin"
+$rlPath=[IO.Path]::GetFullPath($ModelPath)
 if ($Learn -or $RL) {$Neural=$true}
 if ($Neural) {
     Add-Type -Path "$PSScriptRoot\Policy.cs"
     $net=New-Object Policy
-        if ($RL -or ($Learn -and (Test-Path $rlPath))) {$net.Load($rlPath)}
+    if ($RL -or ($Learn -and (Test-Path $rlPath))) {$net.Load($rlPath)}
     else {$net.Load("$PSScriptRoot\policy.bin")}
 }
 Add-Type -Path "$PSScriptRoot\Tracker.cs" -ReferencedAssemblies System.Drawing
@@ -64,6 +74,11 @@ try {
             if ($Learn) {$net.Reward($reward)}
         }
         $next=if ($Observe) {0} elseif ($Learn) {$net.Sample($tracker.X,$tracker.Y,$tracker.VX,$tracker.VY,$tracker.Paddle,$ms)} elseif ($Neural) {$net.Choose($tracker.X,$tracker.Y,$tracker.VX,$tracker.VY,$tracker.Paddle)} else {$tracker.Direction}
+        if ($Strategy -and $tracker.Active) {
+            $shot.Observe($ms,$tracker.Round,$reward,$tracker.Y,$tracker.NextRound)
+            $allow=$tracker.Balls -eq 1 -and !$tracker.ExitOpen -and !$tracker.Attached -and !$tracker.Item
+            $next=$shot.Steer($ms,$next,$tracker.X,$tracker.Y,$tracker.VX,$tracker.VY,$tracker.Paddle,$tracker.Width,$tracker.Target,$tracker.Layout,$allow)
+        }
         $original=$next
         if ($Items -and !$Observe -and $tracker.Active) {
             $next=$tracker.Assist($original)
@@ -92,6 +107,10 @@ try {
 if ($Learn) {
     if (!$tracker.Active) {throw 'Board not detected'}
     "Decisions trained: $($net.Learn($rlPath))"
+}
+if ($Strategy) {
+    $shot.Finish($ShotWeights,"$PSScriptRoot\strategy\shots.csv")
+    "Shot decisions: $($shot.Decisions), time above bricks: $($shot.AboveMs) ms"
 }
 "Round: $($tracker.Round), bricks removed: $previousRemoved, lives lost: $losses, reward: $total"
 "Estimated returns: $($tracker.Hits)"

@@ -50,3 +50,20 @@ if ($t.Round -ne 2 -or $t.Bricks -ne 54 -or $t.Removed -ne ($before+12)) {throw 
 $stats=@(& "$PSScriptRoot\report.ps1" -Path "$PSScriptRoot\results\multi.csv")
 if ($stats.Count -ne 2 -or $stats[0].Removed -ne 31 -or $stats[1].Removed -ne 12 -or ($stats|Measure-Object -Property Reward -Sum).Sum -ne 43) {throw 'Multi-round report'}
 'Live recording checks passed'
+. "$PSScriptRoot\ranking.ps1"
+function New-TestScore($name,$rewards,$losses=0) {
+    $rows=foreach ($value in $rewards) {
+        [pscustomobject]@{Reward=$value;Lost=$losses;Removed=10;Round=1}
+    }
+    Measure-PolicyResults $name $rows
+}
+$base=New-TestScore baseline @(5,10,15) 1
+$lucky=New-TestScore lucky @(1,2,100)
+$risky=New-TestScore risky @(20,25,30) 2
+$better=New-TestScore better @(7,11,16)
+$tie=New-TestScore tie @(5,10,15)
+if ((Select-PolicyWinner @($base,$lucky,$risky,$tie)).Name -ne 'baseline') {throw 'Rejected policies'}
+if ((Select-PolicyWinner @($base,$better,$risky)).Name -ne 'better') {throw 'Better policy'}
+$even=New-TestScore even @(14,1,6,9)
+if ($even.Median -ne 7.5) {throw 'Median'}
+'Selection checks passed'

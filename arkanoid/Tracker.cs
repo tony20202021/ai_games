@@ -18,6 +18,13 @@ public sealed class Tracker {
     public int Round,Removed;
     readonly bool[] cells=new bool[165],occupied=new bool[165];
     readonly int[] missing=new int[165];
+    public string Layout {
+        get {
+            char[] map=new char[occupied.Length];
+            for(int i=0;i<map.Length;i++) map[i]=occupied[i]?'1':'0';
+            return new string(map);
+        }
+    }
     int glyph,pending;
     // Compare the panel glyphs so transitions do not depend on a particular digit.
     int Panel(){
