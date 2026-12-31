@@ -1,0 +1,13 @@
+trial,scene,policy,win,proximity,frames,score
+baseline,hearts,90/78/5/8/0/1,0,334,1872,334
+candidate,hearts,90/78/5/8/0/1/130/90/0,0,0,1038,0
+baseline,hearts,90/78/5/8/0/1,0,0,2604,0
+candidate,hearts,90/78/5/8/0/1/130/90/0,0,146,2052,146
+baseline,hearts,90/78/5/8/0/1,0,330,2412,330
+candidate,hearts,90/78/5/8/0/1/130/90/0,0,249,2334,249
+baseline,hearts,90/78/5/8/0/1,1,465,510,19490
+candidate,hearts,90/78/5/8/0/1/130/90/0,0,0,618,0
+baseline,hearts,90/78/5/8/0/1,0,444,1410,444
+candidate,hearts,90/78/5/8/0/1/130/90/0,1,466,1272,18728
+baseline,hearts,90/78/5/8/0/1,1,459,1620,18380
+candidate,hearts,90/78/5/8/0/1/130/90/0,0,0,1944,0

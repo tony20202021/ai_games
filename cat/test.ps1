@@ -1,9 +1,9 @@
 $ErrorActionPreference='Stop'
 $shared=Join-Path $PSScriptRoot '..\shared'
-Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Cat.cs","$PSScriptRoot\Practice.cs","$PSScriptRoot\RoomStudy.cs","$PSScriptRoot\Tank.cs","$PSScriptRoot\Motion.cs","$PSScriptRoot\Bird.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
+Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Cat.cs","$PSScriptRoot\Practice.cs","$PSScriptRoot\RoomStudy.cs","$PSScriptRoot\Tank.cs","$PSScriptRoot\Motion.cs","$PSScriptRoot\Bird.cs","$PSScriptRoot\Hearts.cs","$PSScriptRoot\Windows.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 $agent=[Cat]::new()
-$frames=@{'flight-15'='bird';'flight-45'='bird';released='bird';bird='bird';'tank\magenta'='aquarium';'tank\blue'='aquarium';street='street';climb='street';fishbowl='fishbowl';aquarium='aquarium';cheese='cheese';'first\sample-12100'='hearts';'first\other-13204'='bonus';'first\other-11960'='tally'}
+$frames=@{jump='street';fall='street';upper='street';ground='street';low='hearts';pair='hearts';shelf='shelf';'flight-15'='bird';'flight-45'='bird';released='bird';bird='bird';'tank\magenta'='aquarium';'tank\blue'='aquarium';street='street';climb='street';fishbowl='fishbowl';aquarium='aquarium';cheese='cheese';'first\sample-12100'='hearts';'first\other-13204'='bonus';'first\other-11960'='tally'}
 foreach($name in $frames.Keys){
     $bmp=[Drawing.Bitmap]::FromFile("$PSScriptRoot\results\$name.png")
     try{
@@ -26,6 +26,14 @@ foreach($name in $frames.Keys){
             if(!$ok -or [math]::Abs($agent.BirdX-$point[0]) -gt 6 -or [math]::Abs($agent.BirdY-$point[1]) -gt 6 -or [math]::Abs($agent.CatX-$point[2]) -gt 10 -or [math]::Abs($agent.CatY-$point[3]) -gt 10){throw "Lost bird or cat in $name"}
         }
         if($name -eq 'bird' -and $agent.BirdX -ge 0){throw 'Detected a bird still in the cage'}
+    }
+    if($name -eq 'low' -and $agent.LocatePair()){throw 'Mistook border for player'}
+    if($name -eq 'pair'){
+        if(!$agent.LocatePair() -or [math]::Abs($agent.CatX-170) -gt 15 -or [math]::Abs($agent.PartnerX-350) -gt 15){throw 'Pair tracking failed'}
+    }
+    if($scene -eq 'street'){
+        $where=@{street=14,374;climb=204,180;jump=218,202;fall=260,158;upper=390,70;ground=460,336}
+        if([math]::Abs($agent.CatX-$where[$name][0]) -gt 12 -or [math]::Abs($agent.CatY-$where[$name][1]) -gt 12){throw "Player location mismatch on $name"}
     }
     if($scene -ne $frames[$name]){throw "$name detected as $scene"}
 }
@@ -59,3 +67,9 @@ foreach($axis in 0,1){
 }
 $learned.Evaluate("$PSScriptRoot\results\tank\test.csv",5)
 'Motion fit and saved coefficients passed'
+[Cat]::Policies="$PSScriptRoot\results\windows"
+$agent.LoadWindows()
+if($agent.Match(146,-24) -ne 6 -or $agent.Match(-146,-24) -ne 5){throw 'Upward transfer failed'}
+if($agent.Match(100,34) -ne 8 -or $agent.Match(-100,34) -ne 7){throw 'Downward transfer failed'}
+if($agent.Match(400,170) -ne -1){throw 'Window match outside the training region'}
+'Window table and horizontal reflection passed'

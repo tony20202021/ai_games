@@ -152,6 +152,7 @@ public partial class Cat {
         return new[]{dx>0?Right:Left,Up};
     }
     int[] AimAtWindow(int fallback){
+        if(Core.Frames<jumpUntil)return directions[jumpKey];
         if(Core.Frames<descendUntil)return new int[0];
         if(windows==0 || x<0 || y>235)return new[]{fallback,Up};
         int best=int.MaxValue,dx=0,vertical=0;
@@ -159,6 +160,11 @@ public partial class Cat {
             int offset=80+160*(w%4)-x,dy=64+64*(w/4)-y;
             int distance=Math.Abs(offset)+Math.Abs(dy)+(dy>36?110:0);
             if(distance<best){best=distance;dx=offset;vertical=dy;}
+        }
+        int learned=Match(dx,vertical);
+        if(learned>=0){
+            jumpKey=learned;jumpUntil=Core.Frames+24;
+            return directions[learned];
         }
         return WindowMove(dx,vertical);
     }
@@ -199,7 +205,7 @@ public partial class Cat {
         return new[]{tx>x?Right:Left,ty>y?274:Up};
     }
     void Play(int frames,string model){
-        LoadPolicy("shelf");LoadPolicy("bird");LoadPolicy("cheese");LoadPolicy("hearts");LoadTank();
+        LoadWindows();LoadPolicy("shelf");LoadPolicy("bird");LoadPolicy("cheese");LoadPolicy("hearts");LoadTank();
         int walk=17,jump=100;
         if(File.Exists(model)){
             string[] values=File.ReadAllText(model).Trim().Split(',');
@@ -209,6 +215,7 @@ public partial class Cat {
         Step(60);Step(5,32);Step(60);
         long start=Core.Frames,phase=start;
         int[] walks={walk,17,14,17},jumps={jump,100,90,125};
+        long lastWindow=-500;
         int dir=Right;string last="";int rooms=0,stuck=0,attempt=0;
         using(var log=new StreamWriter(Path.Combine(folder,"play.csv"))){
             log.WriteLine("frame,scene,x,y,windows,keys");
@@ -222,6 +229,11 @@ public partial class Cat {
                     last=scene;
                 }
                 if(Collect){
+                    if(scene=="street" && x>=0 && y>0 && y<210 && windows!=0 && Core.Frames-lastWindow>=800 && Core.Frames>=descendUntil){
+                        Core.SavePractice(Path.Combine(folder,"window-"+(Core.Frames-start)+".gz"));
+                        Save("window-"+(Core.Frames-start));
+                        lastWindow=Core.Frames;
+                    }
                     if((scene=="street" && y>0 && y<210 && !File.Exists(Path.Combine(folder,"rope.gz"))))Core.SavePractice(Path.Combine(folder,"rope.gz"));
                     if((scene=="room" || scene=="shelf" || scene=="bird" || scene=="cheese" || scene=="hearts" || scene=="fishbowl" || scene=="aquarium") && t==(scene=="aquarium"?0:36))
                         Core.SavePractice(Path.Combine(folder,scene+"-"+(Core.Frames-start)+".gz"));
@@ -239,6 +251,7 @@ public partial class Cat {
                     }
                     if(t<walk){keys=new[]{dir};ticks=walk-t;}
                     else if(t<walk+jump){keys=new[]{Up};ticks=walk+jump-t;}
+                    else if(Core.Frames<jumpUntil)keys=directions[jumpKey];
                     else if(Core.Frames<descendUntil)keys=new int[0];
                     else if(windows!=0 && y>=0 && y<210)keys=AimAtWindow(dir);
                     else if(t<310){keys=new[]{dir,Up};ticks=12;}

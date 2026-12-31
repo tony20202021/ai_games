@@ -1,4 +1,4 @@
-param([string]$ReplayDive,[switch]$CompareRoom,[ValidateSet("cheese","hearts","bird","shelf","aquarium")][string]$LearnRoom,[ValidateRange(0,10000)][int]$Rounds=6,[int]$Seed=481,[string]$Policies,[string]$Practice,[switch]$Compact,[switch]$Collect,[switch]$Watch,[switch]$Train,[ValidateRange(1,100)][int]$Trials=5,[ValidateRange(1,1000000)][int]$Frames=2400,[string]$Folder,[string]$Model)
+param([string]$WindowBatch,[string]$ReplayDive,[switch]$CompareRoom,[ValidateSet("cheese","hearts","bird","shelf","street","aquarium")][string]$LearnRoom,[ValidateRange(0,10000)][int]$Rounds=6,[int]$Seed=481,[string]$Policies,[string]$Practice,[switch]$Compact,[switch]$Collect,[switch]$Watch,[switch]$Train,[ValidateRange(1,100)][int]$Trials=5,[ValidateRange(1,1000000)][int]$Frames=2400,[string]$Folder,[string]$Model)
 $ErrorActionPreference='Stop'
 if($Watch -and $Train){throw 'Use either -Watch or -Train'}
 $shared=Join-Path $PSScriptRoot '..\shared'
@@ -14,21 +14,32 @@ if(!(Test-Path "$game\CAT.EXE")){
 if(!$Folder){$Folder="$PSScriptRoot\runs\$(Get-Date -Format yyyyMMdd-HHmmss-fff)"}
 $dir=New-Item -ItemType Directory $Folder
 if(!$Model){$Model="$PSScriptRoot\results\opening.txt"}
-Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Cat.cs","$PSScriptRoot\Practice.cs","$PSScriptRoot\RoomStudy.cs","$PSScriptRoot\Tank.cs","$PSScriptRoot\Motion.cs","$PSScriptRoot\Bird.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
+Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Cat.cs","$PSScriptRoot\Practice.cs","$PSScriptRoot\RoomStudy.cs","$PSScriptRoot\Tank.cs","$PSScriptRoot\Motion.cs","$PSScriptRoot\Bird.cs","$PSScriptRoot\Hearts.cs","$PSScriptRoot\Windows.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
 Initialize-GameCore
 if($Collect -and ($Watch -or $Train)){throw "Collection requires headless play"}
 [Cat]::Collect=[bool]$Collect
 [Cat]::Compact=[bool]$Compact
-if($CompareRoom -and !$LearnRoom){throw 'Use -CompareRoom with -LearnRoom'}
+if($CompareRoom -and !$LearnRoom -and !$WindowBatch){throw 'Use -CompareRoom with -LearnRoom'}
 if($ReplayDive -and (!$Practice -or $LearnRoom)){throw 'Use -ReplayDive with -Practice only'}
 if($LearnRoom -and !$Practice){throw 'Use -LearnRoom with a local -Practice checkpoint'}
 if(!$Policies){$Policies="$PSScriptRoot\results\rooms"}
 [Cat]::Policies=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Policies)
+if($WindowBatch){
+    if($Train -or $Watch -or $Collect -or $Practice -or $LearnRoom){throw 'Use -WindowBatch on its own'}
+    $path=(Resolve-Path -LiteralPath $WindowBatch).Path
+    if(!$path.StartsWith("$PSScriptRoot\runs\",[StringComparison]::OrdinalIgnoreCase) -or !(Test-Path -LiteralPath $path -PathType Container)){throw 'Only local training folders under runs are supported'}
+    [Cat]::StudyWindow($local,$dir.FullName,$path,$Rounds,$Seed,[bool]$CompareRoom)
+    return
+}
 if($Practice){
     if($Train -or $Watch -or $Collect){throw 'Use practice on its own'}
     $path=(Resolve-Path -LiteralPath $Practice).Path
     if(!$path.StartsWith("$PSScriptRoot\runs\",[StringComparison]::OrdinalIgnoreCase) -or $path -notlike '*.gz'){throw 'Only local training checkpoints under runs are supported'}
     if($ReplayDive){[Cat]::ReplayDive($local,$dir.FullName,$path,(Resolve-Path -LiteralPath $ReplayDive).Path);return}
+    if($LearnRoom -eq 'street'){
+        [Cat]::StudyWindow($local,$dir.FullName,$path,$Rounds,$Seed,[bool]$CompareRoom)
+        return
+    }
     if($LearnRoom -eq 'aquarium'){
         [Cat]::TrainTank($local,$dir.FullName,$path,$Rounds,$Seed,[bool]$CompareRoom)
         return

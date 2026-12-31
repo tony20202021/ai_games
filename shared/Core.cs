@@ -152,16 +152,31 @@ public static class Core {
     }
     public static void LoadPractice(string path){
         CaptureDecision();
-        byte[] bytes=new byte[branchSize];
-        using(var file=File.OpenRead(path))
-        using(var zip=new System.IO.Compression.GZipStream(file,System.IO.Compression.CompressionMode.Decompress)){
-            int pos=0;
-            while(pos<bytes.Length){
-                int got=zip.Read(bytes,pos,bytes.Length-pos);
-                if(got==0)throw new InvalidDataException("Short practice checkpoint");
-                pos+=got;
+        // DOSBox Pure snapshots vary slightly in size between ticks.
+        byte[] bytes;
+        using(var file=File.OpenRead(path)){
+            if(file.Length<18)throw new InvalidDataException("Short practice file");
+            file.Seek(-4,SeekOrigin.End);
+            byte[] footer=new byte[4];
+            if(file.Read(footer,0,4)!=4)throw new InvalidDataException("Missing practice footer");
+            long sizeOnDisk=BitConverter.ToUInt32(footer,0);
+            if(sizeOnDisk<branchSize || sizeOnDisk>branchSize+4096 || sizeOnDisk>256*1024*1024)
+                throw new InvalidDataException("Incompatible checkpoint size");
+            bytes=new byte[sizeOnDisk];
+            file.Position=0;
+            using(var zip=new System.IO.Compression.GZipStream(file,System.IO.Compression.CompressionMode.Decompress)){
+                int pos=0;
+                while(pos<bytes.Length){
+                    int got=zip.Read(bytes,pos,bytes.Length-pos);
+                    if(got==0)throw new InvalidDataException("Short practice checkpoint");
+                    pos+=got;
+                }
+                if(zip.ReadByte()!=-1)throw new InvalidDataException("Unexpected checkpoint size");
             }
-            if(zip.ReadByte()!=-1)throw new InvalidDataException("Unexpected checkpoint size");
+        }
+        if(branchSize!=bytes.Length){
+            branch=Marshal.ReAllocHGlobal(branch,new IntPtr(bytes.Length));
+            branchSize=bytes.Length;
         }
         Marshal.Copy(bytes,0,branch,bytes.Length);
         RestoreDecision();

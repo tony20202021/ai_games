@@ -10,10 +10,12 @@ public partial class Cat {
         string path=Path.Combine(Policies,name+".txt");
         if(!File.Exists(path))return;
         var a=Array.ConvertAll(File.ReadAllText(path).Trim().Split(','),int.Parse);
-        if((a.Length!=6 && !(name=="bird" && a.Length==9)) || a[0]<30 || a[0]>180 || a[1]<0 || a[1]>a[0] ||
+        if((a.Length!=6 && !((name=="bird" || name=="hearts") && a.Length==9)) || a[0]<30 || a[0]>180 || a[1]<0 || a[1]>a[0] ||
             a[2]<0 || a[2]>8 || a[3]<0 || a[3]>8 || a[4]<0 || a[4]>1 || a[5]<0 || a[5]>1)
             throw new InvalidDataException("Invalid "+name+" policy");
-        if(a.Length==9 && (a[6]<0 || a[6]>6 || a[7]<-50 || a[7]>50 || a[8]<0 || a[8]>1))
+        if(a.Length==9 && name=="hearts" && (a[6]<70 || a[6]>142 || a[7]<50 || a[7]>160 || a[8]<0 || a[8]>48))
+            throw new InvalidDataException("Invalid approach");
+        if(a.Length==9 && name=="bird" && (a[6]<0 || a[6]>6 || a[7]<-50 || a[7]>50 || a[8]<0 || a[8]>1))
             throw new InvalidDataException("Invalid pursuit");
         policies[name]=a;
     }
@@ -37,6 +39,7 @@ public partial class Cat {
         if(t==0){priorBirdX=-1;emptyFrames=0;chasing=false;}
         if(t>=36 && policies.TryGetValue(scene,out policy)){
             var cmd=Command(policy,t);
+            if(scene=="hearts" && policy.Length==9)return Approach(cmd,policy[6],policy[7],policy[8]);
             if(scene=="bird" && policy.Length==9){
                 emptyFrames=EmptyTable()?emptyFrames+1:0;
                 if(emptyFrames>=5)chasing=true;
@@ -74,12 +77,20 @@ public partial class Cat {
         for(int t=0;t<limit;t+=6){
             int[] cmd=Command(a,t+36);
             if(scene=="bird" && catches!=0 && a.Length==9)cmd=Pursue(cmd,a[6],a[7],a[8]);
+            if(scene=="hearts" && a.Length==9 && t>0)cmd=Approach(cmd,a[6],a[7],a[8]);
             Step(6,cmd);
             spent=t+6;
             string current=Observe(pixels);
             if(current=="cheese" && scene=="cheese"){
                 int count=Caught();
                 if(count>catches && count<=5)catches=count;
+            }
+            if(current=="hearts" && scene=="hearts" && LocatePair()){
+                catches=Math.Max(catches,Math.Max(0,500-Math.Abs(x-PartnerX)-Math.Abs(y-82)));
+                if(y<=94 && !File.Exists(Path.Combine(folder,"top.png"))){
+                    Save("top");
+                    Core.SavePractice(Path.Combine(folder,"top.gz"));
+                }
             }
             if(current=="shelf" && scene=="shelf"){
                 if(caption=="0" && t%60==0 && t<900)Save("climb-"+t);
@@ -111,7 +122,7 @@ public partial class Cat {
             if(streak>=4){won=1;break;}
             if(outside>=5)break;
         }
-        int value=won!=0?20000-spent:500*catches;
+        int value=won!=0?20000-spent:scene=="hearts"?catches:500*catches;
         log.WriteLine(string.Join(",",caption,scene,string.Join("/",a),won,catches,spent,value));
         if(won!=0 && !File.Exists(Path.Combine(folder,"success.png")))Save("success");
         return value;
@@ -136,11 +147,11 @@ public partial class Cat {
             bot.Save("start");
             // LoadPractice already captured the checkpoint before the preview ticks.
             var rng=new Random(seed);
-            int[] initial=scene=="shelf"?shelfStart:standard;
+            int[] initial=scene=="shelf"?shelfStart:scene=="hearts"?new[]{90,78,5,8,0,1}:standard;
             int[] best=initial;
             int limit=scene=="hearts"?2600:4600;
             using(var log=new StreamWriter(Path.Combine(folder,"trials.csv"))){
-                log.AutoFlush=true;log.WriteLine("trial,scene,policy,win,"+(scene=="bird"?"released":scene=="shelf"?"missing":"mice")+",frames,score");
+                log.AutoFlush=true;log.WriteLine("trial,scene,policy,win,"+(scene=="bird"?"released":scene=="shelf"?"missing":scene=="hearts"?"proximity":"mice")+",frames,score");
                 if(compare){
                     bot.LoadPolicy(scene);
                     if(!bot.policies.ContainsKey(scene))throw new FileNotFoundException(scene+".txt");
@@ -157,7 +168,9 @@ public partial class Cat {
                 for(int i=0;rounds==0 || i<rounds;i++){
                     if(File.Exists(Path.Combine(folder,"STOP")))break;
                     var a=i==0?initial:Proposal(rng,best,i);
-                    if(scene=="bird" && i%4!=0){
+                    if(scene=="hearts" && i%4!=0){
+                        a=new[]{90,78,5,8,0,1,rng.Next(9,15)*10,rng.Next(6,15)*10,rng.Next(0,9)*4};
+                    }else if(scene=="bird" && i%4!=0){
                         a=new[]{110,110,5,5,0,1,rng.Next(0,6),rng.Next(-4,6)*10,rng.Next(2)};
                     }else if(a.Length==9)Array.Resize(ref a,6);
                     int value=bot.Attempt(scene,a,limit,i.ToString(),log);
