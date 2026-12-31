@@ -50,6 +50,7 @@ public partial class Digger {
     public static int SearchTarget=-1;
     public static bool SaveBoards,SaveEndings,LaneTest,BendTest,ShotTest,WideSearch,SweepSearch;
     public static string LoadBoard;
+    int beforeAdvice;
     public static Action<Digger,int,bool,int> Examine;
     string folder;
     void Tick(int count){
@@ -334,6 +335,7 @@ public partial class Digger {
                         if(memory!=null && plan.aim==Aim.Emerald)memory.target=plan.target;
                         heading=Tactics(here,t,axis<=4 || blocked>=4,out shoot);
                         if(BreakAway)heading=TurnAway(here,t,heading,shoot);
+                        beforeAdvice=heading;
                         if(RiskEstimate!=null)heading=Advise(here,t,heading,shoot);
                         if(SafeDescent)heading=CheckDescent(here,t,heading);
                         if(routeBoard && finishRoutes.Count>0 && (t==0 || absent>=10))ArmFinish(t);

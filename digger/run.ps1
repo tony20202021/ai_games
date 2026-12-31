@@ -30,6 +30,7 @@ param(
     [string]$LoadBoard,
     [switch]$AimLast,
     [switch]$FallingPath,
+    [switch]$AdviceCases,
     [switch]$LeadCases,
     [switch]$CrowdCases,
     [switch]$DropCases,
@@ -143,6 +144,10 @@ if($LoadBoard){[Digger]::LoadBoard=(Resolve-Path -LiteralPath $LoadBoard).Path}
 [Digger]::PreciseBags=[bool]($PreciseBags -or $ShaftOnly)
 [Digger]::Guard=[bool]$Guard
 [Digger]::RecordDecisions=[bool]$Review
+if($AdviceCases){
+    if(!$Cases -or !$RiskModel -or !$ContinueCases -or $CrowdCases -or $LeadCases -or $DropCases){throw 'Use -AdviceCases with -RiskModel -ContinueCases -Cases'}
+    [Digger]::AdviceCases=$true
+}
 if($LeadCases){
     if(!$Cases -or !$KeepLead -or $CrowdCases -or $DropCases){throw 'Use -LeadCases with -Cases and -KeepLead only'}
     [Digger]::LeadCases=$true

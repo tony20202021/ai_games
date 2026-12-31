@@ -58,7 +58,7 @@ public partial class Digger {
         Hold(keys[heading]);
         if(firing){Core.Press(Fire,true);readyAt=elapsed+w[5];}
     }
-    public static bool DropCases,CrowdCases,LeadCases;
+    public static bool DropCases,CrowdCases,LeadCases,AdviceCases;
     public static void Collect(int limit,int length,int repeats){
         int next=0;
         var seen=new Dictionary<string,int>();
@@ -67,7 +67,11 @@ public partial class Digger {
             int cell=Col(bot.x)+15*Row(bot.y);
             int gem=bot.plan.aim==Aim.Emerald?bot.plan.target:-1;
             string type=null;
-            if(LeadCases){
+            if(AdviceCases){
+                if(bot.reason!="risk" || bot.beforeAdvice==bot.heading || shoot)return;
+                type="advice";
+            }
+            else if(LeadCases){
                 if(bot.reason!="keep_lead")return;
                 type="lead";
             }
@@ -86,7 +90,7 @@ public partial class Digger {
             else if(bot.Crowd(cell,4)>0 && bot.Crowd(cell,2)==0)type="approach";
             if(type==null)return;
             int when;
-            if(seen.TryGetValue(type,out when) && time-when<360)return;
+            if(!AdviceCases && seen.TryGetValue(type,out when) && time-when<360)return;
             seen[type]=time;next=time+72;limit--;
             string dst=Path.Combine(bot.folder,type+"-"+time);
             Directory.CreateDirectory(dst);
@@ -102,6 +106,15 @@ public partial class Digger {
                 data.WriteLine("direction,available,forward,reverse,turn,enemyAhead,enemyLeft,enemyRight,enemyBehind,localDanger,group,bagAbove,bagAhead,gem,tunnel,distance,progress,selected,fire");
                 for(int d=0;d<4;d++){
                     data.WriteLine("RULD"[d]+","+string.Join(",",bot.ActionInput(cell,d))+","+(bot.heading==d?1:0)+","+(shoot?1:0));
+                }
+            }
+            if(AdviceCases){
+                using(var data=new StreamWriter(Path.Combine(dst,"advice.csv"))){
+                    data.WriteLine("action,prior,selected,utility");
+                    for(int d=0;d<4;d++){
+                        double value=RiskEstimate(bot.RiskInput(cell,d));
+                        data.WriteLine(string.Join(",","RULD"[d],d==bot.beforeAdvice?1:0,d==bot.heading?1:0,value.ToString("R",System.Globalization.CultureInfo.InvariantCulture)));
+                    }
                 }
             }
             if(Forecast){
