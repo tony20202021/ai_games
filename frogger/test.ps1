@@ -17,4 +17,9 @@ $attempts=@(& "$PSScriptRoot/analyze.ps1" -Logs "$PSScriptRoot/results/first-cle
 if(@($attempts|Where-Object result -eq 'board').Count -ne 1 -or !($attempts|Where-Object stage -eq 2)){throw 'Stage boundary'}
 $traffic=Import-Csv "$PSScriptRoot/results/traffic.csv"
 if(@($traffic|Where-Object {$_.test -eq 'flow' -and $_.attempts -eq 1 -and $_.ok -eq 1}).Count -ne 6){throw 'Traffic results'}
+foreach($n in 13,21){
+    $sources=Get-Content "$PSScriptRoot/results/steady-$n-sources.txt"|Sort-Object -Unique|ForEach-Object {"$PSScriptRoot/results/$_.csv"}
+    [Frog]::Fit([string[]]$sources,"$check/steady-$n.net",(84+$n),12)
+    if((Get-FileHash "$check/steady-$n.net").Hash -ne (Get-FileHash "$PSScriptRoot/results/steady-$n.net").Hash){throw "steady-$n reproduction failed"}
+}
 'Frogger checks passed'
