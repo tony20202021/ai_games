@@ -52,6 +52,23 @@ public static partial class Goose {
             if(Color(i,j)==color)n++;
         return n;
     }
+    // The viewer may have a diagnostic PNG open when another run ends.
+    static void Diagnostic(string path){
+        try{Core.Save(path);}
+        catch(System.Runtime.InteropServices.ExternalException e){Console.Error.WriteLine("Screenshot skipped: "+e.Message);}
+    }
+    // Compare the playfield, excluding HUD and score. Allow the entrance to scroll between samples.
+    public static bool SameEntrance(int[] first,int[] next){
+        if(first==null)return false;
+        for(int dy=-24;dy<=24;dy+=2){
+            int matches=0;
+            for(int y=48;y<300;y+=8)
+                for(int x=80;x<560;x+=14)
+                    if(first[y*640+x]==next[(y+dy)*640+x])matches++;
+            if(matches>=1064)return true; // 95% of 1120
+        }
+        return false;
+    }
     public static bool Unlimited;
     static int resets;
     static bool depleted;
@@ -151,6 +168,7 @@ public static partial class Goose {
                 var sectionPilot=SectionPlan==null?null:new SectionPilot(SectionPlan);
                 var beyond=BeyondPlan==null?null:new SectionPilot(BeyondPlan);
                 int priorLives=-1;
+                int[] entrance=null;
                 var link=LinkPlan==null?null:new Link(File.ReadAllLines(LinkPlan)[1]);
                 var chart=Chart && !watch?new Cartographer():null;
                 int stage=LoadSecond==null?1:2,connector=0,saved=stage;
@@ -188,15 +206,24 @@ public static partial class Goose {
                     int yellow=Legacy?Yellow():-1;
                     if(t%12==0 && Color(62,14)==0xffffff){
                         int observed=Collected();
+                        if(LoadSecond!=null && entrance==null)entrance=(int[])frame.Clone();
+                        // A fresh fleet after the final ship is a restart, even if a supply tunnel looked like a connector.
+                        if(!Unlimited && lives==0 && Lives()==3 && observed==0 && mask!=0 && !watch)break;
                         if(mask==63 && Count(64,20,508,200,0x000000)>13000 && Count(64,20,508,200,0x00aaaa)>450)connector++;
                         repeat=observed==candidate?repeat+1:1;
                         candidate=observed;
                         if(repeat>=3 && observed==0 && mask==63 && connector>=3 && Count(34,354,26,12,0xffff55)>20){
+                            if(SameEntrance(entrance,frame)){
+                                if(!watch)break;
+                                connector=0;continue;
+                            }
+                            entrance=(int[])frame.Clone();
                             stage++;mask=0;best=0;first=frames;entries=0;connector=0;exited=0;until=0;
                             route=new Route(stage);
-                            if(!watch)Core.Save(Path.Combine(dir,"level"+stage+".png"));
+                            if(!watch)Diagnostic(Path.Combine(dir,"level"+stage+".png"));
                         }
                         if(repeat>=3 && Bits(observed)>=Bits(mask)){
+                            if(stage==2 && observed==63 && mask!=63 && !watch)Diagnostic(Path.Combine(dir,"six.png"));
                             if(Bits(observed)>best){best=Bits(observed);first=t;until=0;}
                             mask=observed;
                         }
@@ -251,7 +278,8 @@ public static partial class Goose {
                         if(key!=0)Core.Press(key,true);
                         steer=key;
                     }
-                    if(stage==2 && Section!=null && Trigger(Section,mask,lives,priorLives,tube)){
+                    bool earlySix=Section=="finish" && mask==23 && tube==0 && t%12==0 && lives==priorLives && Collected()==31;
+                    if(stage==2 && Section!=null && (earlySix || Trigger(Section,mask,lives,priorLives,tube))){
                         if(Section=="link")ExploreLink(dir,t,prev,steer,gas,lives,resource,route);
                         else Explore(dir,t,prev,steer,gas,mask,lives,resource,route);
                         return;
@@ -268,7 +296,7 @@ public static partial class Goose {
                         try{chart.Save(dir);}
                         catch(IOException err){Console.Error.WriteLine("Map write failed: "+err.Message);}
                     }
-                    Core.Save(Path.Combine(dir,"end.png"));
+                    Diagnostic(Path.Combine(dir,"end.png"));
                     File.WriteAllText(Path.Combine(dir,"result.csv"),"gems,mask,lives,first,stage,total\n"+best+","+mask+","+lives+","+first+","+stage+","+((stage-1)*6+best)+"\n");
                 }
             }

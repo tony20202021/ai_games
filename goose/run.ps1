@@ -1,4 +1,4 @@
-param([switch]$Unlimited,[ValidateSet('pair','return','link','beyond')][string]$Section,[string]$SectionPlan,[string]$LinkPlan,[string]$BeyondPlan,[string]$PracticeMap="results/atlas/map.csv",[ValidateRange(1,1000)][int]$Attempts=48,[int]$Seed=47,[string]$Guide,[switch]$Chart,[switch]$Bridge,[switch]$UntilLoss,[string]$Second,[switch]$SaveLevels,[string]$LoadSecond,[int]$Wait=0,[switch]$Survey,[string]$Map,[switch]$Manage,[int]$Swing=54,[int]$Launch=195,[switch]$Study,[int]$Sprint=0,[switch]$Supply,[int]$Boost=0,[string]$Policy,[int]$Delay=0,[switch]$Legacy,[switch]$Quiet,[ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Series,[switch]$Watch,[switch]$Straight,[ValidateRange(150,100000)][int]$Frames=1200)
+param([switch]$Unlimited,[ValidateSet('pair','return','link','beyond','finish')][string]$Section,[string]$SectionPlan,[string]$LinkPlan,[string]$BeyondPlan,[string]$PracticeMap="results/atlas/map.csv",[ValidateRange(1,1000)][int]$Attempts=48,[int]$Seed=47,[string]$Guide,[switch]$Chart,[switch]$Bridge,[switch]$UntilLoss,[string]$Second,[switch]$SaveLevels,[string]$LoadSecond,[int]$Wait=0,[switch]$Survey,[string]$Map,[switch]$Manage,[int]$Swing=54,[int]$Launch=195,[switch]$Study,[int]$Sprint=0,[switch]$Supply,[int]$Boost=0,[string]$Policy,[int]$Delay=0,[switch]$Legacy,[switch]$Quiet,[ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Series,[switch]$Watch,[switch]$Straight,[ValidateRange(150,100000)][int]$Frames=1200)
 $ErrorActionPreference='Stop'
 . "$PSScriptRoot/setup.ps1"
 $dir=if($Straight){"$PSScriptRoot/runs/straight"}else{"$PSScriptRoot/runs/pilot"}
@@ -17,7 +17,7 @@ if($Unlimited){
 if($Policy){[Goose]::Policy=$Policy}
 if($Series){$dir="$PSScriptRoot/runs/$Series"}
 if($Section -or $SectionPlan -or $LinkPlan -or $BeyondPlan){
-    if(!$Map -or $Watch -or $Survey -or $Guide -or ($Section -and $SectionPlan -and $Section -notin "link","beyond") -or ($Section -and $LinkPlan -and $Section -ne "beyond") -or ($Section -and $BeyondPlan)){throw "Section training needs one headless route"}
+    if(!$Map -or $Watch -or $Survey -or $Guide -or ($Section -and $SectionPlan -and $Section -notin "link","beyond","finish") -or ($Section -and $LinkPlan -and $Section -notin "beyond","finish") -or ($Section -and $BeyondPlan)){throw "Section training needs one headless route"}
     if($BeyondPlan){[Goose]::BeyondPlan=(Resolve-Path -LiteralPath $BeyondPlan).Path}
     if($LinkPlan){[Goose]::LinkPlan=(Resolve-Path -LiteralPath $LinkPlan).Path}
     if($SectionPlan){[Goose]::SectionPlan=(Resolve-Path -LiteralPath $SectionPlan).Path}

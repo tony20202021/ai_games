@@ -8,11 +8,35 @@ public static partial class Goose {
     sealed class Maneuver {
         public int first,start,change,second,brake,release;
         public string mode;
+        public bool Early { get {return mode=="finish" && early;} }
+        public bool early;
         bool slowing;
+        public int pushAt=240,outer=392,hold=100,back=320;
+        int surfaced=-1,gotSix=-1;
+        public void AtGate(int dt){gotSix=dt;}
+        public string Extra(){return string.Join(",",pushAt,outer,hold,back,early?1:0);}
+        public void FinishTurn(int dt,int mask,int tube,int x,int v,ref int goal,ref int key){
+            if(mask!=63 || pushAt==1800)return;
+            if(gotSix<0)gotSix=dt;
+            if(surfaced<0 && tube>=36){
+                if(dt-gotSix>=pushAt){goal=outer;key=outer<320?276:275;}
+                return;
+            }
+            if(tube>0)return;
+            if(surfaced<0 && dt-gotSix<45)return;
+            if(surfaced<0)surfaced=dt;
+            goal=dt-surfaced<hold?outer:back;
+            int stop=x+3*v;
+            key=x<0 || Math.Abs(stop-goal)<14?0:stop>goal?276:275;
+        }
         public Maneuver(string line){
             string[] c=line.Split(',');
             mode=c[0];first=int.Parse(c[1]);start=int.Parse(c[2]);change=int.Parse(c[3]);
             second=int.Parse(c[4]);brake=int.Parse(c[5]);release=int.Parse(c[6]);
+            if(mode=="finish" && c.Length>=20){
+                early=c.Length>22 && c[20]=="1";
+                pushAt=int.Parse(c[16]);outer=int.Parse(c[17]);hold=int.Parse(c[18]);back=int.Parse(c[19]);
+            }
         }
         public override string ToString(){return string.Join(",",mode,first,start,change,second,brake,release);}
         public void Move(int dt,int x,int v,int tube,ref int goal,ref int key){
@@ -30,17 +54,22 @@ public static partial class Goose {
         Maneuver plan;
         public SectionPilot(string path){plan=new Maneuver(File.ReadLines(path).Skip(1).First());}
         public void Update(int t,int lives,int mask,int x,int v,int tube,ref int goal,ref int key){
-            if(begin>=0 && (stock!=lives || tube>=36 || t-begin>540)){
+            if(begin>=0 && (stock!=lives || (plan.mode=="finish"?t-begin>1800:tube>=36 || t-begin>540))){
                 plan.Finish();begin=-1;
             }
-            if(begin>=0)plan.Move(t-begin,x,v,tube,ref goal,ref key);
-            if(begin<0 && (plan.mode=="return" || lastMask!=mask) && Trigger(plan.mode,mask,lives,stock,tube))begin=t;
+            if(begin>=0){
+                plan.Move(t-begin,x,v,tube,ref goal,ref key);
+                if(plan.mode=="finish")plan.FinishTurn(t-begin,mask,tube,x,v,ref goal,ref key);
+            }
+            bool ready=Trigger(plan.mode,mask,lives,stock,tube);
+            if(plan.Early && mask==23 && t%12==0 && tube==0 && stock==lives && Collected()==31)ready=true;
+            if(begin<0 && (plan.mode=="return" || lastMask!=mask || (plan.Early && mask==23)) && ready)begin=t;
             stock=lives;lastMask=mask;
         }
     }
     static bool Trigger(string mode,int mask,int lives,int last,int tube){
         if(tube!=0 || (last<0 && !Unlimited))return false;
-        if(mode=="beyond")return mask==31 && lives==last;
+        if(mode=="beyond" || mode=="finish")return mask==31 && lives==last;
         if(mode=="link")return mask==23 && lives==last;
         return mode=="pair"?mask==5 && lives==last && lives<3:mask==15 && lives<last;
     }
@@ -63,7 +92,7 @@ public static partial class Goose {
     }
     static void Explore(string dir,int t0,int prev,int held,bool gas,int mask,int lives,Resources resource,Route route){
         var map=File.ReadAllLines(PracticeMap);
-        bool pair=Section=="pair",beyond=Section=="beyond";
+        bool pair=Section=="pair",finish=Section=="finish",beyond=Section=="beyond" || finish;
         int left=pair?Anchor(map,new[]{"+G","g"}):beyond?200:BridgeCenter(map);
         int right=pair?Anchor(map,new[]{"+P"}):beyond?392:left;
         if(beyond){
@@ -79,6 +108,9 @@ public static partial class Goose {
         Core.Save(Path.Combine(dir,"decision.png"));
         using(var log=new StreamWriter(Path.Combine(dir,"search.csv"))){
             string head="mode,first,start,change,second,brake,release,trial,frame,initial,reserve,mask,elapsed,shield,tunnel,score";
+            if(finish)head+=",pushAt,outer,hold,back,early,sixAt,exitAt,reused";
+            int gateAt=-1,pickupAt=-1,gateTube=0,gateGap=0,gateShield=0;
+            string prefix=null;
             log.WriteLine(head);
             int best=-1;
             for(int i=0;i<Attempts;i++){
@@ -97,11 +129,40 @@ public static partial class Goose {
                 }
                 if(i==0){start=600;release=0;}
                 if(i==1 && pair){start=3;change=180;a=left;b=right;brake=60;release=225;}
-                var plan=new Maneuver(string.Join(",",Section,a,start,change,b,brake,release));
+                if(finish){
+                    a=440;start=3;change=24;b=328;
+                    if(i%3==2){a+=4*random.Next(-5,6);change+=3*random.Next(-3,4);b+=4*random.Next(-4,5);}
+                    if(i%3==1){change=3*random.Next(6,13);b=320+4*random.Next(-4,7);}
+                    if(i>0 && i%4==0){brake=3;release=3*random.Next(4,24);}
+                }
+                bool early=finish && mask==23;
+                if(early){
+                    start=i==0?27:3*random.Next(1,10);
+                    change+=start-3;
+                    if(release>0){brake+=start-3;release+=start-3;}
+                }
+                if(early && i==1){a=440;start=18;change=39;b=328;}
+                if(early && i==2){a=432;start=15;change=36;b=328;}
+                bool reused=gateAt>=0;
+                var plan=new Maneuver(prefix ?? string.Join(",",Section,a,start,change,b,brake,release));
+                start=plan.start;
+                plan.early=early;
+                int sixAt=-1,exitAt=-1;
+                if(finish){
+                    plan.pushAt=i==0?1800:i==1?156:3*random.Next(45,102);
+                    plan.outer=i%4==3?232:392+4*random.Next(-6,7);
+                    plan.hold=3*random.Next(9,48);plan.back=320+8*random.Next(-5,6);
+                    if(i==1){plan.outer=388;plan.hold=63;plan.back=320;}
+                }
                 int last=prev,steer=held,tube=0,gap=0,seen=mask,reps=0,confirmed=mask,shield=0,dt=0;
                 bool fast=gas;
-                int horizon=pair?390:600;
-                for(dt=3;dt<=horizon;dt+=3){
+                if(early){seen=31;reps=1;}
+                int horizon=finish?1800:pair?390:600;
+                if(reused){
+                    plan.AtGate(pickupAt);sixAt=pickupAt;tube=gateTube;gap=gateGap;shield=gateShield;
+                    seen=confirmed=63;reps=3;
+                }
+                for(dt=reused?gateAt+3:3;dt<=horizon;dt+=3){
                     Core.Tick(3);Core.Copy(frame);
                     int t=t0+dt;
                     if(t%12==0 && Color(62,14)!=0xffffff && lives==0)break;
@@ -113,7 +174,11 @@ public static partial class Goose {
                         shield=Count(130,386,108,12,0x5555ff);
                     }
                     tube=Grid(tube,ref gap);
-                    if(tube>=60 || (beyond && confirmed==63))break;
+                    if(finish){
+                        if(confirmed==63 && sixAt<0)sixAt=dt;
+                        if(sixAt>=0 && tube==0 && dt-sixAt>45 && exitAt<0)exitAt=dt;
+                        if((sixAt<0 && dt>=360) || (exitAt>=0 && tube>=60))break;
+                    }else if(tube>=60 || (beyond && confirmed==63))break;
                     bool speed=path.Accelerate(t);
                     if(speed!=fast){Core.Press(273,speed);fast=speed;}
                     int x=Ship(last),v=x<0?0:Math.Max(-18,Math.Min(18,x-last));
@@ -122,15 +187,30 @@ public static partial class Goose {
                     path.Observe(t,tube);
                     pilot.Update(t,x,v,tube,confirmed,ref goal,ref key,2);
                     path.Steer(t,tube,x,v,ref goal,ref key,gap);
+                    if(early && dt<start && tube==0){
+                        goal=268;int stop=x+3*v;
+                        key=x<0 || Math.Abs(stop-goal)<14?0:stop>goal?276:275;
+                    }
                     plan.Move(dt,x,v,tube,ref goal,ref key);
+                    if(finish && i>0)plan.FinishTurn(dt,confirmed,tube,x,v,ref goal,ref key);
                     if(key!=steer){
                         if(steer!=0)Core.Press(steer,false);
                         if(key!=0)Core.Press(key,true);
                         steer=key;
                     }
+                    if(finish && gateAt<0 && confirmed==63 && tube>=36){
+                        // Continue all remaining branches from the same tunnel entry.
+                        Core.CaptureDecision();
+                        gateAt=dt;pickupAt=sixAt;gateTube=tube;gateGap=gap;gateShield=shield;
+                        prev=last;held=steer;gas=fast;resource=pilot.Fork();route=path.Clone();
+                        prefix=plan.ToString();
+                        Diagnostic(Path.Combine(dir,"gate.png"));
+                    }
                 }
                 int score=100000*Bits(confirmed)+(pair && (confirmed&16)!=0?5000:0)+(tube>=60?10000:0)+Math.Min(dt,horizon)+shield;
+                if(finish)score=(sixAt>=0?1000000:0)+(exitAt>=0?100000+Math.Min(dt,horizon)-exitAt:0)+(exitAt>=0 && tube>=60?10000:0)+shield;
                 string row=string.Join(",",plan,i,t0,mask,lives,confirmed,Math.Min(dt,horizon),shield,tube,score);
+                if(finish)row+=","+plan.Extra()+","+sixAt+","+exitAt+","+(reused?1:0);
                 log.WriteLine(row);log.Flush();
                 if(score>best){
                     best=score;

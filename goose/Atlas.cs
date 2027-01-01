@@ -103,6 +103,11 @@ public static partial class Goose {
                 stage=level;lives=reserve;part=pass=offset=valid=prior=0;inside=false;ship=-1;
                 previousMask=mask;ev=loss?"respawn":"start";
             }
+            if(tube>0 && mask!=previousMask){
+                int added=mask & ~previousMask;
+                previousMask=mask;
+                if(added!=0)Write(t,"","","pickup"+added,0,0);
+            }
             if(tube>=36 && !inside){inside=true;valid=0;Write(t,"","","enter",0,0);}
             if(inside){
                 if(tube>0)return;
