@@ -1,7 +1,8 @@
-param([Parameter(Mandatory)][string]$Coverage,[Parameter(Mandatory)][string]$OutputFile)
+param([Parameter(Mandatory)][string]$Coverage,[Parameter(Mandatory)][string]$OutputFile,[string]$AttemptsFile)
 $ErrorActionPreference='Stop'
-# Merge consecutive spawns with the same visible gems within one board.
-# A changed set is not proof of collection. A bag can uncover a new gem.
+. "$PSScriptRoot/route-start.ps1"
+# Follow a spawn until the next spawn, board transition or recording limit.
+# A changed set is only a visual observation, not proof of collection.
 $records=foreach($game in Import-Csv -LiteralPath $Coverage|Group-Object series,run){
     $series=$game.Group[0].series
     $name=$game.Group[0].run
@@ -16,37 +17,54 @@ $records=foreach($game in Import-Csv -LiteralPath $Coverage|Group-Object series,
         $stop=$start+[int]$stage.duration
         $list=@($spawns|Where-Object {[int]$_.frame -ge $start -and [int]$_.frame -lt $stop})
         $checked+=$list.Count
-        for($i=0;$i -lt $list.Count;){
+        $tries=0
+        for($i=0;$i -lt $list.Count;$i++){
             $from=[int]$list[$i].frame
             $cells=$list[$i].cells
-            $opens=@()
-            $j=$i
-            while($j -lt $list.Count -and $list[$j].cells -eq $cells){
-                $t=[int]$list[$j].frame
-                $a=$log[1+[int]($t/3)].Split(',')
-                if([int]$a[0] -ne $t -or [int]$a[3] -ne $cells.Split('-').Length){throw "Stale coverage at $series/$name/$t"}
-                if($a[10] -like 'route_*'){$opens+="$($a[5])$([string]'RULD'[[int]$a[6]])"}
-                $j++
-            }
+            if(!$i -or $cells -ne $list[$i-1].cells){$tries=0}
+            $tries++
+            $idx=1+[int]($from/3)
+            $a=$log[$idx].Split(',')
+            if([int]$a[0] -ne $from -or [int]$a[3] -ne $cells.Split('-').Length){throw "Stale coverage at $series/$name/$from"}
             $until=$stop
             $result=if($stage.cleared -eq '1'){'clear'}else{'end'}
-            if($j -lt $list.Count){
-                $until=[int]$list[$j].frame
-                $result="change-$($list[$j].cells)"
+            if($i+1 -lt $list.Count){
+                $until=[int]$list[$i+1].frame
+                $result=if($list[$i+1].cells -eq $cells){'same'}else{"change-$($list[$i+1].cells)"}
             }
             $lost=@($events|Where-Object {[int]$_.grave -ge $from -and [int]$_.grave -lt $until})
+            $route=if(Test-DiggerRouteStart $a -99){$a[5]}else{-1}
             [pscustomobject]@{
-                series=$series;run=$name;stage=$stage.stage;initial=$stage.initial;cells=$cells
-                start=$from;until=$until;ticks=$until-$from;spawns=$j-$i;graves=$lost.Count
-                repeats=@($lost|Where-Object {$_.flags -match 'repeat'}).Count
-                routes=$opens -join '/';outcome=$result
+                series=$series;run=$name;stage=$stage.stage;initial=$stage.initial;cells=$cells;attempt=$tries
+                start=$from;ticks=$until-$from;route=$route;opening=[string]'RULD'[[int]$a[6]]
+                repeats=@($lost|Where-Object {$_.flags -match 'repeat'}).Count;graves=$lost.Count;flags=$lost.flags -join '/';outcome=$result
             }
-            $i=$j
         }
     }
     if($checked -ne $spawns.Count){throw "Unmatched board in $series/$name"}
 }
-if(!$records){throw 'Empty coverage'}
-$rank=@($records|Sort-Object @{Expression='graves';Descending=$true},@{Expression='ticks';Descending=$true},series,run,start)
+$records=@($records)
+if(!$records.Count){throw 'Empty coverage'}
+if($AttemptsFile){$records|Export-Csv -LiteralPath $AttemptsFile -NoTypeInformation -Encoding ASCII}
+# Merge consecutive spawns with the same visible gems within one board.
+$summary=for($i=0;$i -lt $records.Count;){
+    $first=$records[$i]
+    $opens=@()
+    $graves=$repeats=0
+    do{
+        $last=$records[$i]
+        $graves+=$last.graves
+        $repeats+=$last.repeats
+        if($last.route -ge 0){$opens+="$($last.route)$($last.opening)"}
+        $i++
+    }while($i -lt $records.Count -and $records[$i].attempt -gt 1)
+    $until=$last.start+$last.ticks
+    [pscustomobject]@{
+        series=$first.series;run=$first.run;stage=$first.stage;initial=$first.initial;cells=$first.cells
+        start=$first.start;until=$until;ticks=$until-$first.start;spawns=$last.attempt;graves=$graves
+        repeats=$repeats;routes=$opens -join '/';outcome=$last.outcome
+    }
+}
+$rank=@($summary|Sort-Object @{Expression='graves';Descending=$true},@{Expression='ticks';Descending=$true},series,run,start)
 $rank|Export-Csv -LiteralPath $OutputFile -NoTypeInformation -Encoding ASCII
 $rank|Select-Object -First 10 series,run,cells,ticks,graves,routes,outcome|Format-Table

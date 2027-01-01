@@ -1,0 +1,5 @@
+"start","first","pixelsChecked","firstPixel","observation","command","rules","candidate","change","firstStraight"
+"0","observation","1","1188","1263","1269","keep","keep","0/0>0/1","-1"
+"1","observation","1","375","381","774","keep","gem_gone","2/0>0/0","-1"
+"2","observation","1","759","777","4161","keep","route_2","1/0>0/0","-1"
+"3","observation","1","342","3138","4038","keep","keep","1/0>0/0","-1"

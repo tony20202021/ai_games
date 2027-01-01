@@ -73,6 +73,7 @@ public partial class Digger {
     static readonly Dictionary<string,int[]> priorityClusters=new Dictionary<string,int[]>();
     static readonly Dictionary<string,int[]> clusterRoutes=new Dictionary<string,int[]>();
     static readonly Dictionary<int,int[]> columnRoutes=new Dictionary<int,int[]>();
+    static readonly Dictionary<string,int[]> retryClusters=new Dictionary<string,int[]>();
     static readonly Dictionary<int,int[]> recoveries=new Dictionary<int,int[]>();
     static readonly Dictionary<int,List<int[]>> reserves=new Dictionary<int,List<int[]>>();
     static readonly Dictionary<int,int[]> belowRoutes=new Dictionary<int,int[]>();
@@ -80,7 +81,7 @@ public partial class Digger {
         ParseRoutes(System.IO.File.ReadLines(path));
     }
     static void ParseRoutes(IEnumerable<string> lines){
-        finishRoutes.Clear();priorityClusters.Clear();clusterRoutes.Clear();belowRoutes.Clear();reserves.Clear();columnRoutes.Clear();recoveries.Clear();
+        finishRoutes.Clear();priorityClusters.Clear();retryClusters.Clear();clusterRoutes.Clear();belowRoutes.Clear();reserves.Clear();columnRoutes.Clear();recoveries.Clear();
         foreach(string line in lines){
             if(string.IsNullOrWhiteSpace(line))continue;
             var parts=line.Split('|');
@@ -113,12 +114,13 @@ public partial class Digger {
             if(parts.Length>1){
                 int[] cells=Array.ConvertAll(parts[1].Split('-'),int.Parse);
                 bool first=parts.Length==3 && parts[2]=="first";
-                if((parts.Length!=2 && !first) || cells.Length>5 || Array.IndexOf(cells,a[0])<0)
+                bool retry=parts.Length==3 && parts[2]=="retry";
+                if((parts.Length!=2 && !first && !retry) || cells.Length>5 || Array.IndexOf(cells,a[0])<0)
                     throw new System.IO.InvalidDataException("Invalid route cells "+line);
                 for(int j=0;j<cells.Length;j++)
                     if(cells[j]<0 || cells[j]>=150 || (j>0 && cells[j]<=cells[j-1]))
                         throw new System.IO.InvalidDataException("Expected sorted unique cells");
-                (first?priorityClusters:clusterRoutes).Add(string.Join("-",cells),a);
+                (retry?retryClusters:first?priorityClusters:clusterRoutes).Add(string.Join("-",cells),a);
                 continue;
             }
             List<int[]> options;
@@ -134,7 +136,7 @@ public partial class Digger {
     static readonly Dictionary<string,string[]> book=new Dictionary<string,string[]>();
     static readonly HashSet<string> directBoards=new HashSet<string>();
     bool routeBoard,boardStraight;
-    static bool HasRoutes {get{return finishRoutes.Count>0 || clusterRoutes.Count>0 || priorityClusters.Count>0;}}
+    static bool HasRoutes {get{return finishRoutes.Count>0 || clusterRoutes.Count>0 || priorityClusters.Count>0 || retryClusters.Count>0;}}
     public static void LoadBook(string path){
         book.Clear();directBoards.Clear();
         foreach(string row in System.IO.File.ReadLines(path)){
@@ -180,7 +182,7 @@ public partial class Digger {
     static int FinishLimit {get{return FinishCluster?5:FinishFew?2:1;}}
     readonly int[] routeAttempts=new int[150];
     readonly bool[] singleUsed=new bool[150];
-    string lastSet;
+    string lastSet,previousSpawnSet;
     int unchanged;
     readonly HashSet<string> recovered=new HashSet<string>();
     string VisibleTargets(){
@@ -189,7 +191,7 @@ public partial class Digger {
         return string.Join("-",cells);
     }
     void ResetApproaches(){
-        previousSingle=-1;lastSet=null;unchanged=0;recovered.Clear();
+        previousSingle=-1;previousSpawnSet=null;lastSet=null;unchanged=0;recovered.Clear();
         Array.Clear(routeAttempts,0,routeAttempts.Length);
         Array.Clear(singleUsed,0,singleUsed.Length);
     }
@@ -203,6 +205,15 @@ public partial class Digger {
         if(remaining>FinishLimit)ResetApproaches();
         if(remaining<1 || remaining>FinishLimit || Math.Abs(x-160)>8 || Math.Abs(y-187)>8)return;
         int[] preferred;
+        if(retryClusters.Count>0){
+            string set=VisibleTargets();
+            bool repeated=set==previousSpawnSet;
+            previousSpawnSet=set;
+            if(repeated && retryClusters.TryGetValue(set,out preferred) && routeAttempts[preferred[0]]==0){
+                StartApproach(now,preferred);
+                return;
+            }
+        }
         if(priorityClusters.Count>0 && priorityClusters.TryGetValue(VisibleTargets(),out preferred) &&
            routeAttempts[preferred[0]]==0){
             StartApproach(now,preferred);
