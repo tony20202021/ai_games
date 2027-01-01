@@ -2,9 +2,13 @@
 
 Эксперименты с обучением игровых агентов.
 
+## [Frogger](frogger/README.md)
+
+Проверка управления из одного состояния в DOSBox Pure.
+
 ## [Digger](digger/README.md)
 
-[Просмотр игры бота](digger/watch.cmd). Двухуровневое управление, выбор целей и обучение тактики на генерируемых сценах.
+[Просмотр игры бота](digger/watch.cmd). [Архитектура и обучение](digger/ARCHITECTURE.md) · [Итоги 30 прогонов](digger/results/deepPractice/README.md).
 
 ## [Alley Cat](cat/README.md)
 
