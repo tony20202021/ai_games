@@ -8,7 +8,7 @@ if($LoadSecond){
     if($Unlimited -and (Get-Content -LiteralPath $tag -Raw).Trim() -ne (Get-FileHash -LiteralPath $LoadSecond).Hash){throw "Training checkpoint changed"}
 }
 if($Unlimited){
-    if($Watch -or $UntilLoss -or $Section -or $Bridge -or $Study -or $Survey -or !$Manage -and !$Map -or !$Series){throw "Unlimited requires a named headless managed training run without standard checkpoints"}
+    if($UntilLoss -or $Section -or $Bridge -or $Study -or $Survey -or (!$Manage -and !$Map) -or (!$Watch -and !$Series)){throw "Unlimited requires managed viewing or a named training run"}
     . "$PSScriptRoot/unlimited.ps1"
     $local=Initialize-GooseTraining $local
     [Goose]::Unlimited=$true

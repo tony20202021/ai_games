@@ -64,7 +64,7 @@ public static partial class Goose {
         if(fuel<80 && (ammo<103 || shield<120 || stock<6))depleted=true;
         if(depleted && fuel==84 && ammo==106 && shield==131 && stock==6){
             depleted=false;resets++;
-            trace.WriteLine(string.Join(",",t,stage,mask,resets,Lives()));trace.Flush();
+            if(trace!=null){trace.WriteLine(string.Join(",",t,stage,mask,resets,Lives()));trace.Flush();}
         }
     }
     static int LifeIndex(){return Unlimited?3-resets:Lives();}
@@ -141,7 +141,7 @@ public static partial class Goose {
             }
             Core.Press(32,true);
             using(var window=watch?new FrameWindow("Star Goose - pilot"):null)
-            using(var resetsLog=Unlimited?new StreamWriter(Path.Combine(dir,"respawns.csv")):null)
+            using(var resetsLog=Unlimited && !watch?new StreamWriter(Path.Combine(dir,"respawns.csv")):null)
             using(var hud=watch || !Manage?null:new StreamWriter(Path.Combine(dir,"hud.csv")))
             using(var log=watch?null:new StreamWriter(Path.Combine(dir,"pilot.csv"))){
                 if(log!=null)log.WriteLine("frame,x,goal,steer,mask,lives,kind,stage");
