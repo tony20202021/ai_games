@@ -32,6 +32,15 @@ New-Item -ItemType Directory -Force $traceDir|Out-Null
   '201,156,187,3,0,28,0,0,Emerald,Travel,route_0',
   '300,156,187,3,0,25,1,0,Emerald,Travel,start')|Set-Content "$traceDir/play.csv" -Encoding ASCII
 if(((Get-DiggerPriorAttempts "$traceDir/ending-25-26-28.gz") -join ',') -ne '26,28,28'){throw 'Missing prior approaches'}
+'0,600,156,187,2,2000,ending-28-43.gz'|Set-Content "$traceDir/starts.csv" -Encoding ASCII
+@('0,156,187,4,0,28,0,0,Emerald,Travel,route_0',
+  '99,156,187,4,0,28,0,0,Emerald,Travel,route_0',
+  '201,156,187,4,0,48,1,0,Emerald,Travel,route_1',
+  '300,156,187,2,0,43,0,0,Emerald,Travel,start',
+  '399,156,187,2,0,28,0,0,Emerald,Travel,start',
+  '501,156,187,2,0,43,0,0,Emerald,Travel,start',
+  '600,156,187,2,0,28,1,0,Emerald,Travel,route_1')|Set-Content "$traceDir/play.csv" -Encoding ASCII
+if(((Get-DiggerPriorAttempts "$traceDir/ending-28-43.gz") -join ',') -ne '28,28,-1,-1,-1'){throw 'Lost earlier approaches to surviving targets'}
 $checks=@("$PSScriptRoot/results/edge29-moves.csv","$PSScriptRoot/results/edgeRecent-moves.csv")
 $learned=@(& "$PSScriptRoot/learn-fallback.ps1" -Data $checks -Cells '29' -OutputFile "$caseDir/learned.route")
 if(($learned -join '/') -ne '29,11,4,183,1|29|fallback/29,11,8,183,1|29|fallback'){throw 'Fallback training changed'}

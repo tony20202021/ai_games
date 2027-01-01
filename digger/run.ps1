@@ -75,6 +75,10 @@ param(
     [switch]$PairFinish,
     [switch]$ChainGems,
     [switch]$TurnDelay,
+    [switch]$ClearanceRisk,
+    [switch]$ClearancePair,
+    [switch]$JunctionRisk,
+    [switch]$JunctionPair,
     [switch]$EarlyRiskOnly,
     [switch]$BagVeto,
     [switch]$CrowdRisk,
@@ -142,6 +146,8 @@ if($RiskModel){
     [Digger]::MotionRisk=[Risk]::UsesMotion((Resolve-Path $RiskModel).Path)
     [Digger]::Forecast=[Digger]::MotionRisk
     [Digger]::TurnDelay=[bool]$TurnDelay
+[Digger]::ClearanceRisk=[bool]$ClearanceRisk
+[Digger]::JunctionRisk=[bool]$JunctionRisk
     [Digger]::EarlyRiskOnly=[bool]$EarlyRiskOnly
     [Digger]::BagVeto=[bool]$BagVeto
     [Digger]::CrowdRisk=[bool]$CrowdRisk
@@ -301,8 +307,8 @@ if($InterceptPairs){
     [Digger]::TestIntercept=$true
 }
 if($FollowShaft -and !$ShaftPair){throw "FollowShaft requires ShaftPair"}
-if(([int]$CyclePair.IsPresent+[int]$BagColumnPair.IsPresent+[int]$LocalPair.IsPresent+[int]$ShaftPair.IsPresent+[int]$MinePair.IsPresent+[int]$EscapePair.IsPresent+[int]$TurnShotPair.IsPresent) -gt 1 -or ($ShaftPair -and (!$FallingPath -or $DodgeDrop))){throw "Choose one paired test"}
-$testPolicy=$EscapePair -or $TurnShotPair -or $MinePair -or $ShaftPair -or $LocalPair -or $BagColumnPair -or $CyclePair
+if(([int]$ClearancePair.IsPresent+[int]$JunctionPair.IsPresent+[int]$CyclePair.IsPresent+[int]$BagColumnPair.IsPresent+[int]$LocalPair.IsPresent+[int]$ShaftPair.IsPresent+[int]$MinePair.IsPresent+[int]$EscapePair.IsPresent+[int]$TurnShotPair.IsPresent) -gt 1 -or ($ShaftPair -and (!$FallingPath -or $DodgeDrop))){throw "Choose one paired test"}
+$testPolicy=$ClearancePair -or $JunctionPair -or $EscapePair -or $TurnShotPair -or $MinePair -or $ShaftPair -or $LocalPair -or $BagColumnPair -or $CyclePair
 if($testPolicy){
     if(!$RiskModel -or ![Digger]::MotionRisk -or !$CrowdRisk -or !$HoldAdvice -or $StraightPairs -or $RoutePairs -or $BridgePairs -or $InterceptPairs -or $TwinPairs -or $RetreatTest -or $TimeShot -ge 0 -or $RiskChallenger){throw "Use paired tactics with a motion risk model, CrowdRisk and HoldAdvice"}
     [Digger]::FollowShaft=[bool]$FollowShaft
@@ -311,6 +317,8 @@ if($testPolicy){
     [Digger]::TestCycle=[bool]$CyclePair
     [Digger]::TestLocal=[bool]$LocalPair
     [Digger]::TestMine=[bool]$MinePair
+    [Digger]::TestClearance=[bool]$ClearancePair
+    [Digger]::TestJunction=[bool]$JunctionPair
     [Digger]::TestEscape=[bool]$EscapePair
     [Digger]::TestTurnShot=[bool]$TurnShotPair
     [Digger]::ChallengerFirst=[bool]$ChallengerFirst

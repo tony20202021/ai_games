@@ -499,6 +499,8 @@ public partial class Digger {
                 else if(TestCycle)BreakCycle=candidate;
                 else if(TestLocal)LocalPlayer=candidate;
                 else if(TestMine)SafeMine=candidate;
+                else if(TestClearance)ClearanceRisk=candidate;
+                else if(TestJunction)JunctionRisk=candidate;
                 else if(TestEscape)EscapeLookahead=candidate;
                 else if(TestTurnShot)WaitForTurn=candidate;
                 else if(RiskChallenger!=null)RiskEstimate=candidate?RiskChallenger:savedRisk;
@@ -523,6 +525,8 @@ public partial class Digger {
         if(TestCycle)BreakCycle=false;
         if(TestLocal)LocalPlayer=false;
         if(TestMine)SafeMine=false;
+        if(TestClearance)ClearanceRisk=false;
+        if(TestJunction)JunctionRisk=false;
         if(TestEscape)EscapeLookahead=false;
         if(TestTurnShot)WaitForTurn=false;
         FinishStraight=oldStraight;FinishTarget=oldTarget;

@@ -10,22 +10,24 @@ function Get-DiggerPriorAttempts([string]$Snapshot){
     $file=Split-Path -Leaf $Snapshot
     $start=@(Get-Content -LiteralPath "$dir/starts.csv"|ForEach-Object {$a=$_.Split(',');if($a[6] -eq $file){[int]$a[1]}})
     if($start.Count -ne 1 -or $file -notmatch '^ending-([0-9-]+)\.gz$'){throw "Missing stall metadata for $file"}
-    $count=$Matches[1].Split('-').Length
+    $cells=$Matches[1].Split('-');$count=$cells.Length;$recent=0
     $previous=-99;$history=@();$found=$false
-    foreach($line in [IO.File]::ReadLines("$dir/play.csv")){
+    foreach($line in [IO.File]::ReadAllLines("$dir/play.csv")){
         $a=$line.Split(',')
         if($a[0] -eq 'frame' -or [int]$a[1] -lt 0){continue}
         $t=[int]$a[0]
         if($t -gt $start[0]){break}
         if($t-$previous -ge 33){
             $spawn=[Math]::Abs([int]$a[1]-160) -le 8 -and [Math]::Abs([int]$a[2]-187) -le 8
-            if(!$spawn -or [int]$a[3] -ne $count){$history=@()}
+            if([int]$a[3] -gt 5){$history=@();$recent=0}
+            if(!$spawn -or [int]$a[3] -ne $count){$recent=0}
             elseif($t -eq $start[0]){$found=$true;break}
-            elseif(Test-DiggerRouteStart $a $previous){$history+=[int]$a[5]}
-            else{$history+=-1}
+            else{$recent++}
+            if((Test-DiggerRouteStart $a $previous) -and $a[5] -in $cells){$history+=[int]$a[5]}
+            elseif($recent){$history+=-1}
         }
         $previous=$t
     }
-    if(!$found -or $history.Count -lt 3){throw "Expected three prior starts for $file"}
-    $history[-3..-1]
+    if(!$found -or $recent -lt 3){throw "Expected three prior starts for $file"}
+    $history
 }

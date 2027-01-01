@@ -225,21 +225,22 @@ public partial class Digger {
     public static bool AvoidRepeat;
     public static bool LastGemFirst;
     public static bool RetryProgress,RetryColumn;
-    // Only the three starts immediately before a SaveStalls snapshot are
-    // replayed. Steering, observations and enemy positions come from play.
+    // Include earlier approaches to surviving targets. The final three
+    // starts determine when to activate a fallback.
     public static int[] PriorAttempts;
     void ResumeStall(int[] targets){
-        if(targets.Length!=FirstFallback-1 || remaining<1 || remaining>5)
+        if(targets.Length<FirstFallback-1 || remaining<1 || remaining>5)
             throw new System.IO.InvalidDataException("Expected a fourth start");
         string cells=VisibleTargets();
-        foreach(int target in targets){
-            fallbackHistory.Observe(cells);
+        for(int i=0;i<targets.Length;i++){
+            int target=targets[i];
+            if(i>=targets.Length-(FirstFallback-1))fallbackHistory.Observe(cells);
             if(target==-1)continue;
             if(target<0 || target>=150 || !gems[target])throw new System.IO.InvalidDataException("Stale route target");
             routeAttempts[target]++;
-            if(remaining==1 && clusterRoutes.ContainsKey(cells))singleUsed[target]=true;
+            if(i>=targets.Length-(FirstFallback-1) && remaining==1 && clusterRoutes.ContainsKey(cells))singleUsed[target]=true;
         }
-        previousSpawnSet=lastSet=cells;unchanged=targets.Length-1;
+        previousSpawnSet=lastSet=cells;unchanged=FirstFallback-2;
         if(remaining==1)previousSingle=Array.IndexOf(gems,true);
     }
     int previousSingle=-1;
@@ -606,7 +607,14 @@ public partial class Digger {
         }
         stamps[slot]=now;tracks[slot].Clear();tracks[slot].AddRange(enemies);
     }
-    public static bool TurnDelay;
+    public static bool TurnDelay,JunctionRisk,TestJunction;
+    public static bool ClearanceRisk,TestClearance;
+    int TurnCell(int here,int d,bool project=false){
+        if((!JunctionRisk && !project) || moving<0)return here;
+        int distance=TurnDistance(d);
+        if(distance==0)return here;
+        return Col(x+dx[moving]*distance)+Row(y+dy[moving]*distance)*15;
+    }
     int TurnDistance(int d){
         if(moving<0 || (moving+d)%2==0)return 0;
         int gap=moving%2==0?(400-dx[moving]*x)%20:(360-dy[moving]*(y-25))%18;
@@ -653,10 +661,10 @@ public partial class Digger {
     }
     public static bool EscapeLookahead,TestEscape;
     public static bool TestTurnShot,WaitForTurn;
-    int Clearance(int d,bool forecast){
-        int here=Col(x)+Row(y)*15,n=Next(here,d);
+    int Clearance(int d,bool forecast,bool project=false){
+        int here=TurnCell(Col(x)+Row(y)*15,d,project),n=Next(here,d);
         if(n<0 || bags[n] || (n>=15 && bags[n-15]) || FallCost(n)>0)return -1;
-        int closest=120,lag=TurnDelay?TurnDistance(d):0;
+        int closest=120,lag=(TurnDelay || JunctionRisk || project)?TurnDistance(d):0;
         for(int i=0;i<enemies.Count;i++){
             int e=enemies[i],vx=forecast?velocityX[i]:0,vy=forecast?velocityY[i]:0;
             for(int step=1;step<=3;step++){
@@ -734,7 +742,7 @@ public partial class Digger {
     public static double RiskThreshold=.18;
     public static bool HoldAdvice,MotionRisk,CrowdRisk;
     int[] RiskInput(int here,int d){
-        int[] f=ActionInput(here,d);
+        int[] f=ActionInput(TurnCell(here,d),d);
         if(MotionRisk){
             Array.Resize(ref f,18);
             f[16]=Clearance(d,false);f[17]=Clearance(d,true);
@@ -783,6 +791,17 @@ public partial class Digger {
         int next=Next(here,d);
         return next>=0 && (!BagVeto || (!bags[next] && (next<15 || !bags[next-15]) && FallCost(next)==0));
     }
+    int SaferExit(int here,int direction){
+        int gap=Clearance(direction,true,true);
+        if(gap<0 || gap>18)return direction;
+        int choice=direction,limit=34;
+        for(int d=0;d<4;d++){
+            if(d==direction || !AdviceAllowed(here,d))continue;
+            int distance=Clearance(d,true,true);
+            if(distance>limit){limit=distance;choice=d;}
+        }
+        return choice;
+    }
     int Advise(int here,int now,int direction,bool fire){
         if(fire || plan.aim==Aim.Shoot || plan.aim==Aim.Mine || plan.aim==Aim.Trap ||
             reason=="early_turn" || reason=="chain_turn" || reason=="falling_bag"){adviceDir=-1;return direction;}
@@ -813,7 +832,12 @@ public partial class Digger {
             }
             if(high-baseScore>=10){best=choice;ahead=true;}
         }
-        if(best!=direction){reason=ahead?"escape_ahead":"risk";adviceUntil=now+(HoldAdvice?21:12);
+        bool clearance=false;
+        if(ClearanceRisk && MotionRisk && best==direction && direction>=0){
+            best=SaferExit(here,direction);
+            clearance=best!=direction;
+        }
+        if(best!=direction){reason=clearance?"clearance":ahead?"escape_ahead":"risk";adviceUntil=now+(HoldAdvice?21:12);
             adviceDir=best;adviceX=x;adviceY=y;}
         return best;
     }

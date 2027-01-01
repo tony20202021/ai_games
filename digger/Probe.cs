@@ -309,7 +309,7 @@ public partial class Digger {
             using(var data=new StreamWriter(Path.Combine(dst,"features.csv"))){
                 data.WriteLine("direction,available,forward,reverse,turn,enemyAhead,enemyLeft,enemyRight,enemyBehind,localDanger,group,bagAbove,bagAhead,gem,tunnel,distance,progress,selected,fire");
                 for(int d=0;d<4;d++){
-                    data.WriteLine("RULD"[d]+","+string.Join(",",bot.ActionInput(cell,d))+","+(bot.heading==d?1:0)+","+(shoot?1:0));
+                    data.WriteLine("RULD"[d]+","+string.Join(",",bot.ActionInput(bot.TurnCell(cell,d),d))+","+(bot.heading==d?1:0)+","+(shoot?1:0));
                 }
             }
             if(AdviceCases){

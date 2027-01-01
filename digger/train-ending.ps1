@@ -5,6 +5,7 @@ param(
     [ValidateRange(1,150)][int]$BoardGems,
     [ValidateSet('Right','Wide','Center')][string]$Approach='Right',
     [switch]$Fallback,
+    [switch]$ResumeStall,
     [string]$BaselineRoutes,
     [switch]$FinishStraight,
     [ValidateRange(500,5000)][int]$Frames=810,
@@ -16,7 +17,7 @@ if($Fallback){
     if($PSBoundParameters.ContainsKey('Approach') -and $Approach -ne 'Center'){throw 'Fallback training requires Center'}
     $Approach='Center'
     if($BaselineRoutes){$BaselineRoutes=(Resolve-Path -LiteralPath $BaselineRoutes).Path}
-}elseif($BaselineRoutes -or $FinishStraight){throw 'BaselineRoutes and FinishStraight require Fallback'}
+}elseif($BaselineRoutes -or $FinishStraight -or $ResumeStall){throw 'BaselineRoutes, FinishStraight and ResumeStall require Fallback'}
 $selected=@(Import-Csv $Jobs|Where-Object {(!$Cells -or $_.cells -eq $Cells) -and (!$BoardGems -or $_.boardGems -eq $BoardGems)})
 if(!$selected.Count){throw 'No matching training job'}
 if($Cells -and $selected.Count -gt 1){throw 'Ambiguous cells. Specify -BoardGems or use a unique job.'}
@@ -45,10 +46,14 @@ if($Fallback){
     $alternative="$folder/fallback.route"
     & "$PSScriptRoot/learn-fallback.ps1" -Data "$folder/moves.csv" -Cells $job.cells -OutputFile $alternative
     $argsForTest=@{Folder="$folder/validation";States="$folder/held.txt";Challenger="$folder/selected.route";
-        Frames=$TestFrames;SharedStart=$true;LocalPlayer=$true;FinishStraight=$FinishStraight.IsPresent}
+        Frames=$TestFrames;SharedStart=$true;LocalPlayer=$true;FinishStraight=$FinishStraight.IsPresent;ResumeStall=$ResumeStall.IsPresent}
     if($BaselineRoutes){
         $argsForTest.Baseline=$BaselineRoutes
-        Get-Content -LiteralPath $BaselineRoutes,$alternative|Set-Content "$folder/selected.route" -Encoding ASCII
+        # Replace this set only. Appending it after an old queue could
+        # leave all newly trained approaches unused in the test window.
+        $suffix="|$($job.cells)|fallback"
+        $keep=@(Get-Content -LiteralPath $BaselineRoutes|Where-Object {!$_.EndsWith($suffix)})
+        ($keep+@(Get-Content -LiteralPath $alternative))|Set-Content "$folder/selected.route" -Encoding ASCII
     }else{
         $argsForTest.EmptyBaseline=$true
         Copy-Item -LiteralPath $alternative -Destination "$folder/selected.route"

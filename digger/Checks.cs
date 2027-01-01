@@ -640,6 +640,23 @@ public partial class Digger {
         Check(tracker.velocityX[0]==0 && tracker.velocityX[1]==0,"ambiguous split");
         tracker.Track(300);Check(tracker.velocityX[0]==0,"discard old track");
         Forecast=false;
+        var junction=new Digger{x=268,y=79,moving=0};
+        junction.bags[27]=true;
+        junction.tunnel[58]=true;
+        Check(junction.Clearance(1,false)<0,"old column beneath bag");
+        JunctionRisk=true;
+        Check(junction.TurnCell(57,1)==58 && junction.Clearance(1,false)>0,"turn in next column clear of bag");
+        Check(junction.TurnCell(57,0)==57 && junction.TurnCell(57,2)==57,"no projection when continuing or reversing");
+        junction.bags[28]=true;
+        Check(junction.Clearance(1,false)<0,"bag above actual turn");
+        JunctionRisk=false;
+        junction.enemies.AddRange(new[]{21*320+299,93*320+223,120*320+299});
+        junction.velocityX.AddRange(new[]{0,4,0});
+        junction.velocityY.AddRange(new[]{0,0,-9});
+        Check(junction.SaferExit(57,0)!=1,"no escape beneath bag");
+        junction.bags[28]=false;
+        Check(junction.SaferExit(57,0)==1,"localFork22 escape up at next column");
+        Check(junction.SaferExit(57,1)==1,"preserve clear exit");
         foreach(int width in new[]{16,18}){
             string weights=Path.Combine(root,"results","flight"+width+".net");
             MotionRisk=Risk.UsesMotion(weights);
@@ -683,6 +700,7 @@ public partial class Digger {
             finishRoutes.ContainsKey(28),"fifth board restores ordinary finishing");
         Check(clusterRoutes.ContainsKey("42") && !finishRoutes.ContainsKey(42),"42 exact only");
         Check(priorityClusters.Count==0 && reserves[28].Count==2,"two reserves on board five");
+        Check(fallbackRoutes.Count==1 && fallbackRoutes["26"].Count==3,"fifth board single 26 alternatives");
         var lone=new Digger{x=160,y=187,remaining=2};
         lone.gems[42]=lone.gems[25]=true;
         FinishCluster=true;
@@ -699,7 +717,7 @@ public partial class Digger {
         Check(priorityClusters["25-26-28"][6]==11 && priorityClusters["25-26-28-42-43"].Length==6,"group turn leads");
         layout.gems[15]=false;layout.gems[0]=true;
         Check(retryClusters.ContainsKey("26") && retryClusters["26"][1]==12,"sixth board retry");
-        Check(fallbackRoutes.Count==7 && fallbackRoutes["26-28"].Count==3 && fallbackRoutes["25-26-28-41-43"].Count==2 &&
+        Check(fallbackRoutes.Count==8 && fallbackRoutes["43"].Count==3 && fallbackRoutes["26-28"].Count==3 && fallbackRoutes["25-26-28-41-43"].Count==2 &&
               fallbackRoutes["41-43"].Count==3 && fallbackRoutes["28-42-43"].Count==3,"sixth board trained fallbacks");
         Check(fallbackRoutes["28"].Count==3 && fallbackRoutes["28-43"].Count==3 &&
               fallbackRoutes["25-26-28"].Count==3,"late gem 28 alternatives");
@@ -708,6 +726,7 @@ public partial class Digger {
         for(int j=0;j<10;j++)for(int i=0;i<eightProfile[j];i++)eighth.gems[j*15+i]=true;
         Check(eighth.MatchRouteBoard() && !eighth.boardStraight && HasRoutes &&
               finishRoutes.Count==0 && retryClusters.ContainsKey("26"),"eighth board retry only");
+        Check(fallbackRoutes.Count==1 && fallbackRoutes["27"].Count==3,"eighth board last gem 27");
         Array.Clear(eighth.gems,0,150);eighth.gems[26]=true;eighth.remaining=1;
         FinishCluster=true;
         eighth.ArmFinish(0);
