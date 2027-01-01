@@ -1,0 +1,13 @@
+start,delay,order,variant,frames,points,shots
+0,3,0,rules,10800,8375,34
+0,3,1,candidate,10800,9800,32
+1,8,0,candidate,10800,9175,34
+1,8,1,rules,10800,8825,29
+2,18,0,rules,10800,8150,30
+2,18,1,candidate,10800,7075,35
+3,23,0,candidate,10800,7725,31
+3,23,1,rules,10800,9975,25
+4,28,0,rules,10800,9100,33
+4,28,1,candidate,10800,9100,25
+5,33,0,candidate,10800,7525,30
+5,33,1,rules,10800,8575,30

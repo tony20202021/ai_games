@@ -260,6 +260,8 @@ public partial class Digger {
                 int i;
                 fallbackIndex.TryGetValue(set,out i);
                 if(i<candidates.Count){
+                    int goalCell=candidates[i][0];
+                    if(uncoveredSingles.Contains(goalCell) && (bags[goalCell-15] || FallCost(goalCell)>0))return;
                     fallbackIndex[set]=i+1;
                     StartApproach(now,candidates[i]);
                     return;

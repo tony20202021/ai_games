@@ -271,7 +271,7 @@ public partial class Digger {
             }
             else
             if(AdviceCases){
-                if(bot.reason!="risk" || bot.beforeAdvice==bot.heading || shoot)return;
+                if(bot.reason!=(ClearanceRisk?"clearance":"risk") || bot.beforeAdvice==bot.heading || shoot)return;
                 type="advice";
             }
             else if(LeadCases){

@@ -695,6 +695,15 @@ public partial class Digger {
         Check(columnRoutes[59][1]==14 && reserves[27].Count==2 && clusterRoutes.ContainsKey("12-42")
               && clusterRoutes.ContainsKey("12"),"seventh board endgames");
         Check(uncoveredSingles.Contains(42) && clusterRoutes.ContainsKey("42"),"seventh only if no bag above 42");
+        Check(fallbackRoutes["2-42"].Count==3,"seventh separated gems");
+        FinishCluster=true;
+        var split=new Digger{x=156,y=187,remaining=2};
+        split.gems[2]=split.gems[42]=split.bags[27]=true;
+        for(int i=0;i<4;i++)split.ArmFinish(i*300);
+        Check(split.routeStarted<0 && split.fallbackIndex.Count==0,"keep route in reserve while bag covers 42");
+        split.bags[27]=false;
+        split.ArmFinish(1200);
+        Check(split.routeStarted==1200 && FinishTarget==42 && split.routeColumn==9,"seventh alternate after bag clears");
         Array.Copy(fifth.gems,seventh.gems,150);
         Check(seventh.MatchRouteBoard() && !seventh.boardStraight && finishRoutes.Count==1 &&
             finishRoutes.ContainsKey(28),"fifth board restores ordinary finishing");
