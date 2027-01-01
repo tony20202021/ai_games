@@ -17,6 +17,8 @@ $continued="912,300,143,2,2,59,1,0,Emerald,Travel,route_4".Split(",")
 if(!(Test-DiggerRouteStart $spawn 639) -or (Test-DiggerRouteStart $spawn 642) -or (Test-DiggerRouteStart $continued 672)){
     throw "Count only genuine route starts"
 }
+$floorStart="0,156,187,3,0,42,0,0,Emerald,Travel,route_2".Split(",")
+if(!(Test-DiggerRouteStart $floorStart -100)){throw "Bottom row route missing"}
 "Route start counting passed"
 # Replay the recorded late bag arrival without loading the game.
 $caseDir=Join-Path $PSScriptRoot "runs/triage-check"

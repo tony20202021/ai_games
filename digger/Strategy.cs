@@ -76,19 +76,20 @@ public partial class Digger {
     static readonly Dictionary<string,int[]> retryClusters=new Dictionary<string,int[]>();
     static readonly Dictionary<int,int[]> recoveries=new Dictionary<int,int[]>();
     static readonly Dictionary<int,List<int[]>> reserves=new Dictionary<int,List<int[]>>();
+    static readonly HashSet<int> uncoveredSingles=new HashSet<int>();
     static readonly Dictionary<int,int[]> belowRoutes=new Dictionary<int,int[]>();
     public static void LoadRoutes(string path){
         ParseRoutes(System.IO.File.ReadLines(path));
     }
     static void ParseRoutes(IEnumerable<string> lines){
-        finishRoutes.Clear();priorityClusters.Clear();retryClusters.Clear();clusterRoutes.Clear();belowRoutes.Clear();reserves.Clear();columnRoutes.Clear();recoveries.Clear();
+        uncoveredSingles.Clear();finishRoutes.Clear();priorityClusters.Clear();retryClusters.Clear();clusterRoutes.Clear();belowRoutes.Clear();reserves.Clear();columnRoutes.Clear();recoveries.Clear();
         foreach(string line in lines){
             if(string.IsNullOrWhiteSpace(line))continue;
             var parts=line.Split('|');
             int[] a=Array.ConvertAll(parts[0].Split(','),int.Parse);
-            if((a.Length!=4 && ((a.Length<5 || a.Length>7) || a[4]!=1)) ||
-               (a.Length>=6 && (a[5]<9 || a[5]>14)) || (a.Length==7 && (a[6]<8 || a[6]>12)) || a[0]<0 || a[0]>=120 || a[0]%15<7 || a[1]<(a.Length>=5?2:7) || a[1]>14 ||
-               a[2]<a[0]/15+2 || a[2]>8 || a[3]<25 || a[3]>187)
+            if((a.Length!=4 && ((a.Length<5 || a.Length>8) || a[4]!=1)) ||
+               (a.Length>=6 && (a[5]<9 || a[5]>14)) || (a.Length>=7 && (a[6]<8 || a[6]>12)) || (a.Length==8 && (a[7]<8 || a[7]>14)) || a[0]<0 || a[0]>=120 || a[0]%15<7 || a[1]<(a.Length>=5?2:7) || a[1]>14 ||
+               a[2]<a[0]/15+2 || a[2]>(a.Length>=5?9:8) || a[3]<25 || a[3]>187)
                 throw new System.IO.InvalidDataException("Invalid route "+line);
             if(parts.Length==2 && parts[1]=="column"){
                 if(a[0]%15!=a[1])throw new System.IO.InvalidDataException("Column must lead through target");
@@ -115,7 +116,12 @@ public partial class Digger {
                 int[] cells=Array.ConvertAll(parts[1].Split('-'),int.Parse);
                 bool first=parts.Length==3 && parts[2]=="first";
                 bool retry=parts.Length==3 && parts[2]=="retry";
-                if((parts.Length!=2 && !first && !retry) || cells.Length>5 || Array.IndexOf(cells,a[0])<0)
+                bool open=parts.Length==3 && parts[2]=="open";
+                if(open){
+                    if(cells.Length!=1 || a[0]<15)throw new System.IO.InvalidDataException("Expected one gem below the top row");
+                    uncoveredSingles.Add(a[0]);
+                }
+                if((parts.Length!=2 && !first && !retry && !open) || cells.Length>5 || Array.IndexOf(cells,a[0])<0)
                     throw new System.IO.InvalidDataException("Invalid route cells "+line);
                 for(int j=0;j<cells.Length;j++)
                     if(cells[j]<0 || cells[j]>=150 || (j>0 && cells[j]<=cells[j-1]))
@@ -204,6 +210,10 @@ public partial class Digger {
         routeStarted=-1000;
         if(remaining>FinishLimit)ResetApproaches();
         if(remaining<1 || remaining>FinishLimit || Math.Abs(x-160)>8 || Math.Abs(y-187)>8)return;
+        if(remaining==1 && uncoveredSingles.Count>0){
+            int last=Array.IndexOf(gems,true);
+            if(uncoveredSingles.Contains(last) && (bags[last-15] || FallCost(last)>0))return;
+        }
         int[] preferred;
         if(retryClusters.Count>0){
             string set=VisibleTargets();
@@ -298,13 +308,14 @@ public partial class Digger {
         routeAttempts[target]++;
         sweep=route.Length>=5;
         routeLead=route.Length>=6?route[5]:9;
-        rowLead=route.Length==7?route[6]:8;
+        rowLead=route.Length>=7?route[6]:8;
+        bendLead=route.Length==8?route[7]:8;
         FinishTarget=target;routeColumn=route[1];exitY=25+18*route[2];openingShot=route[3];
         leg=0;routeStarted=now;
     }
     public static bool DipFinish,LeadSweep,LeadColumn,BridgeColumn;
     bool sweep;
-    int routeColumn,routeLead=9,rowLead=8;
+    int routeColumn,routeLead=9,rowLead=8,bendLead=8;
     int leg,exitY,openingShot,routeStarted;
     // Follow two vertical segments connected by a short lateral crossing.
     // Send the turn just before the crossing to compensate for input latency.
@@ -313,7 +324,7 @@ public partial class Digger {
         int tx=20+20*(FinishTarget%15),ty=25+18*(FinishTarget/15);
         int lane=20+routeColumn*20;
         if(leg==0 && (sweep || x>=291))leg=1;
-        if(leg==1 && y<=exitY+8)leg=2;
+        if(leg==1 && y<=exitY+bendLead)leg=2;
         bool east=sweep && lane>=160;
         int lead=(sweep?LeadSweep:LeadColumn)?14:routeLead;
         if(leg==2 && (east?x>=lane-lead:x<=lane+lead))leg=3;

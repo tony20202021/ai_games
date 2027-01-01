@@ -604,7 +604,9 @@ public partial class Digger {
                 string result=Path.Combine(folder,"lanes.csv");
                 File.WriteAllText(result,"trial,column,points,bend,follow,shotY,sweep,target,initialGems"+Environment.NewLine);
                 for(int trial=0;trial<2*columns.Length;trial++){
-                    Core.RestoreDecision();Array.Copy(initial,bot.pixels,initial.Length);bot.Read();
+                    Core.RestoreDecision();Array.Copy(initial,bot.pixels,initial.Length);
+                    // A restored trial has no previous position for the local player filter.
+                    bot.x=bot.y=-1;bot.Read();
                     if(bot.remaining!=initialCount || !bot.gems[FinishTarget] || Math.Abs(bot.x-160)>8 || Math.Abs(bot.y-187)>8)
                         throw new InvalidDataException("Mismatched lane start "+trial);
                     FinishColumn=columns[trial<columns.Length?trial:columns.Length*2-1-trial];

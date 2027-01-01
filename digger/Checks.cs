@@ -669,6 +669,7 @@ public partial class Digger {
             finishRoutes.ContainsKey(59) && !finishRoutes.ContainsKey(28),"seventh board routes");
         Check(columnRoutes[59][1]==14 && reserves[27].Count==2 && clusterRoutes.ContainsKey("12-42")
               && clusterRoutes.ContainsKey("12"),"seventh board endgames");
+        Check(uncoveredSingles.Contains(42) && clusterRoutes.ContainsKey("42"),"seventh only if no bag above 42");
         Array.Copy(fifth.gems,seventh.gems,150);
         Check(seventh.MatchRouteBoard() && !seventh.boardStraight && finishRoutes.Count==1 &&
             finishRoutes.ContainsKey(28),"fifth board restores ordinary finishing");
@@ -707,7 +708,29 @@ public partial class Digger {
         Array.Copy(layout.gems,seventh.gems,150);
         Check(!seventh.MatchRouteBoard() && finishRoutes.Count==0 && priorityClusters.Count==0 && reserves.Count==0,"unknown board has no routes");
         book.Clear();directBoards.Clear();
+        var firstBend=new Digger{x=160,y=90,remaining=3};
+        bool bendFire;
+        ParseRoutes(new[]{"12,10,3,183,1,9,8,11|11-12-42"});
+        firstBend.StartApproach(0,clusterRoutes["11-12-42"]);
+        Check(firstBend.FinishRoute(false,out bendFire)==0,"turn early before missing frame");
+        firstBend.StartApproach(300,new[]{12,10,3,183,1});
+        Check(firstBend.FinishRoute(false,out bendFire)==1,"restore ordinary first bend");
+        ParseRoutes(new[]{"42,12,9,159,1,12|11-12-42"});
+        firstBend.x=156;firstBend.y=187;
+        firstBend.StartApproach(600,clusterRoutes["11-12-42"]);
+        Check(firstBend.FinishRoute(false,out bendFire)==0 && firstBend.leg==2,"use bottom row");
+        firstBend.x=248;
+        Check(firstBend.FinishRoute(false,out bendFire)==1,"anticipate vertical shaft");
+        ParseRoutes(new[]{"42,12,6,183|42|open"});
+        var covered=new Digger{x=156,y=187,remaining=1};
+        covered.gems[42]=covered.bags[27]=true;
+        covered.ArmFinish(0);
+        Check(covered.routeStarted<0 && covered.routeAttempts[42]==0,"no route under a bag");
+        covered.bags[27]=false;
+        covered.ArmFinish(300);
+        Check(covered.routeStarted==300 && FinishTarget==42,"open shaft can be used");
         ParseRoutes(new[]{"26,9,8,183,1|26"});
+        Check(uncoveredSingles.Count==0,"reset bag conditions across boards");
         Check(HasRoutes && finishRoutes.Count==0,"exact-only table");
         var narrow=new Digger{x=160,y=187,remaining=2};
         narrow.gems[26]=narrow.gems[27]=true;FinishCluster=true;narrow.ArmFinish(0);
