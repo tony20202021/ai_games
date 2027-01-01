@@ -60,7 +60,14 @@ public sealed class Risk {
         }
         return rows;
     }
-    static Risk Fit(List<Trial> examples,int epochs){
+    // Features are relative to the attempted direction. Horizontal reflection
+    // exchanges the left and right threat channels, keeping gravity unchanged.
+    public static double[] TrainingInput(int[] values,bool reflect){
+        double[] x=Input(values);
+        if(reflect){double left=x[5];x[5]=x[6];x[6]=left;}
+        return x;
+    }
+    static Risk Fit(List<Trial> examples,int epochs,bool reflect){
         var r=new Risk(examples[0].values.Length);
         var rows=examples.ToArray();
         var random=new Random(218);
@@ -70,7 +77,7 @@ public sealed class Risk {
                 var a=rows[i];rows[i]=rows[j];rows[j]=a;
             }
             foreach(var t in rows)
-                r.net.Predict(Input(t.values),new double[]{1-.5*t.deaths,Math.Min(1,t.points/200.0)},.03/(1+pass*.05));
+                r.net.Predict(TrainingInput(t.values,reflect && pass%2==1),new double[]{1-.5*t.deaths,Math.Min(1,t.points/200.0)},.03/(1+pass*.05));
         }
         return r;
     }
@@ -101,7 +108,7 @@ public sealed class Risk {
             }
         }
     }
-    public static void Train(string data,string output,int epochs,double margin){
+    public static void Train(string data,string output,int epochs,double margin,bool reflect=false){
         var rows=Read(data);
         var runs=new SortedSet<string>();foreach(var t in rows)runs.Add(t.run);
         if(runs.Count<2)throw new InvalidOperationException("Need at least two separate games");
@@ -109,7 +116,7 @@ public sealed class Risk {
         using(var log=new StreamWriter(Path.Combine(output,"held-out.csv"))){
             log.WriteLine("position,type,old,new,old_deaths,new_deaths,old_points,new_points");
             foreach(string fold in runs){
-                var r=Fit(rows.FindAll(t=>t.run!=fold),epochs);
+                var r=Fit(rows.FindAll(t=>t.run!=fold),epochs,reflect);
                 var test=rows.FindAll(t=>t.run==fold);
                 for(int j=0;j<test.Count;j+=4){
                     Trial old;
@@ -121,7 +128,7 @@ public sealed class Risk {
                 }
             }
         }
-        var fitted=Fit(rows,epochs);fitted.net.Save(Path.Combine(output,"safety.net"),fitted.version);
+        var fitted=Fit(rows,epochs,reflect);fitted.net.Save(Path.Combine(output,"safety.net"),fitted.version);
         Console.WriteLine("starts={0} changed={1} deaths={2}->{3} points={4}->{5}",rows.Count/4,changed,priorDeaths,afterDeaths,priorPoints,afterPoints);
     }
 }

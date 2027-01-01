@@ -1,0 +1,5 @@
+"start","delay","group","firstExit","nextDown","gainDelta","saved","clearDelta"
+"0","0","other_first","2274","-1","325","0","0"
+"1","0","turn_first","153","-1","525","1","0"
+"2","0","turn_first","153","-1","-1400","1","0"
+"3","0","unused","-1","-1","0","0","0"

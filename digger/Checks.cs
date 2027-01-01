@@ -511,6 +511,11 @@ public partial class Digger {
         Check(!loot.gold[49] && loot.gold[50],"only mask gold in the path of a recent bag");
         loot.gold[49]=true;loot.MaskMovingLoot(207);
         Check(loot.gold[49],"release loot after the drop");
+        int[] features=new int[18];
+        features[4]=27;features[5]=80;features[6]=20;features[10]=1;
+        double[] mirrored=Risk.TrainingInput(features,true);
+        Check(mirrored[4]==.27 && mirrored[5]==.2 && mirrored[6]==.8 && mirrored[10]==1 &&
+              features[5]==80 && Risk.TrainingInput(features,false)[5]==.8,"mirror side threats only");
         var descending=new Digger{x=100,y=54,overhead=4,overheadAt=150,moving=3};
         descending.gems[33]=descending.bags[18]=true;
         Check(descending.DescentExit(34,153)<0,"skip exit with another overhead bag");

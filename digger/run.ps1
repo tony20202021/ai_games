@@ -3,6 +3,7 @@ param(
     [ValidateRange(0,119)][int]$SearchTarget,
     [ValidateRange(1,20)][int]$BridgePairs,
     [ValidateRange(1,20)][int]$TwinPairs,
+    [switch]$FlankCases,
     [switch]$DescentCases,
     [switch]$ExitCases,
     [switch]$CrossCases,
@@ -270,10 +271,11 @@ if($BridgePairs){
     if(!$RouteFile -or $StraightPairs -or $RoutePairs -or $BridgeTurn){throw "Use BridgePairs with RouteFile"}
     [Digger]::TestBridge=$true
 }
-if(($ExitCases -and $CrossCases) -or ($DescentCases -and ($ExitCases -or $CrossCases -or !$FallingPath))){throw "Choose one case type"}
-if($ExitCases -or $CrossCases -or $DescentCases){
+if(($FlankCases -and ($ExitCases -or $CrossCases -or $DescentCases)) -or ($ExitCases -and $CrossCases) -or ($DescentCases -and ($ExitCases -or $CrossCases -or !$FallingPath))){throw "Choose one case type"}
+if($ExitCases -or $CrossCases -or $DescentCases -or $FlankCases){
     if(!$Cases -or !$ContinueCases -or $CrowdCases -or $AdviceCases -or $DropCases -or $ApproachCases -or $LeadCases){throw "Use one case type with Cases and ContinueCases"}
     [Digger]::CrossCases=[bool]$CrossCases
+    [Digger]::FlankCases=[bool]$FlankCases
     [Digger]::DescentCases=[bool]$DescentCases
     [Digger]::ExitCases=[bool]$ExitCases
 }

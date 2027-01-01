@@ -234,7 +234,7 @@ public partial class Digger {
         Hold(keys[heading]);
         if(firing){Core.Press(Fire,true);readyAt=elapsed+w[5];}
     }
-    public static bool DescentCases,ExitCases,DropCases,CrowdCases,LeadCases,AdviceCases;
+    public static bool FlankCases,DescentCases,ExitCases,DropCases,CrowdCases,LeadCases,AdviceCases;
     public static void Collect(int limit,int length,int repeats){
         int next=0;
         var seen=new Dictionary<string,int>();
@@ -243,7 +243,12 @@ public partial class Digger {
             int cell=Col(bot.x)+15*Row(bot.y);
             int gem=bot.plan.aim==Aim.Emerald?bot.plan.target:-1;
             string type=null;
-            if(DescentCases){
+            if(FlankCases){
+                if(!shoot || bot.plan.aim!=Aim.Shoot || bot.moving<0 ||
+                   bot.moving%2==bot.heading%2 || bot.Crowd(cell,4)<2)return;
+                type="flank";
+            }
+            else if(DescentCases){
                 if(shoot || bot.DescentSide(cell,time)<0)return;
                 type="descent";
             }

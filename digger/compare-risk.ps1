@@ -28,4 +28,4 @@ for($i=0;$i -lt $delays.Count;$i++){
     & "$PSScriptRoot/join-pair.ps1" -Root $root -Index $i -Frames $Frames
 }
 & "$PSScriptRoot/compare-prefix.ps1" -Folder $root -Pixels
-& "$PSScriptRoot/review-pairs.ps1" -Folder $root
+& "$PSScriptRoot/review-pairs.ps1" -Folder $root -TraceBags
