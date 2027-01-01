@@ -14,7 +14,7 @@ public static partial class Goose {
                    (!Manage || (Count(x-10,y-18,22,14,0x55ffff)>=24 &&
                     Count(x-14,y-6,30,14,0x5555ff)>=12)))matches++;
             }
-            int score=matches*20-Math.Abs(x-previous);
+            int score=matches*20-Math.Min(Map!=null?35:640,Math.Abs(x-previous));
             if(matches>=2 && score>best){best=score;center=x;}
         }
         return center;
@@ -120,8 +120,11 @@ public static partial class Goose {
             using(var window=watch?new FrameWindow("Star Goose - pilot"):null)
             using(var hud=watch || !Manage?null:new StreamWriter(Path.Combine(dir,"hud.csv")))
             using(var log=watch?null:new StreamWriter(Path.Combine(dir,"pilot.csv"))){
-                if(log!=null)log.WriteLine("frame,x,goal,steer,mask,lives,kind");
+                if(log!=null)log.WriteLine("frame,x,goal,steer,mask,lives,kind,stage");
                 var resource=new Resources(hud);
+                int stage=1,connector=0;
+                var route=new Route();
+                var surveyed=new System.Collections.Generic.HashSet<string>();
                 int lostGrid=0,tube=0,exited=0,entries=0;bool rocket=false,gas=false;
                 int prev=320,goal=320,until=0,steer=0;
                 for(int t=0;watch || t<frames;t++){
@@ -153,8 +156,14 @@ public static partial class Goose {
                     int yellow=Legacy?Yellow():-1;
                     if(t%12==0 && Color(62,14)==0xffffff){
                         int observed=Collected();
+                        if(mask==63 && Count(64,20,508,200,0x000000)>13000 && Count(64,20,508,200,0x00aaaa)>450)connector++;
                         repeat=observed==candidate?repeat+1:1;
                         candidate=observed;
+                        if(repeat>=3 && observed==0 && mask==63 && connector>=3 && Count(34,354,26,12,0xffff55)>20){
+                            stage++;mask=0;best=0;first=frames;entries=0;connector=0;exited=0;until=0;
+                            route=new Route(stage);
+                            if(!watch)Core.Save(Path.Combine(dir,"level"+stage+".png"));
+                        }
                         if(repeat>=3 && Bits(observed)>=Bits(mask)){
                             if(Bits(observed)>best){best=Bits(observed);first=t;until=0;}
                             mask=observed;
@@ -180,20 +189,28 @@ public static partial class Goose {
                     }
                     int predicted=x+delta*(Legacy?3:p[7]);
                     int key=(Supply && tube>=48) || x<0 || Math.Abs(goal-predicted)<15?0:(goal<predicted?276:275);
-                    if(Manage)resource.Update(t,x,delta,tube,mask,ref goal,ref key);
+                    if(Manage){
+                        if(Survey || Map!=null){
+                            string area=route.Observe(t,tube);
+                            if(area!=null && area!="unknown" && Survey && surveyed.Add(area))
+                                Compare(dir,area,t,prev,steer,mask,resource,route);
+                        }
+                        resource.Update(t,x,delta,tube,mask,ref goal,ref key);
+                        route.Steer(t,tube,x,delta,ref goal,ref key,lostGrid);
+                    }
                     if(key!=steer){
                         if(steer!=0)Core.Press(steer,false);
                         if(key!=0)Core.Press(key,true);
                         steer=key;
                     }
                     if(log!=null){
-                        log.WriteLine("{0},{1},{2},{3},{4},{5},{6}",t,x,goal,key,mask,lives,kind);
-                        if(!Quiet && t%150==0)Core.Save(Path.Combine(dir,"step"+t+".png"));
+                        log.WriteLine("{0},{1},{2},{3},{4},{5},{6},{7}",t,x,goal,key,mask,lives,kind,stage);
+                        if(!Quiet && (t%150==0 || (Map!=null && t>5340 && t<5860 && t%30==0)))Core.Save(Path.Combine(dir,"step"+t+".png"));
                     }
                 }
                 if(!watch){
                     Core.Save(Path.Combine(dir,"end.png"));
-                    File.WriteAllText(Path.Combine(dir,"result.csv"),"gems,mask,lives,first\n"+best+","+mask+","+lives+","+first+"\n");
+                    File.WriteAllText(Path.Combine(dir,"result.csv"),"gems,mask,lives,first,stage,total\n"+best+","+mask+","+lives+","+first+","+stage+","+((stage-1)*6+best)+"\n");
                 }
             }
         }finally{Core.Close();}

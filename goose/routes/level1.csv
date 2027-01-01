@@ -1,0 +1,9 @@
+yellow,left
+ammo,normal
+shield,exit-left
+fuel,enter
+# After FUEL, aim for pink, then blue, then cyan
+pink,392
+blue,200
+cyan,488
+gap,426

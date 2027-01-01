@@ -8,7 +8,8 @@ public static partial class Goose {
         int lastLives=3,fuel,ammo,shield,stock,gate=-1,gateUntil,burst,cool,begin,armAt=210;
         bool firing=true,pressed,armed;
         int button=110,side=1,run=0,mode,eyes,missiles,shots;
-        readonly StreamWriter log;
+        StreamWriter log;
+        public Resources Fork(){var c=(Resources)MemberwiseClone();c.log=null;return c;}
         public Resources(StreamWriter output){log=output;
             if(log!=null)log.WriteLine("frame,fuelRed,ammoGreen,shieldBlue,stock,gate,tunnel,eyes,direction,fire,button,launchAttempts,fireFrames");
         }
@@ -72,7 +73,9 @@ public static partial class Goose {
                     key=Math.Abs(stop-goal)<16?0:stop>goal?276:275;
                 }
             }
-            if(!inside && gate<0 && t>=cool && ammo>10 && Target(x)){
+            bool defend=Map!=null && (mask&21)==21 && ammo<106;
+            if(defend && !inside && ammo>12 && (ammo>50 || (mask&8)!=0) && t%42<18 && x>0 && ((Math.Abs(x-200)<33 && (mask&8)==0) || (Math.Abs(x-488)<38 && (mask&32)==0)))burst=t+9;
+            if(!inside && (gate<0 || defend) && t>=cool && ammo>10 && Target(x)){
                 burst=t+15;cool=t+42;
             }
             bool fire=!inside && t<burst && ammo>0;
@@ -84,7 +87,7 @@ public static partial class Goose {
                     button=missiles%2==0?110:109;
                     Send(button,true);armed=true;begin=t;armAt=t+54;
                 }else if(armed && ((inside && tube>=Launch && eyes>=18 && mode==0) ||
-                          (!inside && gate<0 && mask==0 && t>=600 && Target(x) && t-begin>360))){
+                          (!inside && ((gate<0 && mask==0 && t>=600 && Target(x) && t-begin>360) || (defend && t-begin>36 && ((Math.Abs(x-200)<34 && (mask&8)==0) || (x>455 && (mask&8)!=0))))))){
                     Send(button,true);armed=false;begin=t;armAt=t+120;missiles++;
                     if(inside)mode=1;
                 }
