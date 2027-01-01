@@ -1,0 +1,7 @@
+"run","stage","grave","x","y","flags","repeatCount","target","aim","reason","bagEvidence","bagArrival","arrivalDx","arrivalDy","frames"
+"0-rules","2","927","199","118","gem+crowd","0","39","Escape","keep","none","-1","-1","-1","807,837,858,873,888,927"
+"0-candidate","2","927","199","118","gem+crowd","0","39","Escape","keep","none","-1","-1","-1","807,837,858,873,888,927"
+"1-rules","2","831","111","169","other","0","94","Escape","keep","none","-1","-1","-1","711,741,762,777,792,831"
+"2-rules","2","1023","79","37","crowd+turns","0","19","Emerald","replan","none","-1","-1","-1","903,933,954,969,984,1023"
+"3-candidate","2","978","19","151","turns","0","120","Emerald","keep","none","-1","-1","-1","858,888,909,924,939,978"
+"3-rules","2","978","19","151","turns","0","120","Emerald","keep","none","-1","-1","-1","858,888,909,924,939,978"

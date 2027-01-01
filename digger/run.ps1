@@ -66,6 +66,7 @@ param(
     [switch]$DetectHobbins,
     [switch]$LeadSweep,
     [switch]$LeadColumn,
+    [switch]$BridgeColumn,
     [switch]$DipFinish,
     [switch]$PairFinish,
     [switch]$ChainGems,
@@ -120,6 +121,7 @@ if($Watch -and $Review){throw "Review is for headless runs"}
 [Digger]::BridgeTurn=[bool]$BridgeTurn
 [Digger]::LeadSweep=[bool]$LeadSweep
 [Digger]::LeadColumn=[bool]$LeadColumn
+[Digger]::BridgeColumn=[bool]$BridgeColumn
 [Digger]::DipFinish=[bool]$DipFinish
 [Digger]::PairFinish=[bool]$PairFinish
 [Digger]::ChainGems=[bool]$ChainGems
@@ -258,6 +260,7 @@ if($PairBaseline){
 if($RoutePairs){
     if(!$RouteFile -or $StraightPairs -or !$EarlyTurns){throw 'Use RoutePairs with RouteFile and EarlyTurns alone'}
     [Digger]::PairRoute=(Resolve-Path $RouteFile).Path
+    [Digger]::ChallengerFirst=[bool]$ChallengerFirst
 }
 if($BridgePairs){
     if(!$RouteFile -or $StraightPairs -or $RoutePairs -or $BridgeTurn){throw "Use BridgePairs with RouteFile"}
@@ -283,7 +286,7 @@ if($testPolicy){
     [Digger]::TestTurnShot=[bool]$TurnShotPair
     [Digger]::ChallengerFirst=[bool]$ChallengerFirst
 }
-if($ChallengerFirst -and !$RiskChallenger -and !$testPolicy){throw "Use ChallengerFirst with RiskChallenger"}
+if($ChallengerFirst -and !$RiskChallenger -and !$testPolicy -and !$RoutePairs){throw "ChallengerFirst requires a paired route, risk or tactical test"}
 if($RiskChallenger){
     [Digger]::ChallengerFirst=[bool]$ChallengerFirst
     if(!$RiskModel -or $StraightPairs -or $RoutePairs -or $BridgePairs -or $InterceptPairs -or $TwinPairs -or $RetreatTest -or $TimeShot -ge 0){throw "Compare two risk models alone"}

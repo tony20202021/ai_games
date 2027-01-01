@@ -3,14 +3,17 @@ param(
     [Parameter(Mandatory)][string]$States,
     [string]$Baseline,
     [string]$Challenger,
+    [switch]$SharedStart,
     [switch]$RetryColumn,
     [switch]$LeadColumn,
+    [switch]$BridgeColumn,
     [ValidateRange(60,200000)][int]$Frames=1530
 )
 $ErrorActionPreference='Stop'
-if($Frames%3 -or ([int][bool]$Challenger+[int]$RetryColumn.IsPresent+[int]$LeadColumn.IsPresent) -ne 1){
-    throw 'Use a multiple of 3 frames and one of Challenger, RetryColumn, LeadColumn'
+if($Frames%3 -or ([int][bool]$Challenger+[int]$RetryColumn.IsPresent+[int]$LeadColumn.IsPresent+[int]$BridgeColumn.IsPresent) -ne 1){
+    throw 'Use a multiple of 3 frames and one of Challenger, RetryColumn, LeadColumn, BridgeColumn'
 }
+if($SharedStart -and !$Challenger){throw "SharedStart requires two route files"}
 if(!$Baseline){$Baseline="$PSScriptRoot/results/finish6.route"}
 $cases=@(Get-Content -LiteralPath $States)
 if(!$cases.Count){throw 'Empty list'}
@@ -27,11 +30,20 @@ $cases|Set-Content "$root/states.txt" -Encoding ASCII
 'start,delay,order,variant,frames,points,shots'|Set-Content "$root/comparison.csv" -Encoding ASCII
 for($i=0;$i -lt $cases.Count;$i++){
     $src,$id=$cases[$i].Split('/')
+    if($SharedStart){
+        $options=@()
+        if($i%2){$options+="-ChallengerFirst"}
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/run.ps1" -Folder "$root/pair-$i" -LoadBoard "$PSScriptRoot/runs/$src/ending-$id.gz" -Frames $Frames -Review -EarlyTurns -FallingPath -FinishCluster -RoutePairs 1 -RouteFile "$root/candidate.route" -PairBaseline "$root/rules.route" -Policy "$PSScriptRoot/results/memory1.plan" @options
+        if($LASTEXITCODE){throw "Trial failed on $state"}
+        & "$PSScriptRoot/join-pair.ps1" -Root $root -Index $i -Frames $Frames
+        continue
+    }
     foreach($order in 0,1){
         $v=($i+$order)%2
         $variant=@('rules','candidate')[$v]
         $p="$root/$i-$variant"
         $option=@()
+        if($BridgeColumn){$option+="-LeadColumn";if($v){$option+="-BridgeColumn"}}
         if($v -and $LeadColumn){$option+="-LeadColumn"}
         if($v -and $RetryColumn){$option+='-RetryColumn'}
         & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/run.ps1" -Folder $p -LoadBoard "$PSScriptRoot/runs/$src/ending-$id.gz" -Frames $Frames -Review -EarlyTurns -FallingPath -FinishCluster -RouteFile "$root/$variant.route" -Policy "$PSScriptRoot/results/memory1.plan" @option
@@ -42,5 +54,6 @@ for($i=0;$i -lt $cases.Count;$i++){
         "$i,0,$order,$variant,$Frames,$($a[-1].points),$shots"|Add-Content "$root/comparison.csv" -Encoding ASCII
     }
 }
+& "$PSScriptRoot/compare-prefix.ps1" -Folder $root -Pixels
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/review-pairs.ps1" -Folder $root
 if($LASTEXITCODE){throw 'Ending review failed'}
