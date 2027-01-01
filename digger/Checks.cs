@@ -612,6 +612,7 @@ public partial class Digger {
         Check(seventh.MatchRouteBoard() && !seventh.boardStraight && finishRoutes.Count==1 &&
             finishRoutes.ContainsKey(28),"fifth board restores ordinary finishing");
         Check(clusterRoutes.ContainsKey("42") && !finishRoutes.ContainsKey(42),"42 exact only");
+        Check(priorityClusters.Count==0 && reserves[28].Count==2,"two reserves on board five");
         var lone=new Digger{x=160,y=187,remaining=2};
         lone.gems[42]=lone.gems[25]=true;
         FinishCluster=true;
@@ -624,9 +625,11 @@ public partial class Digger {
         FinishCluster=false;
         layout.gems[15]=true;layout.gems[0]=false;
         Check(layout.MatchRouteBoard() && clusterRoutes.ContainsKey("42"),"sixth board single gem finish");
+        Check(priorityClusters.Count==2 && reserves[28].Count==2,"sixth board group routes");
+        Check(priorityClusters["25-26-28"][6]==11 && priorityClusters["25-26-28-42-43"].Length==6,"group turn leads");
         layout.gems[15]=false;layout.gems[0]=true;
         Array.Copy(layout.gems,seventh.gems,150);
-        Check(!seventh.MatchRouteBoard() && finishRoutes.Count==0,"unknown board has no routes");
+        Check(!seventh.MatchRouteBoard() && finishRoutes.Count==0 && priorityClusters.Count==0 && reserves.Count==0,"unknown board has no routes");
         book.Clear();directBoards.Clear();
         var vision=new Digger();
         for(int j=18;j<=25;j++)for(int i=296;i<301;i++)vision.map[j*320+i]=2;

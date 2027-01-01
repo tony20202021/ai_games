@@ -4,6 +4,7 @@ param(
     [string]$Baseline,
     [string]$Challenger,
     [switch]$SharedStart,
+    [switch]$FinishStraight,
     [switch]$RetryColumn,
     [switch]$LeadColumn,
     [switch]$BridgeColumn,
@@ -31,7 +32,7 @@ $cases|Set-Content "$root/states.txt" -Encoding ASCII
 for($i=0;$i -lt $cases.Count;$i++){
     $src,$id=$cases[$i].Split('/')
     if($SharedStart){
-        $options=@()
+        $options=@();if($FinishStraight){$options+="-FinishStraight"}
         if($i%2){$options+="-ChallengerFirst"}
         & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/run.ps1" -Folder "$root/pair-$i" -LoadBoard "$PSScriptRoot/runs/$src/ending-$id.gz" -Frames $Frames -Review -EarlyTurns -FallingPath -FinishCluster -RoutePairs 1 -RouteFile "$root/candidate.route" -PairBaseline "$root/rules.route" -Policy "$PSScriptRoot/results/memory1.plan" @options
         if($LASTEXITCODE){throw "Trial failed on $state"}
@@ -42,7 +43,7 @@ for($i=0;$i -lt $cases.Count;$i++){
         $v=($i+$order)%2
         $variant=@('rules','candidate')[$v]
         $p="$root/$i-$variant"
-        $option=@()
+        $option=@();if($FinishStraight){$option+="-FinishStraight"}
         if($BridgeColumn){$option+="-LeadColumn";if($v){$option+="-BridgeColumn"}}
         if($v -and $LeadColumn){$option+="-LeadColumn"}
         if($v -and $RetryColumn){$option+='-RetryColumn'}
