@@ -11,7 +11,7 @@ public partial class Digger {
     public static void CheckGems(string dir, TextWriter output){
         var b=new Digger();
         var visits=new Dictionary<int,Visit>();
-        int lastSeen=-100,frame=0;
+        int lastSeen=-100,frame=0,previousX=-1,previousY=-1;
         using(var input=new GZipStream(File.OpenRead(Path.Combine(dir,"play.frames.gz")),CompressionMode.Decompress))
         using(var csv=new StreamReader(Path.Combine(dir,"play.csv"))){
             csv.ReadLine();
@@ -23,6 +23,10 @@ public partial class Digger {
                 if(t!=frame)throw new InvalidDataException("timing");
                 frame+=3;
                 if(x<0 || y<0)continue;
+                // A remote one-frame false positive cannot establish that the
+                // machine left a gem. Reacquire on the next observation.
+                if(t-lastSeen==3 && PlayerJump(previousX,previousY,x,y))continue;
+                previousX=x;previousY=y;
                 if(t-lastSeen>30)visits.Clear();
                 lastSeen=t;
                 int score=int.Parse(f[13]),respawn=int.Parse(f[14]),d=int.Parse(f[6]);

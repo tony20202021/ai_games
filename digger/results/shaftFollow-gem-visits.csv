@@ -1,0 +1,5 @@
+run,target,start,closest,distance,away,back,changes,reason,gain
+0-candidate,107,5265,5265,19,5274,5292,1,keep,50
+0-rules,88,1227,1233,17,1236,1245,0,keep,0
+1-rules,88,1227,1233,17,1236,1245,0,keep,0
+2-rules,88,1227,1233,17,1236,1245,0,keep,0

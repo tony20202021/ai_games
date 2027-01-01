@@ -36,7 +36,7 @@ $records=foreach($game in Import-Csv -LiteralPath $Coverage|Group-Object series,
             $route=if(Test-DiggerRouteStart $a -99){$a[5]}else{-1}
             [pscustomobject]@{
                 series=$series;run=$name;stage=$stage.stage;initial=$stage.initial;cells=$cells;attempt=$tries
-                start=$from;ticks=$until-$from;route=$route;opening=[string]'RULD'[[int]$a[6]]
+                start=$from;ticks=$until-$from;route=$route;reason=$a[10];opening=[string]'RULD'[[int]$a[6]]
                 repeats=@($lost|Where-Object {$_.flags -match 'repeat'}).Count;graves=$lost.Count;flags=$lost.flags -join '/';outcome=$result
             }
         }

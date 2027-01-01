@@ -1,0 +1,7 @@
+"start","first","pixelsChecked","firstPixel","observation","command","rules","candidate","change","firstStraight"
+"0","observation","1","423","477","477","clear_shot","keep","3/1>3/0","-1"
+"1","observation","1","753","753","807","unseen","keep","1/0>0/0","-1"
+"2","observation","1","207","207","252","early_turn","keep","0/0>3/0","-1"
+"3","observation","1","504","504","540","keep","keep","0/0>1/0","-1"
+"4","observation","1","732","1941","1944","keep","early_turn","1/0>0/0","-1"
+"5","observation","1","1110","1113","1800","keep","unseen","1/0>2/0","-1"

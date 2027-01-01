@@ -23,7 +23,7 @@ Copy-Item -LiteralPath $new -Destination "$root/challenger.net"
 for($i=0;$i -lt $delays.Count;$i++){
     $pair="$root/pair-$i"
     $order=@();if($TurnShotPair){$order+="-TurnShotPair"}elseif($EscapePair){$order+="-EscapePair"}else{$order+=@("-RiskChallenger","$root/challenger.net")};if($i%2){$order+='-ChallengerFirst'}
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/run.ps1" -Folder $pair -Delay $delays[$i] -Frames $Frames -Review -EarlyTurns -FallingPath -FinishCluster -RouteBook "$PSScriptRoot/results/boards.routes" -RiskModel "$root/baseline.net" -CrowdRisk -HoldAdvice -EarlyRiskOnly -Policy "$PSScriptRoot/results/memory1.plan" @order
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/run.ps1" -Folder $pair -Delay $delays[$i] -Frames $Frames -Review -LocalPlayer -EarlyTurns -FallingPath -FinishCluster -RouteBook "$PSScriptRoot/results/boards.routes" -RiskModel "$root/baseline.net" -CrowdRisk -HoldAdvice -EarlyRiskOnly -Policy "$PSScriptRoot/results/memory1.plan" @order
     if($LASTEXITCODE){throw "Failed game pair $i"}
     & "$PSScriptRoot/join-pair.ps1" -Root $root -Index $i -Frames $Frames
 }

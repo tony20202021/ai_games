@@ -81,6 +81,10 @@ param(
     [switch]$ChallengerFirst,
     [switch]$FollowShaft,
     [switch]$ShaftPair,
+    [switch]$BagColumnPair,
+    [switch]$CyclePair,
+    [switch]$LocalPlayer,
+    [switch]$LocalPair,
     [switch]$MinePair,
     [switch]$EscapePair,
     [switch]$TurnShotPair,
@@ -122,6 +126,8 @@ if($Watch -and $Review){throw "Review is for headless runs"}
 [Digger]::RetryProgress=[bool]$RetryProgress
 [Digger]::RetryColumn=[bool]$RetryColumn
 [Digger]::FinishStraight=[bool]$FinishStraight
+if($LocalPlayer -and $LocalPair){throw 'LocalPair toggles LocalPlayer itself'}
+[Digger]::LocalPlayer=[bool]$LocalPlayer
 [Digger]::DetectHobbins=[bool]$DetectHobbins
 [Digger]::BridgeTurn=[bool]$BridgeTurn
 [Digger]::LeadSweep=[bool]$LeadSweep
@@ -286,12 +292,15 @@ if($InterceptPairs){
     [Digger]::TestIntercept=$true
 }
 if($FollowShaft -and !$ShaftPair){throw "FollowShaft requires ShaftPair"}
-if(([int]$ShaftPair.IsPresent+[int]$MinePair.IsPresent+[int]$EscapePair.IsPresent+[int]$TurnShotPair.IsPresent) -gt 1 -or ($ShaftPair -and (!$FallingPath -or $DodgeDrop))){throw "Choose one paired test"}
-$testPolicy=$EscapePair -or $TurnShotPair -or $MinePair -or $ShaftPair
+if(([int]$CyclePair.IsPresent+[int]$BagColumnPair.IsPresent+[int]$LocalPair.IsPresent+[int]$ShaftPair.IsPresent+[int]$MinePair.IsPresent+[int]$EscapePair.IsPresent+[int]$TurnShotPair.IsPresent) -gt 1 -or ($ShaftPair -and (!$FallingPath -or $DodgeDrop))){throw "Choose one paired test"}
+$testPolicy=$EscapePair -or $TurnShotPair -or $MinePair -or $ShaftPair -or $LocalPair -or $BagColumnPair -or $CyclePair
 if($testPolicy){
     if(!$RiskModel -or ![Digger]::MotionRisk -or !$CrowdRisk -or !$HoldAdvice -or $StraightPairs -or $RoutePairs -or $BridgePairs -or $InterceptPairs -or $TwinPairs -or $RetreatTest -or $TimeShot -ge 0 -or $RiskChallenger){throw "Use paired tactics with a motion risk model, CrowdRisk and HoldAdvice"}
     [Digger]::FollowShaft=[bool]$FollowShaft
     [Digger]::TestShaft=[bool]$ShaftPair
+    [Digger]::TestBagColumn=[bool]$BagColumnPair
+    [Digger]::TestCycle=[bool]$CyclePair
+    [Digger]::TestLocal=[bool]$LocalPair
     [Digger]::TestMine=[bool]$MinePair
     [Digger]::TestEscape=[bool]$EscapePair
     [Digger]::TestTurnShot=[bool]$TurnShotPair

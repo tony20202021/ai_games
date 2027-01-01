@@ -1,0 +1,7 @@
+"start","first","pixelsChecked","firstPixel","observation","command","rules","candidate","change","firstStraight"
+"0","observation","1","1491","1491","1503","replan","keep","2/0>1/0","-1"
+"1","observation","1","594","594","621","keep","keep","1/0>0/0","-1"
+"2","action","1","513","531","507","keep","risk","1/0>0/0","-1"
+"3","observation","1","1785","1785","1791","keep","clear_shot","0/0>3/0","-1"
+"4","observation","1","207","207","243","keep","gem_gone","1/0>0/0","-1"
+"5","observation","1","162","591","609","early_turn","keep","0/0>1/0","-1"

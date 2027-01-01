@@ -1,0 +1,7 @@
+"start","first","pixelsChecked","firstPixel","observation","command","rules","candidate","change","firstStraight"
+"0","observation","1","135","150","1164","keep","clear_shot","2/0>1/0","-1"
+"1","observation","1","1140","1140","1146","keep","keep","1/0>3/0","-1"
+"2","observation","1","189","189","192","gem_gone","gold_visible","2/0>1/0","-1"
+"3","observation","1","2511","2511","2514","keep","early_turn","1/0>0/0","-1"
+"4","observation","1","621","630","1080","keep","early_turn","0/0>3/0","-1"
+"5","observation","1","1734","2787","2787","threat","keep","2/0>1/0","-1"

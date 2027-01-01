@@ -127,6 +127,10 @@ public partial class Digger {
         for(int d=-1;d<=1;d++)if(map[k+4*320+d]!=3)return false;
         return true;
     }
+    public static bool LocalPlayer,TestLocal;
+    static bool PlayerJump(int px,int py,int cx,int cy){
+        return px>0 && py>0 && Math.Abs(cx-px)+Math.Abs(cy-py)>32;
+    }
     void ReadMap(){
         remaining=0;enemies.Clear();
         for(int id=0;id<150;id++){
@@ -166,6 +170,7 @@ public partial class Digger {
             }
             if(map[k]!=1 || map[k+1]!=1 || map[k-1]!=1 || map[k-320]!=1 || map[k+320]!=1 ||
                 map[k-321]!=1 || map[k+321]!=1 || map[k+319]!=1 || map[k-319]!=1)continue;
+            if(LocalPlayer && PlayerJump(x,y,i,j))continue;
             if(bonus && i>=292 && i<=307 && j>=26 && j<=32)continue;
             int red=0,black=0;
             for(int v=-4;v<=4;v++)for(int u=-5;u<=5;u++){
@@ -189,12 +194,23 @@ public partial class Digger {
         }
         return danger;
     }
+    public static bool BagColumn,TestBagColumn;
+    bool UnderBag(int gem){
+        // Only change the priority of a short continuous column. A lone
+        // remaining gem must still be reachable.
+        for(int p=gem-15;p>=0 && p>=gem-60;p-=15){
+            if(bags[p])return true;
+            if(!gems[p] && !tunnel[p])break;
+        }
+        return false;
+    }
     int Target(int here){
         int chosen=-1,best=int.MinValue;
         for(int i=0;i<150;i++)if(gems[i]){
             int neighbors=0;
             for(int j=0;j<150;j++)if(gems[j] && Dist(i,j)==1)neighbors++;
             int score=-100*Dist(i,here)+w[0]*neighbors-w[1]*Danger(i)+(i==goal?w[2]:0);
+            if(BagColumn && UnderBag(i))score-=w[6];
             if(memory!=null)score-=memory.failed[i]*w[7];
             if(score>best){best=score;chosen=i;}
         }
@@ -417,6 +433,7 @@ public partial class Digger {
                         if(axis<=4 || blocked>=4)heading=Move(here);
                         shoot=ready && CanShoot();
                     }
+                    if(BreakCycle)heading=ChangeOpening(t,t==0 || absent>=10,here,heading,shoot);
                     if(Examine!=null)Examine(this,t,shoot,fireWait);
                     Hold(keys[heading]);
                     if(shoot){shots++;fireWait=layered?w[5]:50;}
@@ -468,6 +485,9 @@ public partial class Digger {
                 else if(TestIntercept)Intercept=candidate;
                 else if(TestTwin)TwinGuard=candidate;
                 else if(TestShaft)ShaftExit=candidate;
+                else if(TestBagColumn)BagColumn=candidate;
+                else if(TestCycle)BreakCycle=candidate;
+                else if(TestLocal)LocalPlayer=candidate;
                 else if(TestMine)SafeMine=candidate;
                 else if(TestEscape)EscapeLookahead=candidate;
                 else if(TestTurnShot)WaitForTurn=candidate;
@@ -489,6 +509,9 @@ public partial class Digger {
         RiskEstimate=savedRisk;
         if(TestTwin)TwinGuard=false;
         if(TestShaft)ShaftExit=false;
+        if(TestBagColumn)BagColumn=false;
+        if(TestCycle)BreakCycle=false;
+        if(TestLocal)LocalPlayer=false;
         if(TestMine)SafeMine=false;
         if(TestEscape)EscapeLookahead=false;
         if(TestTurnShot)WaitForTurn=false;

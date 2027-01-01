@@ -676,6 +676,42 @@ public partial class Digger {
         return f;
     }
     int adviceUntil,adviceDir=-1,adviceX,adviceY;
+    public static bool BreakCycle,TestCycle;
+    readonly Queue<int> openings=new Queue<int>();
+    string openingSet;
+    int alternateUntil,alternateDir;
+    int ChangeOpening(int now,bool spawn,int here,int direction,bool fire){
+        if(spawn){
+            alternateUntil=0;
+            string set=remaining>0 && remaining<=5 && here==142 && plan.aim==Aim.Emerald?VisibleTargets():null;
+            if(set==null || set!=openingSet)openings.Clear();
+            openingSet=set;
+            if(set==null)return direction;
+            if(openings.Count==4){
+                var a=openings.ToArray();
+                if(a[0]==a[2] && a[1]==a[3] && a[0]!=a[1] && a[0]%4!=a[1]%4 &&
+                   !reason.StartsWith("route_")){
+                    for(int d=0;d<3;d++){
+                        if(d==a[0]%4 || d==a[1]%4)continue;
+                        alternateDir=d;alternateUntil=now+24;
+                    }
+                }
+                openings.Dequeue();
+            }
+        }
+        if(now<alternateUntil){
+            int next=Next(here,alternateDir);
+            if(fire || plan.aim!=Aim.Emerald || next<0 || blocked>=3 || bags[next] ||
+               (next>=15 && bags[next-15]) || FallCost(next)>0 || Crowd(next,2)>0 || Danger(next)>12)
+                alternateUntil=0;
+            else{
+                reason="cycle_exit";
+                direction=alternateDir;
+            }
+        }
+        if(spawn)openings.Enqueue(goal*4+direction);
+        return direction;
+    }
     public static bool BagVeto;
     bool AdviceAllowed(int here,int d){
         int next=Next(here,d);
