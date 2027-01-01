@@ -30,3 +30,16 @@ foreach($session in 'second-three','second-fuel'){
 $fuel=Import-Csv "$PSScriptRoot/results/second-fuel-hud.csv"
 if(!($fuel|Where-Object {$_.frame -eq 9000 -and $_.fuelRed -eq 72 -and [int]$_.tunnel -gt 0})){throw 'Second fuel tunnel'}
 'Second level checks passed'
+$history=Import-Csv "$PSScriptRoot/results/onward-310.csv"
+if($history.Count -ne 310 -or @($history|Where-Object {$_.stage -eq 2 -and $_.mask -eq 15}).Count -ne 37){throw 'Campaign history mismatch'}
+foreach($session in 'second-four','second-repeat'){
+    $trace=Import-Csv "$PSScriptRoot/results/$session.csv"
+    $sequence=($trace|Where-Object stage -eq 2|Select-Object -ExpandProperty mask -Unique) -join ','
+    if($trace[0].stage -ne 1 -or $sequence -ne '0,1,5,7,15'){throw "Unexpected progression in $session ($sequence)"}
+    $blue=$trace|Where-Object mask -eq 15|Select-Object -First 1
+    $loss=$trace|Where-Object {[int]$_.frame -gt [int]$blue.frame -and [int]$_.lives -lt [int]$blue.lives}|Select-Object -First 1
+    if([int]$loss.frame-[int]$blue.frame -ne 96){throw "Check post-blue interval in $session"}
+    $panel=Import-Csv "$PSScriptRoot/results/$session-hud.csv"
+    if(!($panel|Where-Object {$_.frame -eq $blue.frame -and [int]$_.shieldBlue -gt 0})){throw "Missing HUD in $session"}
+}
+'Fourth crystal traces passed'

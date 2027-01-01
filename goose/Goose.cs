@@ -218,7 +218,7 @@ public static partial class Goose {
                     if(log!=null){
                         log.WriteLine("{0},{1},{2},{3},{4},{5},{6},{7}",t,x,goal,key,mask,lives,kind,stage);
                         if(UntilLoss && lives<3)break;
-                        if(!Quiet && (t%150==0 || (LoadSecond!=null && t>=840 && t<=1230 && t%15==0) || (Map!=null && t>5340 && t<5860 && t%30==0)))Core.Save(Path.Combine(dir,"step"+t+".png"));
+                        if(!Quiet && (t%150==0 || (stage==2 && (mask&7)==7 && tube==0 && t%30==0) || (LoadSecond!=null && t>=840 && t<=1230 && t%15==0) || (Map!=null && t>5340 && t<5860 && t%30==0)))Core.Save(Path.Combine(dir,"step"+t+".png"));
                     }
                 }
                 if(!watch){

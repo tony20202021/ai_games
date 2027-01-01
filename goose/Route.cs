@@ -75,6 +75,10 @@ public static partial class Goose {
                     goal=t-spawn<int.Parse(turns["retryTurn"])?int.Parse(turns["retryLane"]):320;
                     if((Collected()&7)==7 && lastExit>spawn && t-lastExit<660 && turns.ContainsKey("afterPink"))goal=int.Parse(turns["afterPink"]);
                     if(passes>=2 && turns.ContainsKey("afterFuel"))goal=int.Parse(turns["afterFuel"]);
+                    if(passes==2 && turns.ContainsKey("cross") && turns.ContainsKey("bank") && t-lastExit>=int.Parse(turns["cross"])){
+                        goal=int.Parse(turns["bank"]);
+                        if(turns.ContainsKey("returnAt") && t-lastExit>=int.Parse(turns["returnAt"]))goal=int.Parse(turns["returnLane"]);
+                    }
                     if(passes==1 && goGreen && turns.ContainsKey("green") && t-lastExit>=90 && lastExit>spawn && t-lastExit<520)goal=int.Parse(turns["green"]);
                     int stop=x+delta*3;
                     key=x<0 || Math.Abs(stop-goal)<14?0:stop>goal?276:275;
