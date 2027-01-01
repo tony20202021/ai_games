@@ -39,6 +39,7 @@ param(
     [switch]$LaneTest,
     [ValidateSet(800,1000,1500)][int]$PracticeCycles=800,
     [switch]$SaveRetries,
+    [switch]$SaveStalls,
     [switch]$SaveEndings,
     [switch]$EarlyCorner,
     [switch]$SaveBoards,
@@ -148,6 +149,8 @@ if($RiskModel){
 }
 [Digger]::AutoStart=[bool]$AutoStart
 [Digger]::EarlyTurns=[bool]$EarlyTurns
+if($SaveStalls){$SaveEndings=$true}
+[Digger]::SaveStalls=[bool]$SaveStalls
 if(($SaveRetries -or $SaveEndings -or $SaveBoards -or $LoadBoard) -and ($Watch -or $Trials)){throw 'Use practice boards in a single headless run'}
 [Digger]::EarlyCorner=[bool]$EarlyCorner
 if($OuterSweep){

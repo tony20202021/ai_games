@@ -662,6 +662,14 @@ public partial class Digger {
         Check(fifth.MatchRouteBoard(),"second matching profile");
         RouteRows=null;
         LoadBook(Path.Combine(root,"results","boards.routes"));
+        int[] fourthRows={8,9,7,5,1,0,5,6,12,12};
+        var fourth=new Digger{x=156,y=187};
+        for(int j=0;j<10;j++)for(int i=0;i<fourthRows[j];i++)fourth.gems[j*15+i]=true;
+        Check(fourth.MatchRouteBoard() && HasRoutes && !fourth.boardStraight && fallbackRoutes["29"].Count==3,"fourth layout");
+        Array.Clear(fourth.gems,0,150);fourth.gems[29]=true;fourth.remaining=1;
+        for(int i=0;i<3;i++){fourth.ArmFinish(300*i);Check(fourth.routeStarted<0,"normal approach to 29 first");}
+        fourth.ArmFinish(900);
+        Check(fourth.routeStarted==900 && FinishTarget==29 && fourth.routeColumn==11,"fourth board corner");
         int[] seven={10,6,10,10,10,8,10,8,10,10};
         var seventh=new Digger();
         for(int j=0;j<10;j++)for(int i=0;i<seven[j];i++)seventh.gems[j*15+i]=true;
@@ -691,7 +699,7 @@ public partial class Digger {
         Check(priorityClusters["25-26-28"][6]==11 && priorityClusters["25-26-28-42-43"].Length==6,"group turn leads");
         layout.gems[15]=false;layout.gems[0]=true;
         Check(retryClusters.ContainsKey("26") && retryClusters["26"][1]==12,"sixth board retry");
-        Check(fallbackRoutes.Count==3 && fallbackRoutes["25-26-28-41-43"].Count==2 &&
+        Check(fallbackRoutes.Count==4 && fallbackRoutes["26-28"].Count==3 && fallbackRoutes["25-26-28-41-43"].Count==2 &&
               fallbackRoutes["41-43"].Count==3 && fallbackRoutes["28-42-43"].Count==3,"sixth board trained fallbacks");
         int[] eightProfile={0,9,8,7,7,7,7,8,10,0};
         var eighth=new Digger{x=156,y=187};

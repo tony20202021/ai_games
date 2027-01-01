@@ -1,0 +1,6 @@
+run,grave,x,y,bagAt,firstY,lastY,travel,lastSeen,arrival,adviceAt,nearEnemy
+0-candidate,234,251,61,171,25,60,35,198,189,-1,4
+1-candidate,1542,259,49,1488,25,25,0,1530,-1,-1,12
+2-candidate,2004,31,79,1950,61,85,24,1971,1962,-1,16
+5-candidate,1569,119,187,1410,151,186,35,1434,1422,-1,12
+7-candidate,234,251,61,171,25,60,35,198,189,-1,4

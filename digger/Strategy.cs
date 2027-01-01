@@ -197,8 +197,17 @@ public partial class Digger {
     static int FinishLimit {get{return FinishCluster?5:FinishFew?2:1;}}
     readonly int[] routeAttempts=new int[150];
     readonly bool[] singleUsed=new bool[150];
-    string lastSet,previousSpawnSet,fallbackSet;
-    int sameStarts;
+    string lastSet,previousSpawnSet;
+    const int FirstFallback=4;
+    sealed class EndgameHistory {
+        string previous;
+        public int Count { get; private set; }
+        public void Observe(string cells){
+            Count=cells==null?0:cells==previous?Count+1:1;
+            previous=cells;
+        }
+    }
+    readonly EndgameHistory fallbackHistory=new EndgameHistory();
     readonly Dictionary<string,int> fallbackIndex=new Dictionary<string,int>();
     int unchanged;
     readonly HashSet<string> recovered=new HashSet<string>();
@@ -208,7 +217,7 @@ public partial class Digger {
         return string.Join("-",cells);
     }
     void ResetApproaches(){
-        fallbackSet=null;sameStarts=0;fallbackIndex.Clear();
+        fallbackHistory.Observe(null);fallbackIndex.Clear();
         previousSingle=-1;previousSpawnSet=null;lastSet=null;unchanged=0;recovered.Clear();
         Array.Clear(routeAttempts,0,routeAttempts.Length);
         Array.Clear(singleUsed,0,singleUsed.Length);
@@ -226,10 +235,10 @@ public partial class Digger {
         // this exact set on this board, including if the set later returns.
         if(fallbackRoutes.Count>0){
             string set=VisibleTargets();
-            sameStarts=set==fallbackSet?sameStarts+1:1;
-            fallbackSet=set;
+            fallbackHistory.Observe(set);
+
             List<int[]> candidates;
-            if(sameStarts>=4 && fallbackRoutes.TryGetValue(set,out candidates)){
+            if(fallbackHistory.Count>=FirstFallback && fallbackRoutes.TryGetValue(set,out candidates)){
                 int i;
                 fallbackIndex.TryGetValue(set,out i);
                 if(i<candidates.Count){

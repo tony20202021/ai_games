@@ -48,7 +48,7 @@ public partial class Digger {
     }
     public static bool RecordDecisions;
     public static int SearchTarget=-1;
-    public static bool SaveBoards,SaveEndings,SaveRetries,LaneTest,BendTest,ShotTest,WideSearch,SweepSearch,LeftSearch,OuterSweep;
+    public static bool SaveBoards,SaveEndings,SaveStalls,SaveRetries,LaneTest,BendTest,ShotTest,WideSearch,SweepSearch,LeftSearch,OuterSweep;
     public static string LoadBoard;
     int beforeAdvice;
     public static Action<Digger,int,bool,int> Examine;
@@ -310,6 +310,7 @@ public partial class Digger {
         bool titleSeen=false;
         bool earlyLayout=false;
         var endings=new HashSet<string>();
+        var stallHistory=new EndgameHistory();
         int lastRoute=-1,lastTarget=-1;
         x=y=-1;
         string lastMenu="";int menuStart=0;
@@ -360,6 +361,7 @@ public partial class Digger {
                     bool boardStart=held==0 && remaining>=10 && Math.Abs(x-160)<=6 && Math.Abs(y-187)<=5 &&
                        (previousGems<0 || (absent>=10 && remaining>previousGems+8));
                     if(boardStart){
+                        stallHistory.Observe(null);
                         routeBoard=MatchRouteBoard();routeStarted=-1000;
                         earlyLayout=EarlyLayout(remaining);
                     }
@@ -369,7 +371,14 @@ public partial class Digger {
                         SavePracticeFrame(path,t);
                         File.AppendAllText(Path.Combine(folder,"starts.csv"),string.Join(",",board,t,x,y,remaining,Points())+Environment.NewLine);
                     }
-                    if(SaveEndings && held==0 && absent>=10 && remaining>=1 && remaining<=5 &&
+                    // Save the state where an emergency route would actually begin.
+                    if(SaveStalls && (t==0 || absent>=10)){
+                        string visible=remaining>0 && remaining<=5 && Math.Abs(x-160)<=8 && Math.Abs(y-187)<=8?
+                            VisibleTargets():null;
+                        stallHistory.Observe(visible);
+
+                    }
+                    if(SaveEndings && (!SaveStalls || stallHistory.Count==FirstFallback) && held==0 && absent>=10 && remaining>=1 && remaining<=5 &&
                        Math.Abs(x-160)<=6 && Math.Abs(y-187)<=5 && reading>=0){
                         var cells=new List<int>();
                         for(int g=0;g<150;g++)if(gems[g])cells.Add(g);

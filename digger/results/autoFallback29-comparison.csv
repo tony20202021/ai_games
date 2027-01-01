@@ -1,0 +1,9 @@
+start,delay,order,variant,frames,points,shots
+0,0,0,rules,2100,11400,5
+0,0,1,candidate,2100,12525,5
+1,0,0,candidate,2100,12475,6
+1,0,1,rules,2100,12475,6
+2,0,0,rules,2100,13125,6
+2,0,1,candidate,2100,13125,6
+3,0,0,candidate,2100,10050,7
+3,0,1,rules,2100,10100,8
