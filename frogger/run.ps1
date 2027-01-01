@@ -1,4 +1,4 @@
-param([switch]$Watch,[switch]$Edge,[switch]$Samples,[switch]$Later,[switch]$Rhythm,[switch]$Diversify,[switch]$Recover,[switch]$WaitTraffic,[ValidateRange(1,1000)][int]$StartStage=2,[switch]$TrackTraffic,[switch]$SaveBoards,[string]$LoadBoard,[switch]$Precision,[string]$Model,[ValidateRange(0,1)][double]$Cutoff=0.65,
+param([switch]$Watch,[switch]$Edge,[switch]$Samples,[switch]$ExploreStart,[switch]$Ride,[switch]$Margin,[switch]$Snake,[switch]$Later,[switch]$Rhythm,[switch]$Diversify,[switch]$Recover,[switch]$WaitTraffic,[ValidateRange(1,1000)][int]$StartStage=2,[switch]$TrackTraffic,[switch]$SaveBoards,[string]$LoadBoard,[switch]$Precision,[string]$Model,[ValidateRange(0,1)][double]$Cutoff=0.65,
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Series='trial',[ValidateRange(1,1000000)][int]$Frames=3600,[ValidateRange(0,2000)][int]$Delay=0,[string]$Game='C:\games\frogger\FROGGER.COM')
 $ErrorActionPreference='Stop'
 $shared="$PSScriptRoot\..\shared"
@@ -27,5 +27,10 @@ if($Samples -and $Rhythm){throw 'Use the same timing in training and testing'}
 [Frog]::Rhythm=[bool]$Rhythm
 [Frog]::Diversify=[bool]$Diversify
 [Frog]::Later=[bool]$Later
+[Frog]::Snake=[bool]$Snake
+[Frog]::Margin=[bool]$Margin
+[Frog]::Ride=[bool]$Ride
+if($ExploreStart -and !$Recover){throw 'Use ExploreStart only for checkpoint retries'}
+[Frog]::ExploreStart=[bool]$ExploreStart
 [Frog]::Edge=[bool]$Edge
 [Frog]::Run($local,$dir,[bool]$Watch,$Frames,$Delay)

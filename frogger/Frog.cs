@@ -5,7 +5,7 @@ using System.Collections.Generic;
 public partial class Frog {
     public static bool Edge,Precision,SaveBoards;
     public static string LoadBoard;
-    public static bool Recover,WaitTraffic,Rhythm,Diversify,Later;
+    public static bool Recover,WaitTraffic,Rhythm,Diversify,Later,Snake,Margin,Ride,ExploreStart;
     public static int StartStage=2;
     int stage=1;
     const int Up=97,Left=39,Right=96,Red=0xaa0000;
@@ -88,6 +88,11 @@ public partial class Frog {
         int a=x-(int)Math.Round(velocity*ticks);
         if(lane<6){
             int b=x-(int)Math.Round(velocity*(ticks+4));
+            if(Margin && stage==2 && lane>=4){
+                // Bound the uncertainty in how long the preceding jumps take.
+                a=x-(int)Math.Round(velocity*(ticks-2));
+                b=x-(int)Math.Round(velocity*(ticks+6));
+            }
             for(int i=Math.Min(a,b)-15;i<=Math.Max(a,b)+15;i+=2)
                 if(i<0 || i>=640 || Surface(lane,i))return false;
             return true;
@@ -157,6 +162,43 @@ public partial class Frog {
         }
         return Up;
     }
+    // The patterned median has no black pixels until the snake enters.
+    // Infer direction from successive sightings before leaving the road.
+    int snakeX=-1,snakeFrame=-100,sign;
+    void TrackSnake(int t){
+        int sum=0,n=0;
+        for(int y=184;y<=204;y+=2)for(int x=0;x<640;x+=2){
+            if(Color(x,y)==0){sum+=x;n++;}
+        }
+        if(n<8 || n>95)return;
+        int center=sum/n;
+        if(t-snakeFrame>15 || Math.Abs(center-snakeX)>70)sign=0;
+        else if(Math.Abs(center-snakeX)>=3)sign=Math.Sign(center-snakeX);
+        snakeFrame=t;snakeX=center;
+    }
+    bool NearSnake(int t,int x,int look){
+        if(t-snakeFrame>10)return false;
+        int dist=(x-snakeX);
+        return Math.Abs(dist)<42 || (dist*sign>0 && Math.Abs(dist)<42+look*2.7);
+    }
+    int Opportunity(int t,int x){
+        bool danger=NearSnake(t,x,12);
+        // Prefer a home that can be reached by riding the top log right.
+        int slot=1000;
+        for(int i=0;i<Centers.Length;i++){
+            int c=Centers[i];
+            if((homes&(1<<i))==0 && c>=x+12 && c<slot)slot=c;
+        }
+        if(slot==1000 || slot>x+175)return -1;
+        if(!Clear(x,7,2) || !Clear(x+Shift(2),8,7))return -1;
+        int gaps=0;
+        for(int i=3;i<=5;i++)if(!Clear(x+Shift(i),6+i,2+5*(i-1)))gaps++;
+        if(gaps==0 || (danger && gaps==1) || (Ride && gaps<=2)){
+            target=slot;
+            return Up;
+        }
+        return -1;
+    }
     bool GameOver(){
         // The text box replaces the patterned strip in the middle.
         int dark=0,letters=0;
@@ -182,7 +224,7 @@ public partial class Frog {
         bool over=false;
         int filled=0,predicted=0,launchAfter=0;
         bool checkpoint=false;
-        int savedMask=0,savedStage=1,retries=0;
+        int savedMask=0,savedStage=1,retries=0,origin=334;
         var random=new Random(73+stage);
         if(!string.IsNullOrEmpty(Model)){
             net=new ActionValues(Width,24,1,84);
@@ -236,6 +278,7 @@ public partial class Frog {
                         retries++;
                         Core.Restore();
                         int wait=random.Next(10,360);
+                        if(ExploreStart)origin=334+12*random.Next(-11,11);
                         Core.Tick(wait);t+=wait+2;
                         previous=-1;lost=0;over=false;streak=0;homes=savedMask;
                         checkpoint=false;
@@ -244,7 +287,7 @@ public partial class Frog {
                     if(!checkpoint && retries>0 && mask==savedMask && stage==savedStage){
                         checkpoint=true;
                     }else{
-                        retries=0;
+                        retries=0;origin=334;
                         Core.Snapshot();checkpoint=true;savedMask=mask;savedStage=stage;
                     }
                 }
@@ -270,12 +313,25 @@ public partial class Frog {
                     if(previous!=0){truckTime=-100;truckReady=t+9;}
                     Traffic(t);
                 }
+                bool alert=Snake && stage>=3;
+                if(alert && (lane==0 || lane==6))TrackSnake(t);
                 int key=Choose(x,lane);
+                if(Ride && stage>=3 && lane>=7 && lane<=10 && x>=0){
+                    // Stay on the current support while the next one is absent.
+                    if(!Clear(x,lane+1,2) && x>32 && x<608)key=0;
+                }
+                int opportunity=alert && lane==6?Opportunity(t,x):-1;
                 if(lane==6 && (key==0 || key==Up))
                     key=t<launchAfter?0:Departure(t,x,key,data);
+                if(opportunity==Up)key=Up;
                 if(lane==0){
+                    if(alert && NearSnake(t,x,48))key=0;
                     streak=key==Up?streak+1:0;
                     if(streak<3 || (WaitTraffic && t<truckReady))key=0;
+                    if(ExploreStart && Math.Abs(origin-x)>6){
+                        key=x>origin?Left:Right;
+                        streak=0;
+                    }
                 }else streak=0;
 
                 if(log!=null && (lane!=previous || key!=0 || t%50==0)){
