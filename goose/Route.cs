@@ -4,6 +4,7 @@ using System.Collections.Generic;
 public static partial class Goose {
     public static bool Survey;
     public static int Wait;
+    public static string Second;
     public static string Map;
     sealed class Route {
         readonly Dictionary<string,string> turns=new Dictionary<string,string>();
@@ -12,16 +13,24 @@ public static partial class Goose {
         string order="normal",area="start";
         bool inTunnel;
         readonly int level;
+        int spawn=-1,passes;
+        bool retry,goGreen;
+        readonly List<int> times=new List<int>(),lanes=new List<int>();
         public Route(int stage=1){
             level=stage;
             if(!string.IsNullOrEmpty(Map)){
                 string file=stage==1?Map:Path.Combine(Path.GetDirectoryName(Map),"level"+stage+".csv");
+                if(stage==2 && Second!=null)file=Second;
                 if(stage>1 && !File.Exists(file))return;
                 foreach(string line in File.ReadAllLines(file)){
                     if(line.StartsWith("#") || line.Length==0)continue;
                     string[] parts=line.Split(',');
                     if(parts.Length!=2)throw new FormatException(line);
-                    turns.Add(parts[0],parts[1]);
+                    if(parts[0].StartsWith("@")){
+                        int tick=int.Parse(parts[0].Substring(1)),lane=int.Parse(parts[1]);
+                        if(tick<0 || (times.Count>0 && tick<=times[times.Count-1]) || lane<84 || lane>556)throw new FormatException(line);
+                        times.Add(tick);lanes.Add(lane);
+                    }else turns.Add(parts[0],parts[1]);
                 }
             }
         }
@@ -35,12 +44,12 @@ public static partial class Goose {
         public string Observe(int t,int tube){
             if(t%12==0){
                 int lives=Lives();
-                if(lives<seenLives){area="start";order="normal";entry=-1;blueAt=-1;complete=-1;inTunnel=false;lastSeen=-1000;}
+                if(lives<seenLives){passes=0;goGreen=level==2 && (Collected()&7)==7 && (Collected()&16)==0;retry=true;spawn=t;area="start";order="normal";entry=-1;blueAt=-1;complete=-1;inTunnel=false;lastSeen=-1000;}
                 seenLives=lives;
             }
             if(tube>=36)inTunnel=true;
             if(tube==0 && inTunnel){
-                inTunnel=false;lastExit=t;
+                inTunnel=false;lastExit=t;passes++;
             }
             if(tube==0 && t-lastExit>150 && t-lastSeen>420 && t%6==0 && (Portal(320) || (area=="shield" && Portal(224)))){
                 area=area=="start"?"ammo":area=="ammo"?"shield":area=="shield"?"fuel":"unknown";
@@ -50,10 +59,36 @@ public static partial class Goose {
             }
             return null;
         }
+        public bool Accelerate(int t){
+            if(level!=2 || spawn<0)return false;
+            if(retry && turns.ContainsKey("retryFast"))return t-spawn<int.Parse(turns["retryFast"]);
+            if(!turns.ContainsKey("boost"))return false;
+            int age=t-spawn-int.Parse(turns["boost"]);
+            return age>=0 && age<int.Parse(turns["duration"]);
+        }
         public void Set(string turn){order=turn;}
         public Route Clone(){return (Route)MemberwiseClone();}
         public void Steer(int t,int tube,int x,int delta,ref int goal,ref int key,int gap=0){
             if(level>1){
+                if(spawn<0)spawn=t;
+                if(retry && turns.ContainsKey("retryLane") && tube==0){
+                    goal=t-spawn<int.Parse(turns["retryTurn"])?int.Parse(turns["retryLane"]):320;
+                    if((Collected()&7)==7 && lastExit>spawn && t-lastExit<660 && turns.ContainsKey("afterPink"))goal=int.Parse(turns["afterPink"]);
+                    if(passes>=2 && turns.ContainsKey("afterFuel"))goal=int.Parse(turns["afterFuel"]);
+                    if(passes==1 && goGreen && turns.ContainsKey("green") && t-lastExit>=90 && lastExit>spawn && t-lastExit<520)goal=int.Parse(turns["green"]);
+                    int stop=x+delta*3;
+                    key=x<0 || Math.Abs(stop-goal)<14?0:stop>goal?276:275;
+                    return;
+                }
+                if(times.Count>0 && tube==0){
+                    for(int i=times.Count-1;i>=0;i--){
+                        if(t-spawn<times[i])continue;
+                        goal=lanes[i];
+                        int stop=x+delta*3;
+                        key=x<0 || Math.Abs(stop-goal)<14?0:stop>goal?276:275;
+                        return;
+                    }
+                }
                 if(tube==0 && turns.ContainsKey("yellow") && (Collected()&1)==0 && t-lastSeen>420){
                     goal=int.Parse(turns["yellow"]);
                     int aim=x+delta*3;

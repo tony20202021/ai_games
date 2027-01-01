@@ -21,3 +21,12 @@ foreach($id in 0,21){
     if(@($forks|Where-Object {$_.turn -like 'skip-*' -and [int]$_.death -gt 0}).Count -ne 2){throw 'AMMO comparison'}
 }
 'Route trace checks passed'
+$bridge=Import-Csv "$PSScriptRoot/results/bridge.csv"
+if($bridge.Count -ne 130 -or !($bridge|Where-Object {$_.trial -eq 56 -and $_.mask -eq 1 -and [int]$_.tube -gt 45})){throw 'Bridge study'}
+foreach($session in 'second-three','second-fuel'){
+    $level=Import-Csv "$PSScriptRoot/results/$session.csv"|Where-Object stage -eq 2
+    if(!($level|Where-Object mask -eq 7)){throw "Missing third crystal in $session"}
+}
+$fuel=Import-Csv "$PSScriptRoot/results/second-fuel-hud.csv"
+if(!($fuel|Where-Object {$_.frame -eq 9000 -and $_.fuelRed -eq 72 -and [int]$_.tunnel -gt 0})){throw 'Second fuel tunnel'}
+'Second level checks passed'

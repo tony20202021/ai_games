@@ -106,6 +106,8 @@ public static partial class Goose {
     }
     public static string Policy="220,420,220,420,220,420,420,3,80";
     public static int Delay;
+    public static bool SaveLevels,UntilLoss;
+    public static string LoadSecond;
     public static bool Legacy, Quiet, Supply;
     public static int Boost, Sprint;
 
@@ -116,14 +118,19 @@ public static partial class Goose {
             int[] p=Array.ConvertAll(Policy.Split(','),int.Parse);
             if(p.Length!=9)throw new ArgumentException("Expected 9 policy parameters");
             int mask=0,lives=3,best=0,first=frames,kind=-1,candidate=0,repeat=0;
+            if(LoadSecond!=null){
+                // DOSBox needs the game and level assets resident before restoring an in-game state.
+                Core.Tap(32,12);Core.Tick(480);
+                Core.LoadPractice(LoadSecond);
+            }
             Core.Press(32,true);
             using(var window=watch?new FrameWindow("Star Goose - pilot"):null)
             using(var hud=watch || !Manage?null:new StreamWriter(Path.Combine(dir,"hud.csv")))
             using(var log=watch?null:new StreamWriter(Path.Combine(dir,"pilot.csv"))){
                 if(log!=null)log.WriteLine("frame,x,goal,steer,mask,lives,kind,stage");
                 var resource=new Resources(hud);
-                int stage=1,connector=0;
-                var route=new Route();
+                int stage=LoadSecond==null?1:2,connector=0,saved=stage;
+                var route=new Route(stage);
                 var surveyed=new System.Collections.Generic.HashSet<string>();
                 int lostGrid=0,tube=0,exited=0,entries=0;bool rocket=false,gas=false;
                 int prev=320,goal=320,until=0,steer=0;
@@ -131,7 +138,8 @@ public static partial class Goose {
                     Core.Run();
                     if(watch || t%3==0)Core.Copy(frame);
                     if(watch && !window.Present(frame))break;
-                    if(t<120 || t%3!=0)continue;
+                    if((LoadSecond==null && t<120) || t%3!=0)continue;
+                    if(Bridge && t==840){TryBridge(dir,prev,steer,resource);return;}
                     if(Study && t==1098){StudyExit(dir);return;}
                     if(Supply || Manage){
                         bool inside=Count(110,90,420,150,0x000000)>(Manage && tube>=36?6800:12000);
@@ -147,7 +155,7 @@ public static partial class Goose {
                         }else if(tube>0){if(tube>=48)exited=t;tube=0;}
                         bool shoot=(tube>=150 && tube<162) || (tube>=186 && tube<198);
                         if(!Manage && rocket!=shoot){Core.Press(110,shoot);rocket=shoot;}
-                        bool fast=(exited>0 && t-exited<Boost && !inside) || (Sprint>0 && t<Sprint);
+                        bool fast=(exited>0 && t-exited<Boost && !inside) || (Sprint>0 && t<Sprint) || route.Accelerate(t);
                         if(gas!=fast){Core.Press(273,fast);gas=fast;}
                     }
                     int x=Ship(prev);
@@ -169,6 +177,10 @@ public static partial class Goose {
                             mask=observed;
                         }
                         lives=Math.Min(lives,Lives());
+                    }
+                    if(SaveLevels && stage>saved && steer==0 && !gas && resource.Idle){
+                        Core.SavePractice(Path.Combine(dir,"level"+stage+".gz"));
+                        saved=stage;
                     }
                     if(Legacy || straight){
                         if(!straight && yellow>=0){goal=yellow;until=t+90;}
@@ -195,7 +207,7 @@ public static partial class Goose {
                             if(area!=null && area!="unknown" && Survey && surveyed.Add(area))
                                 Compare(dir,area,t,prev,steer,mask,resource,route);
                         }
-                        resource.Update(t,x,delta,tube,mask,ref goal,ref key);
+                        resource.Update(t,x,delta,tube,mask,ref goal,ref key,stage);
                         route.Steer(t,tube,x,delta,ref goal,ref key,lostGrid);
                     }
                     if(key!=steer){
@@ -205,7 +217,8 @@ public static partial class Goose {
                     }
                     if(log!=null){
                         log.WriteLine("{0},{1},{2},{3},{4},{5},{6},{7}",t,x,goal,key,mask,lives,kind,stage);
-                        if(!Quiet && (t%150==0 || (Map!=null && t>5340 && t<5860 && t%30==0)))Core.Save(Path.Combine(dir,"step"+t+".png"));
+                        if(UntilLoss && lives<3)break;
+                        if(!Quiet && (t%150==0 || (LoadSecond!=null && t>=840 && t<=1230 && t%15==0) || (Map!=null && t>5340 && t<5860 && t%30==0)))Core.Save(Path.Combine(dir,"step"+t+".png"));
                     }
                 }
                 if(!watch){
