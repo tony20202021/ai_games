@@ -129,6 +129,10 @@ public static partial class Goose {
             using(var log=watch?null:new StreamWriter(Path.Combine(dir,"pilot.csv"))){
                 if(log!=null)log.WriteLine("frame,x,goal,steer,mask,lives,kind,stage");
                 var resource=new Resources(hud);
+                var sectionPilot=SectionPlan==null?null:new SectionPilot(SectionPlan);
+                var beyond=BeyondPlan==null?null:new SectionPilot(BeyondPlan);
+                int priorLives=-1;
+                var link=LinkPlan==null?null:new Link(File.ReadAllLines(LinkPlan)[1]);
                 var chart=Chart && !watch?new Cartographer():null;
                 int stage=LoadSecond==null?1:2,connector=0,saved=stage;
                 var route=new Route(stage);
@@ -156,7 +160,7 @@ public static partial class Goose {
                         }else if(tube>0){if(tube>=48)exited=t;tube=0;}
                         bool shoot=(tube>=150 && tube<162) || (tube>=186 && tube<198);
                         if(!Manage && rocket!=shoot){Core.Press(110,shoot);rocket=shoot;}
-                        bool fast=(exited>0 && t-exited<Boost && !inside) || (Sprint>0 && t<Sprint) || route.Accelerate(t);
+                        bool fast=(exited>0 && t-exited<Boost && !inside) || (Sprint>0 && t<Sprint) || route.Accelerate(t) || (link!=null && link.Boost(t));
                         if(gas!=fast){Core.Press(273,fast);gas=fast;}
                     }
                     int x=Ship(prev);
@@ -212,12 +216,21 @@ public static partial class Goose {
                         resource.Update(t,x,delta,tube,mask,ref goal,ref key,stage);
                         route.Steer(t,tube,x,delta,ref goal,ref key,lostGrid);
                         if(chart!=null && Guide!=null)chart.Navigate(x,delta,tube,mask,ref goal,ref key);
+                        if(stage==2 && sectionPilot!=null)sectionPilot.Update(t,lives,mask,x,delta,tube,ref goal,ref key);
+                        if(stage==2 && link!=null)link.Update(t,mask,lives,x,delta,tube,ref goal,ref key);
+                        if(stage==2 && beyond!=null)beyond.Update(t,lives,mask,x,delta,tube,ref goal,ref key);
                     }
                     if(key!=steer){
                         if(steer!=0)Core.Press(steer,false);
                         if(key!=0)Core.Press(key,true);
                         steer=key;
                     }
+                    if(stage==2 && Section!=null && Trigger(Section,mask,lives,priorLives,tube)){
+                        if(Section=="link")ExploreLink(dir,t,prev,steer,gas,lives,resource,route);
+                        else Explore(dir,t,prev,steer,gas,mask,lives,resource,route);
+                        return;
+                    }
+                    priorLives=lives;
                     if(log!=null){
                         log.WriteLine("{0},{1},{2},{3},{4},{5},{6},{7}",t,x,goal,key,mask,lives,kind,stage);
                         if(UntilLoss && lives<3)break;
