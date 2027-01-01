@@ -74,6 +74,7 @@ param(
     [string]$RiskModel,
     [string]$RiskChallenger,
     [switch]$ChallengerFirst,
+    [switch]$EscapePair,
     [ValidateRange(0,1)][double]$RiskThreshold=0.18,
     [switch]$AutoStart,
     [ValidateRange(0,200)][int]$Cases=0,
@@ -269,7 +270,12 @@ if($InterceptPairs){
     if((!$RouteFile -and !$CrossFire) -or $StraightPairs -or $RoutePairs -or $BridgePairs){throw "Use InterceptPairs with RouteFile or CrossFire"}
     [Digger]::TestIntercept=$true
 }
-if($ChallengerFirst -and !$RiskChallenger){throw "Use ChallengerFirst with RiskChallenger"}
+if($EscapePair){
+    if(!$RiskModel -or ![Digger]::MotionRisk -or !$CrowdRisk -or !$HoldAdvice -or $StraightPairs -or $RoutePairs -or $BridgePairs -or $InterceptPairs -or $TwinPairs -or $RetreatTest -or $TimeShot -ge 0 -or $RiskChallenger){throw "Use EscapePair with a motion risk model, CrowdRisk and HoldAdvice"}
+    [Digger]::TestEscape=$true
+    [Digger]::ChallengerFirst=[bool]$ChallengerFirst
+}
+if($ChallengerFirst -and !$RiskChallenger -and !$EscapePair){throw "Use ChallengerFirst with RiskChallenger"}
 if($RiskChallenger){
     [Digger]::ChallengerFirst=[bool]$ChallengerFirst
     if(!$RiskModel -or $StraightPairs -or $RoutePairs -or $BridgePairs -or $InterceptPairs -or $TwinPairs -or $RetreatTest -or $TimeShot -ge 0){throw "Compare two risk models alone"}
@@ -281,12 +287,12 @@ if($TwinPairs){
     if($StraightPairs -or $RoutePairs -or $BridgePairs -or $InterceptPairs -or $RetreatTest -or $TimeShot -ge 0){throw "Use TwinPairs by itself"}
     [Digger]::TestTwin=$true
 }
-if($StraightPairs -or $RoutePairs -or $BridgePairs -or $InterceptPairs -or $TwinPairs -or $RiskChallenger){
+if($StraightPairs -or $RoutePairs -or $BridgePairs -or $InterceptPairs -or $TwinPairs -or $RiskChallenger -or $EscapePair){
     if($Watch -or $Trials -or $LaneTest -or $Cases -or $FinishCases -or $Neural -or $Direct -or ($StraightPairs -and $FinishStraight) -or
        $SaveBoards -or $SaveEndings -or $SaveRetries -or !$Review -or $Frames%3){
         throw 'Use pairs with Review and a multiple of three frames in a headless strategy run'
     }
-    [Digger]::PairedTrials=$StraightPairs+$RoutePairs+$BridgePairs+$InterceptPairs+$TwinPairs+[int][bool]$RiskChallenger
+    [Digger]::PairedTrials=$StraightPairs+$RoutePairs+$BridgePairs+$InterceptPairs+$TwinPairs+[int][bool]$RiskChallenger+[int]$EscapePair.IsPresent
 }
 if($FinishCases){
     if($Cases -or $FinishStraight -or !$EarlyTurns -or $Watch -or $Direct -or $LaneTest -or $Trials){

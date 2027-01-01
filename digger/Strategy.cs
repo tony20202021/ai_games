@@ -467,6 +467,46 @@ public partial class Digger {
         int gap=moving%2==0?(400-dx[moving]*x)%20:(360-dy[moving]*(y-25))%18;
         return gap<=3 || gap>=16?0:gap;
     }
+    int GapAt(int px,int py,int step){
+        int gap=80;
+        for(int i=0;i<enemies.Count;i++){
+            int e=enemies[i];
+            int ex=Math.Min(300,Math.Max(20,e%320+Math.Min(step,3)*velocityX[i]));
+            int ey=Math.Min(187,Math.Max(25,e/320+Math.Min(step,3)*velocityY[i]));
+            int ax=Math.Abs(ex-px),ay=Math.Abs(ey-py);
+            gap=Math.Min(gap,Math.Max(ax,ay)+Math.Min(ax,ay)/2);
+        }
+        return gap;
+    }
+    bool Passable(int cell){
+        return cell>=0 && !bags[cell] && (cell<15 || !bags[cell-15]) && FallCost(cell)==0;
+    }
+    int EscapeScore(int d,out int options){
+        options=0;
+        int px=x,py=y,lag=TurnDistance(d);
+        if(lag>0){px+=dx[moving]*lag;py+=dy[moving]*lag;}
+        int here=Col(px)+15*Row(py),n=Next(here,d);
+        if(!Passable(n))return -1;
+        int speed=tunnel[n]?10:8,low=80;
+        for(int t=1;t<=3;t++){
+            int advance=Math.Max(0,t*speed-lag);
+            int wait=Math.Max(0,lag-t*speed);
+            int sx=px+advance*dx[d],sy=py+advance*dy[d];
+            if(wait>0){sx-=wait*dx[moving];sy-=wait*dy[moving];}
+            low=Math.Min(low,GapAt(Math.Max(20,Math.Min(300,sx)),Math.Max(25,Math.Min(187,sy)),t));
+        }
+        int future=0;
+        for(int k=0;k<4;k++){
+            if(k==(d+2)%4)continue;
+            int dest=Next(n,k);
+            if(!Passable(dest))continue;
+            int gap=GapAt(20+20*(dest%15),25+18*(dest/15),4);
+            if(gap>=20)options++;
+            future=Math.Max(future,Math.Min(40,gap));
+        }
+        return Math.Min(45,low)+future/4+options*3;
+    }
+    public static bool EscapeLookahead,TestEscape;
     int Clearance(int d,bool forecast){
         int here=Col(x)+Row(y)*15,n=Next(here,d);
         if(n<0 || bags[n] || (n>=15 && bags[n-15]) || FallCost(n)>0)return -1;
@@ -580,7 +620,18 @@ public partial class Digger {
             double value=RiskEstimate(RiskInput(here,d));
             if(value>threshold){threshold=value;best=d;}
         }
-        if(best!=direction){reason="risk";adviceUntil=now+(HoldAdvice?21:12);
+        bool ahead=false;
+        if(EscapeLookahead && plan.aim==Aim.Escape){
+            int exits;
+            int baseScore=EscapeScore(direction,out exits),high=baseScore,choice=direction;
+            for(int d=0;d<4;d++){
+                if(d==direction || !AdviceAllowed(here,d))continue;
+                int score=EscapeScore(d,out exits);
+                if(score>high){high=score;choice=d;}
+            }
+            if(high-baseScore>=10){best=choice;ahead=true;}
+        }
+        if(best!=direction){reason=ahead?"escape_ahead":"risk";adviceUntil=now+(HoldAdvice?21:12);
             adviceDir=best;adviceX=x;adviceY=y;}
         return best;
     }

@@ -57,6 +57,15 @@ public partial class Digger {
         Check(!shotTest.CrossingAbove(),"ignore retreating enemy");
         shotTest.velocityX[0]=0;
         Check(!shotTest.CrossingAbove(),"no prediction without a track");
+        var exits=new Digger{x=160,y=97,moving=0};
+        int options;
+        int open=exits.EscapeScore(0,out options);
+        Check(options==3,"three follow-up choices without reversing");
+        exits.bags[69]=true;
+        int reduced=exits.EscapeScore(0,out options);
+        Check(options<3 && reduced<open,"less space after turn");
+        exits.bags[68]=true;
+        Check(exits.EscapeScore(0,out options)<0,"do not route into a bag");
         var crossing=new Digger{x=280,y=151,moving=3,heading=3};
         crossing.enemies.Add(169*320+267);crossing.velocityX.Add(8);crossing.velocityY.Add(0);
         crossing.tunnel[133]=true;

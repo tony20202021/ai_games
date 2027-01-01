@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory)][string]$Folder,
-    [Parameter(Mandatory)][string]$Challenger,
+    [string]$Challenger,
+    [switch]$EscapePair,
     [string]$Baseline,
     [string]$Starts='4,9,14,19,24,29',
     [ValidateRange(60,200000)][int]$Frames=5400
@@ -8,7 +9,8 @@ param(
 $ErrorActionPreference='Stop'
 if(!$Baseline){$Baseline="$PSScriptRoot/results/feedback1.net"}
 $base=(Resolve-Path -LiteralPath $Baseline).Path
-$new=(Resolve-Path -LiteralPath $Challenger).Path
+if($EscapePair -and $Challenger){throw "Use one challenger"}
+$new=if($EscapePair){$base}else{(Resolve-Path -LiteralPath $Challenger).Path}
 $delays=@($Starts.Split(',')|ForEach-Object {[int]$_})
 if($Frames%3 -or ($delays|Where-Object {$_ -lt 0 -or $_ -gt 600})){throw 'Invalid length or start delay'}
 $root=(New-Item $Folder -ItemType Directory).FullName
@@ -17,8 +19,8 @@ Copy-Item -LiteralPath $new -Destination "$root/challenger.net"
 'start,delay,order,variant,frames,points,shots'|Set-Content "$root/comparison.csv" -Encoding ASCII
 for($i=0;$i -lt $delays.Count;$i++){
     $pair="$root/pair-$i"
-    $order=@();if($i%2){$order+='-ChallengerFirst'}
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/run.ps1" -Folder $pair -Delay $delays[$i] -Frames $Frames -Review -EarlyTurns -FallingPath -FinishCluster -RouteBook "$PSScriptRoot/results/boards.routes" -RiskModel "$root/baseline.net" -RiskChallenger "$root/challenger.net" -CrowdRisk -HoldAdvice -EarlyRiskOnly -Policy "$PSScriptRoot/results/memory1.plan" @order
+    $order=@();if($EscapePair){$order+="-EscapePair"}else{$order+=@("-RiskChallenger","$root/challenger.net")};if($i%2){$order+='-ChallengerFirst'}
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/run.ps1" -Folder $pair -Delay $delays[$i] -Frames $Frames -Review -EarlyTurns -FallingPath -FinishCluster -RouteBook "$PSScriptRoot/results/boards.routes" -RiskModel "$root/baseline.net" -CrowdRisk -HoldAdvice -EarlyRiskOnly -Policy "$PSScriptRoot/results/memory1.plan" @order
     if($LASTEXITCODE){throw "Failed game pair $i"}
     $games=@(Import-Csv "$pair/comparison.csv")
     if($games.Count -ne 2 -or (($games[0].variant -eq 'candidate') -ne [bool]($i%2))){throw "Incorrect order in pair $i"}
