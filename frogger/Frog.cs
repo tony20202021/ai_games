@@ -2,7 +2,12 @@ using System;
 using System.IO;
 using System.Collections.Generic;
 
-public class Frog {
+public partial class Frog {
+    public static bool Edge,Precision,SaveBoards;
+    public static string LoadBoard;
+    public static bool Recover,WaitTraffic,Rhythm,Diversify,Later;
+    public static int StartStage=2;
+    int stage=1;
     const int Up=97,Left=39,Right=96,Red=0xaa0000;
     readonly int[] pixels=new int[640*400];
     readonly List<int> shape=new List<int>();
@@ -33,6 +38,15 @@ public class Frog {
     }
     // Signed pixels per DOS frame on the first board. Rows 0 and 6 are safe.
     static readonly double[] Speed={0,-1.7,1.7,-1.7,6.8,-6.8,0,-6.8,3.4,6.8,-6.8,3.4};
+    // Measured on the third field. The short logs and turtles change speed
+    // independently of the vehicles. Keep these estimates opt-in.
+    static readonly double[] Third={0,-2.5,2.5,-2.5,10,-5,0,-2.5,2.5,10,-2.5,5};
+    static readonly int[] ThirdDrift={0,0,-6,0,24,18};
+    int Shift(int i){return Later && stage==3?ThirdDrift[i]:Drift[i];}
+    double Velocity(int lane){
+        if(Later && stage==3)return Third[lane];
+        return lane==5 && TrackTraffic?truckSpeed:Speed[lane];
+    }
     bool Surface(int lane,int x){
         if(x<0 || x>=640)return false;
         int n=0;
@@ -43,21 +57,54 @@ public class Frog {
         }
         return n>=(lane==7 || lane==10?5:2);
     }
+    // Estimate truck speed from the displacement of the same lane, comparing
+    // both normal and slow traffic over eight consecutive emulated frames.
+    public static bool TrackTraffic;
+    readonly bool[] trucks=new bool[640];
+    int truckTime=-100,truckReady;
+    double truckSpeed=-6.8;
+    void Traffic(int now){
+        int dt=now-truckTime;
+        if(dt<8)return;
+        var line=new bool[640];
+        for(int i=0;i<640;i+=2)line[i]=Surface(5,i);
+        if(dt==8){
+            int best=640,shift=0;
+            for(int offset=18;offset<=70;offset+=2){
+                int wrong=0,seen=0;
+                for(int x=20;x<544;x+=2){
+                    if(trucks[x+offset]!=line[x])wrong++;
+                    if(line[x])seen++;
+                }
+                if(seen>=12 && wrong<best){best=wrong;shift=offset;}
+            }
+            if(best<12)truckSpeed=shift<42?-3.4:-6.8;
+        }
+        Array.Copy(line,trucks,640);
+        truckTime=now;
+    }
     bool Clear(int x,int lane,int ticks){
-        int a=x-(int)Math.Round(Speed[lane]*ticks);
+        double velocity=Velocity(lane);
+        int a=x-(int)Math.Round(velocity*ticks);
         if(lane<6){
-            int b=x-(int)Math.Round(Speed[lane]*(ticks+4));
+            int b=x-(int)Math.Round(velocity*(ticks+4));
             for(int i=Math.Min(a,b)-15;i<=Math.Max(a,b)+15;i+=2)
                 if(i<0 || i>=640 || Surface(lane,i))return false;
             return true;
         }
         // Newly entering logs on the far left cannot be seen in advance.
-        if(lane==9 && a<6)return true;
+        if(lane==9 && a<6){
+            if(!Edge)return true;
+            // Do not assume a log will arrive from outside the screen.
+            // A visible tail at the left edge still supports the jump.
+            return Surface(9,8) && Surface(9,20);
+        }
         int count=0;
         for(int i=a-10;i<=a+10;i+=2)if(Surface(lane,i))count++;
         return count>=7;
     }
     int target=320,streak,homes,visits;
+    int lastMask=-1,sameMask,launchShift;
     static readonly int[] Centers={320,208,432,96,544};
     int Occupied(){
         int flags=0;
@@ -72,12 +119,21 @@ public class Frog {
     static int Bits(int value){int n=0;while(value>0){n+=value&1;value>>=1;}return n;}
     void SelectHome(){
         homes=Occupied();
-        for(int i=0;i<Centers.Length;i++)if((homes&(1<<i))==0){target=Centers[i];break;}
+        if(Diversify){
+            sameMask=homes==lastMask?sameMask+1:0;
+            lastMask=homes;
+            launchShift=(sameMask%4==1?-12:sameMask%4==2?12:sameMask%4==3?-24:0);
+            var choices=new List<int>();
+            for(int j=0;j<Centers.Length;j++)if((homes&(1<<j))==0)choices.Add(Centers[j]);
+            if(choices.Count>0)target=choices[sameMask%choices.Count];
+        }else for(int i=0;i<Centers.Length;i++)if((homes&(1<<i))==0){target=Centers[i];break;}
     }
     // Approximate cumulative drift at successive take-offs across the river.
     static readonly int[] Drift={0,0,-16,-12,12,4};
     int Choose(int x,int lane){
-        int takeoff=Math.Max(84,Math.Min(480,target-18));
+        int takeoff=Later && stage==3?Math.Max(70,Math.Min(500,target-36)):Math.Max(84,Math.Min(480,target-18));
+        if(Precision && target==96)takeoff=70;
+        if(Diversify)takeoff=Math.Max(81,Math.Min(504,takeoff+launchShift));
         if(lane==6 && Math.Abs(x-takeoff)>6)return x>takeoff?Left:Right;
         if(lane==11){
             // The last log drifts right. Take the next open slot if we overshot.
@@ -96,7 +152,7 @@ public class Frog {
         }
         if(lane==0 || lane==6){
             for(int i=1;i<=5;i++){
-                if(!Clear(x+(lane==6?Drift[i]:0),lane+i,2+5*(i-1)))return 0;
+                if(!Clear(x+(lane==6?Shift(i):0),lane+i,2+5*(i-1)))return 0;
             }
         }
         return Up;
@@ -124,8 +180,21 @@ public class Frog {
         int next=0,previous=-1,lost=0;
         int peak=0,crossings=0,clears=0,games=1;
         bool over=false;
-        int filled=0;
+        int filled=0,predicted=0,launchAfter=0;
+        bool checkpoint=false;
+        int savedMask=0,savedStage=1,retries=0;
+        var random=new Random(73+stage);
+        if(!string.IsNullOrEmpty(Model)){
+            net=new ActionValues(Width,24,1,84);
+            net.Load(Model,Schema);
+        }
+        using(var data=Samples?new StreamWriter(Path.Combine(dir,"samples.csv")):null)
         using(var log=watch?null:new StreamWriter(Path.Combine(dir,"play.csv"))){
+            if(data!=null){
+                data.Write("visit,frame,target,x,planned,high,success");
+                for(int i=0;i<Width;i++)data.Write(",v"+i);
+                data.WriteLine();data.AutoFlush=true;
+            }
             if(log!=null)log.WriteLine("frame,lane,x,key,target,homes");
             for(int t=0;watch || t<frames;t++){
                 Core.Run();Core.Copy(pixels);
@@ -136,10 +205,17 @@ public class Frog {
                     x=Find(l);
                     if(x>=0){lane=l;break;}
                 }
+                // During redraw a turtle may hide the frog for several frames.
+                // Keep the five-frame rhythm for the middle four hops only.
+                if(Rhythm && predicted>6 && predicted<11 && lane<0){
+                    lane=predicted;
+                    x=-1;
+                }
+                predicted=0;
                 if(lane<0){
                     if(previous==11 && Occupied()==31){
                         if(++filled==2){
-                            peak=5;crossings++;clears++;
+                            peak=5;crossings++;clears++;stage++;
                             if(log!=null){Core.Save(Path.Combine(dir,"complete.png"));log.WriteLine(t+",12,"+target+",0,"+target+",31");}
                         }
                     }
@@ -153,20 +229,53 @@ public class Frog {
                     if(!watch && lost==0 && previous>=0)Core.Save(Path.Combine(dir,"lost"+previous+".png"));
                     lost++;continue;
                 }
+                if(Recover && lane==0 && previous!=0){
+                    int mask=Occupied();
+                    if(checkpoint && stage==savedStage && (mask&~savedMask)==0){
+                        log.WriteLine(t+",-2,-1,0,"+target+","+savedMask);
+                        retries++;
+                        Core.Restore();
+                        int wait=random.Next(10,360);
+                        Core.Tick(wait);t+=wait+2;
+                        previous=-1;lost=0;over=false;streak=0;homes=savedMask;
+                        checkpoint=false;
+                        continue;
+                    }
+                    if(!checkpoint && retries>0 && mask==savedMask && stage==savedStage){
+                        checkpoint=true;
+                    }else{
+                        retries=0;
+                        Core.Snapshot();checkpoint=true;savedMask=mask;savedStage=stage;
+                    }
+                }
                 lost=0;
-                if(lane==0 && over){games++;over=false;homes=0;previous=-1;}
-                if(lane==6 && previous!=6){SelectHome();visits++;peak=Math.Max(peak,Bits(homes));}
+                if(lane==0 && over){games++;stage=1;over=false;homes=0;previous=-1;}
+                if(lane==6 && previous!=6){SelectHome();visits++;probes=0;peak=Math.Max(peak,Bits(homes));
+                    if(Recover && retries>0 && stage<3)launchAfter=t+random.Next(30,1200);}
                 if(lane==0 && previous!=0){
+                    if(SaveBoards && stage>1){
+                        string path=Path.Combine(dir,"board-"+stage+".gz");
+                        if(!File.Exists(path)){
+                            Core.SavePractice(path);
+                            Core.Save(path+".png");
+                        }
+                    }
                     int occupied=Occupied();
                     filled=0;
                     if((occupied&~homes)!=0){crossings++;peak=Math.Max(peak,Bits(occupied));}
                     homes=occupied;
                     if(log!=null)Core.Save(Path.Combine(dir,"status"+homes+".png"));
                 }
+                if(lane==0 && TrackTraffic){
+                    if(previous!=0){truckTime=-100;truckReady=t+9;}
+                    Traffic(t);
+                }
                 int key=Choose(x,lane);
+                if(lane==6 && (key==0 || key==Up))
+                    key=t<launchAfter?0:Departure(t,x,key,data);
                 if(lane==0){
                     streak=key==Up?streak+1:0;
-                    if(streak<3)key=0;
+                    if(streak<3 || (WaitTraffic && t<truckReady))key=0;
                 }else streak=0;
 
                 if(log!=null && (lane!=previous || key!=0 || t%50==0)){
@@ -175,8 +284,10 @@ public class Frog {
                 }
                 previous=lane;
                 if(key!=0){
+                    if(Rhythm && key==Up && lane>=6 && lane<10)predicted=lane+1;
                     Core.Press(key,true);
-                    for(int i=0;i<3;i++){
+                    bool quick=Precision && lane==11 && key==Left;
+                    for(int i=0;i<(quick?2:3);i++){
                         Core.Run();t++;
                         if(watch){Core.Copy(pixels);if(!window.Present(pixels))return;}
                     }
@@ -193,6 +304,10 @@ public class Frog {
             Core.Tick(400);Core.Tap(32);Core.Tick(100);
             var bot=new Frog();
             Core.Copy(bot.pixels);bot.Learn();
+            if(!string.IsNullOrEmpty(LoadBoard)){
+                Core.LoadPractice(LoadBoard);
+                bot.stage=StartStage;
+            }
             Core.Tick(delay);
             bot.Play(dir,watch,frames);
         }finally{Core.Close();}
