@@ -691,6 +691,8 @@ public partial class Digger {
         Check(priorityClusters["25-26-28"][6]==11 && priorityClusters["25-26-28-42-43"].Length==6,"group turn leads");
         layout.gems[15]=false;layout.gems[0]=true;
         Check(retryClusters.ContainsKey("26") && retryClusters["26"][1]==12,"sixth board retry");
+        Check(fallbackRoutes.Count==3 && fallbackRoutes["25-26-28-41-43"].Count==2 &&
+              fallbackRoutes["41-43"].Count==3 && fallbackRoutes["28-42-43"].Count==3,"sixth board trained fallbacks");
         int[] eightProfile={0,9,8,7,7,7,7,8,10,0};
         var eighth=new Digger{x=156,y=187};
         for(int j=0;j<10;j++)for(int i=0;i<eightProfile[j];i++)eighth.gems[j*15+i]=true;
@@ -721,6 +723,18 @@ public partial class Digger {
         Check(firstBend.FinishRoute(false,out bendFire)==0 && firstBend.leg==2,"use bottom row");
         firstBend.x=248;
         Check(firstBend.FinishRoute(false,out bendFire)==1,"anticipate vertical shaft");
+        ParseRoutes(new[]{"26,9,7,183,1|25-26|fallback","26,9,4,183,1|25-26|fallback"});
+        var retryPair=new Digger{x=156,y=187,remaining=2};
+        retryPair.gems[25]=retryPair.gems[26]=true;FinishCluster=true;
+        for(int i=0;i<3;i++){retryPair.ArmFinish(i*300);Check(retryPair.routeStarted<0,"leave first three lives alone");}
+        retryPair.ArmFinish(900);Check(retryPair.exitY==151 && retryPair.routeStarted==900,"first fallback");
+        retryPair.gems[25]=false;retryPair.remaining=1;retryPair.ArmFinish(1200);
+        retryPair.gems[25]=true;retryPair.remaining=2;
+        for(int i=5;i<8;i++){retryPair.ArmFinish(i*300);Check(retryPair.routeStarted<0,"progress restarts wait");}
+        retryPair.ArmFinish(2400);Check(retryPair.exitY==97 && retryPair.routeStarted==2400,"second fallback");
+        retryPair.ArmFinish(2700);Check(retryPair.routeStarted<0,"never repeat spent fallback");
+        retryPair.ResetApproaches();Check(retryPair.fallbackIndex.Count==0,"new board resets fallbacks");
+        FinishCluster=false;
         ParseRoutes(new[]{"42,12,6,183|42|open"});
         var covered=new Digger{x=156,y=187,remaining=1};
         covered.gems[42]=covered.bags[27]=true;

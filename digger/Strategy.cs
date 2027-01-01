@@ -76,13 +76,14 @@ public partial class Digger {
     static readonly Dictionary<string,int[]> retryClusters=new Dictionary<string,int[]>();
     static readonly Dictionary<int,int[]> recoveries=new Dictionary<int,int[]>();
     static readonly Dictionary<int,List<int[]>> reserves=new Dictionary<int,List<int[]>>();
+    static readonly Dictionary<string,List<int[]>> fallbackRoutes=new Dictionary<string,List<int[]>>();
     static readonly HashSet<int> uncoveredSingles=new HashSet<int>();
     static readonly Dictionary<int,int[]> belowRoutes=new Dictionary<int,int[]>();
     public static void LoadRoutes(string path){
         ParseRoutes(System.IO.File.ReadLines(path));
     }
     static void ParseRoutes(IEnumerable<string> lines){
-        uncoveredSingles.Clear();finishRoutes.Clear();priorityClusters.Clear();retryClusters.Clear();clusterRoutes.Clear();belowRoutes.Clear();reserves.Clear();columnRoutes.Clear();recoveries.Clear();
+        fallbackRoutes.Clear();uncoveredSingles.Clear();finishRoutes.Clear();priorityClusters.Clear();retryClusters.Clear();clusterRoutes.Clear();belowRoutes.Clear();reserves.Clear();columnRoutes.Clear();recoveries.Clear();
         foreach(string line in lines){
             if(string.IsNullOrWhiteSpace(line))continue;
             var parts=line.Split('|');
@@ -116,17 +117,25 @@ public partial class Digger {
                 int[] cells=Array.ConvertAll(parts[1].Split('-'),int.Parse);
                 bool first=parts.Length==3 && parts[2]=="first";
                 bool retry=parts.Length==3 && parts[2]=="retry";
+                bool fallback=parts.Length==3 && parts[2]=="fallback";
                 bool open=parts.Length==3 && parts[2]=="open";
                 if(open){
                     if(cells.Length!=1 || a[0]<15)throw new System.IO.InvalidDataException("Expected one gem below the top row");
                     uncoveredSingles.Add(a[0]);
                 }
-                if((parts.Length!=2 && !first && !retry && !open) || cells.Length>5 || Array.IndexOf(cells,a[0])<0)
+                if((parts.Length!=2 && !first && !retry && !open && !fallback) || cells.Length>5 || Array.IndexOf(cells,a[0])<0)
                     throw new System.IO.InvalidDataException("Invalid route cells "+line);
                 for(int j=0;j<cells.Length;j++)
                     if(cells[j]<0 || cells[j]>=150 || (j>0 && cells[j]<=cells[j-1]))
                         throw new System.IO.InvalidDataException("Expected sorted unique cells");
-                (retry?retryClusters:first?priorityClusters:clusterRoutes).Add(string.Join("-",cells),a);
+                string key=string.Join("-",cells);
+                if(fallback){
+                    List<int[]> candidates;
+                    if(!fallbackRoutes.TryGetValue(key,out candidates)){
+                        candidates=new List<int[]>();fallbackRoutes.Add(key,candidates);
+                    }
+                    candidates.Add(a);
+                }else (retry?retryClusters:first?priorityClusters:clusterRoutes).Add(key,a);
                 continue;
             }
             List<int[]> options;
@@ -142,7 +151,7 @@ public partial class Digger {
     static readonly Dictionary<string,string[]> book=new Dictionary<string,string[]>();
     static readonly HashSet<string> directBoards=new HashSet<string>();
     bool routeBoard,boardStraight;
-    static bool HasRoutes {get{return finishRoutes.Count>0 || clusterRoutes.Count>0 || priorityClusters.Count>0 || retryClusters.Count>0;}}
+    static bool HasRoutes {get{return finishRoutes.Count>0 || clusterRoutes.Count>0 || priorityClusters.Count>0 || retryClusters.Count>0 || fallbackRoutes.Count>0;}}
     public static void LoadBook(string path){
         book.Clear();directBoards.Clear();
         foreach(string row in System.IO.File.ReadLines(path)){
@@ -188,7 +197,9 @@ public partial class Digger {
     static int FinishLimit {get{return FinishCluster?5:FinishFew?2:1;}}
     readonly int[] routeAttempts=new int[150];
     readonly bool[] singleUsed=new bool[150];
-    string lastSet,previousSpawnSet;
+    string lastSet,previousSpawnSet,fallbackSet;
+    int sameStarts;
+    readonly Dictionary<string,int> fallbackIndex=new Dictionary<string,int>();
     int unchanged;
     readonly HashSet<string> recovered=new HashSet<string>();
     string VisibleTargets(){
@@ -197,6 +208,7 @@ public partial class Digger {
         return string.Join("-",cells);
     }
     void ResetApproaches(){
+        fallbackSet=null;sameStarts=0;fallbackIndex.Clear();
         previousSingle=-1;previousSpawnSet=null;lastSet=null;unchanged=0;recovered.Clear();
         Array.Clear(routeAttempts,0,routeAttempts.Length);
         Array.Clear(singleUsed,0,singleUsed.Length);
@@ -210,6 +222,23 @@ public partial class Digger {
         routeStarted=-1000;
         if(remaining>FinishLimit)ResetApproaches();
         if(remaining<1 || remaining>FinishLimit || Math.Abs(x-160)>8 || Math.Abs(y-187)>8)return;
+        // Give normal play three lives. A failed alternative is spent for
+        // this exact set on this board, including if the set later returns.
+        if(fallbackRoutes.Count>0){
+            string set=VisibleTargets();
+            sameStarts=set==fallbackSet?sameStarts+1:1;
+            fallbackSet=set;
+            List<int[]> candidates;
+            if(sameStarts>=4 && fallbackRoutes.TryGetValue(set,out candidates)){
+                int i;
+                fallbackIndex.TryGetValue(set,out i);
+                if(i<candidates.Count){
+                    fallbackIndex[set]=i+1;
+                    StartApproach(now,candidates[i]);
+                    return;
+                }
+            }
+        }
         if(remaining==1 && uncoveredSingles.Count>0){
             int last=Array.IndexOf(gems,true);
             if(uncoveredSingles.Contains(last) && (bags[last-15] || FallCost(last)>0))return;

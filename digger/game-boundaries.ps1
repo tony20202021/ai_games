@@ -1,14 +1,15 @@
 # Separate complete games at the first menu frame. A partial practice board
 # may start with fewer than ten gems and is added by stage-report.
 function Get-DiggerGames($Lines) {
-    $prev=-1;$frames=@();$counts=@();$last=-1;$minimum=150;$menu=$false
+    $prev=-1;$frames=@();$counts=@();$last=-1;$minimum=150;$menu=$false;$points=-1
     foreach($s in $Lines){
         $v=$s.Split(',')
         if($v[0] -eq 'frame'){continue}
         if($v[8] -eq "Menu" -and $v[9] -in "score_draw","initials","title"){
             if(!$menu){
-                [pscustomobject]@{starts=$frames;counts=$counts;minimum=$minimum;gameOver=[int]$v[0]}
-                $menu=$true;$prev=-1;$frames=@();$counts=@();$last=-1;$minimum=150
+                $points=[Math]::Max($points,[int]$v[13])
+                [pscustomobject]@{points=$points;starts=$frames;counts=$counts;minimum=$minimum;gameOver=[int]$v[0]}
+                $menu=$true;$points=-1;$prev=-1;$frames=@();$counts=@();$last=-1;$minimum=150
             }
             continue
         }
@@ -19,9 +20,10 @@ function Get-DiggerGames($Lines) {
             $frames+=$t;$counts+=$gems;$minimum=$gems;$menu=$false
         }
         if(!$menu){
+            $points=[Math]::Max($points,[int]$v[13])
             $minimum=[Math]::Min($minimum,$gems)
             $prev=$gems;$last=$t
         }
     }
-    if(!$menu){[pscustomobject]@{starts=$frames;counts=$counts;minimum=$minimum;gameOver=-1}}
+    if(!$menu){[pscustomobject]@{points=$points;starts=$frames;counts=$counts;minimum=$minimum;gameOver=-1}}
 }

@@ -9,7 +9,7 @@ foreach($scriptFile in Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.ps1' 
 & "$PSScriptRoot/check-menu.ps1" -Log "$PSScriptRoot/results/localMenu.csv" -AutoStart -CheckScore|Out-Null
 . "$PSScriptRoot/game-boundaries.ps1"
 $games=@(Get-DiggerGames (Get-Content "$PSScriptRoot/results/recoveryMenu.csv"))
-if($games.Count -ne 2 -or $games[0].gameOver -ne 66159 -or $games[1].starts[0] -ne 66405 -or $games[1].counts[0] -ne 30){throw 'Wrong game boundary'}
+if($games.Count -ne 2 -or $games[0].points -ne 37450 -or $games[1].points -ge 37450 -or $games[0].gameOver -ne 66159 -or $games[1].starts[0] -ne 66405 -or $games[1].counts[0] -ne 30){throw 'Wrong game boundary'}
 "Score after restart passed"
 . "$PSScriptRoot/route-start.ps1"
 $spawn="672,156,187,3,0,59,1,0,Emerald,Travel,route_1".Split(",")
@@ -23,6 +23,12 @@ if(!(Test-DiggerRouteStart $floorStart -100)){throw "Bottom row route missing"}
 # Replay the recorded late bag arrival without loading the game.
 $caseDir=Join-Path $PSScriptRoot "runs/triage-check"
 New-Item -ItemType Directory -Force "$caseDir/0-rules"|Out-Null
+$checks=@("$PSScriptRoot/results/edge29-moves.csv","$PSScriptRoot/results/edgeRecent-moves.csv")
+$learned=@(& "$PSScriptRoot/learn-fallback.ps1" -Data $checks -Cells '29' -OutputFile "$caseDir/learned.route")
+if(($learned -join '/') -ne '29,11,4,183,1|29|fallback/29,11,8,183,1|29|fallback'){throw 'Fallback training changed'}
+$group=@(& "$PSScriptRoot/learn-fallback.ps1" -Data "$PSScriptRoot/results/group41Sweep-moves.csv" -Cells '25-26-28-41-43' -OutputFile "$caseDir/group.route")
+if($group.Count -ne 2 -or $group[0] -ne '26,9,4,183,1|25-26-28-41-43|fallback'){throw 'Expected repeatable partial progress'}
+"Fallback training passed"
 Copy-Item "$PSScriptRoot/results/shaftEarly-rules.csv" "$caseDir/0-rules/play.csv"
 foreach($part in 'stages','incidents','bag-traces'){
     Import-Csv "$PSScriptRoot/results/shaftEarly-$part.csv"|Where-Object {
