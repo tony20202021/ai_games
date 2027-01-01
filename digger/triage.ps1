@@ -54,7 +54,7 @@ $report=foreach($e in Import-Csv "$root\incidents.csv"){
     if($e.reason -like 'route_*'){$flags+='route'}
     if(!$flags.Count){$flags+='other'}
     $sample=@(-120,-90,-69,-54,-39,0|ForEach-Object {$t+$_}|Where-Object {$_ -ge 0})
-    [pscustomobject]@{run=$e.run;stage=$stage[0].stage;grave=$t;x=$e.x;y=$e.y;flags=$flags -join '+';repeatCount=[int]$e.repeatCount;target=$e.target;aim=$e.aim;reason=$e.reason;bagEvidence=$evidence;bagArrival=$arrival;arrivalDx=$arrivalDx;arrivalDy=$arrivalDy;lateArrival=$late;playerSeenAt=$seenAt;frames=$sample -join ','}
+    [pscustomobject]@{run=$e.run;game=$stage[0].game;stage=$stage[0].stage;grave=$t;x=$e.x;y=$e.y;flags=$flags -join '+';repeatCount=[int]$e.repeatCount;target=$e.target;aim=$e.aim;reason=$e.reason;bagEvidence=$evidence;bagArrival=$arrival;arrivalDx=$arrivalDx;arrivalDy=$arrivalDy;lateArrival=$late;playerSeenAt=$seenAt;frames=$sample -join ','}
 }
 $report|Export-Csv "$root\triage.csv" -NoTypeInformation -Encoding ASCII
 if($Examples -gt 0){

@@ -7,6 +7,9 @@ foreach($scriptFile in Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.ps1' 
 'PowerShell scripts parsed'
 & "$PSScriptRoot/check-menu.ps1" -Log "$PSScriptRoot/results/menu-rescore.csv" -AutoStart -CheckScore|Out-Null
 & "$PSScriptRoot/check-menu.ps1" -Log "$PSScriptRoot/results/localMenu.csv" -AutoStart -CheckScore|Out-Null
+. "$PSScriptRoot/game-boundaries.ps1"
+$games=@(Get-DiggerGames (Get-Content "$PSScriptRoot/results/recoveryMenu.csv"))
+if($games.Count -ne 2 -or $games[0].gameOver -ne 66159 -or $games[1].starts[0] -ne 66405 -or $games[1].counts[0] -ne 30){throw 'Wrong game boundary'}
 "Score after restart passed"
 . "$PSScriptRoot/route-start.ps1"
 $spawn="672,156,187,3,0,59,1,0,Emerald,Travel,route_1".Split(",")
