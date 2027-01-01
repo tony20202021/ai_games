@@ -3,6 +3,7 @@ param(
     [Parameter(Mandatory)][string]$States,
     [string]$Baseline,
     [string]$Challenger,
+    [switch]$LocalPlayer,
     [switch]$EmptyBaseline,
     [ValidatePattern('^([0-9]{1,2},){9}[0-9]{1,2}$')][string]$BoardRows,
     [switch]$SharedStart,
@@ -38,7 +39,8 @@ $cases|Set-Content "$root/states.txt" -Encoding ASCII
 for($i=0;$i -lt $cases.Count;$i++){
     $src,$id=$cases[$i].Split('/')
     if($SharedStart){
-        $options=@();if($BoardRows){$options+="-RouteRows",$BoardRows}
+        $options=@();if($LocalPlayer){$options+="-LocalPlayer"}
+        if($BoardRows){$options+="-RouteRows",$BoardRows}
         if($FinishStraight){$options+="-FinishStraight"}
         if($i%2){$options+="-ChallengerFirst"}
         & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/run.ps1" -Folder "$root/pair-$i" -LoadBoard "$PSScriptRoot/runs/$src/$kind-$id.gz" -Frames $Frames -Review -EarlyTurns -FallingPath -FinishCluster -RoutePairs 1 -RouteFile "$root/candidate.route" -PairBaseline "$root/rules.route" -Policy "$PSScriptRoot/results/memory1.plan" @options
@@ -50,7 +52,8 @@ for($i=0;$i -lt $cases.Count;$i++){
         $v=($i+$order)%2
         $variant=@('rules','candidate')[$v]
         $p="$root/$i-$variant"
-        $option=@();if($FinishStraight){$option+="-FinishStraight"}
+        $option=@();if($LocalPlayer){$option+="-LocalPlayer"}
+        if($FinishStraight){$option+="-FinishStraight"}
         if($BridgeColumn){$option+="-LeadColumn";if($v){$option+="-BridgeColumn"}}
         if($v -and $LeadColumn){$option+="-LeadColumn"}
         if($v -and $RetryColumn){$option+='-RetryColumn'}

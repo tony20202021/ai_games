@@ -689,6 +689,21 @@ public partial class Digger {
         Check(priorityClusters.Count==2 && reserves[28].Count==2,"sixth board group routes");
         Check(priorityClusters["25-26-28"][6]==11 && priorityClusters["25-26-28-42-43"].Length==6,"group turn leads");
         layout.gems[15]=false;layout.gems[0]=true;
+        Check(retryClusters.ContainsKey("26") && retryClusters["26"][1]==12,"sixth board retry");
+        int[] eightProfile={0,9,8,7,7,7,7,8,10,0};
+        var eighth=new Digger{x=156,y=187};
+        for(int j=0;j<10;j++)for(int i=0;i<eightProfile[j];i++)eighth.gems[j*15+i]=true;
+        Check(eighth.MatchRouteBoard() && !eighth.boardStraight && HasRoutes &&
+              finishRoutes.Count==0 && retryClusters.ContainsKey("26"),"eighth board retry only");
+        Array.Clear(eighth.gems,0,150);eighth.gems[26]=true;eighth.remaining=1;
+        FinishCluster=true;
+        eighth.ArmFinish(0);
+        Check(eighth.routeStarted<0,"ordinary first approach to 26");
+        eighth.ArmFinish(300);
+        Check(eighth.routeStarted==300 && FinishTarget==26 && eighth.routeColumn==9,"retry 26 from left");
+        eighth.ArmFinish(600);
+        Check(eighth.routeStarted<0,"no infinite retry");
+        FinishCluster=false;
         Array.Copy(layout.gems,seventh.gems,150);
         Check(!seventh.MatchRouteBoard() && finishRoutes.Count==0 && priorityClusters.Count==0 && reserves.Count==0,"unknown board has no routes");
         book.Clear();directBoards.Clear();

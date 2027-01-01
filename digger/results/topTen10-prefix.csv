@@ -1,0 +1,5 @@
+"start","first","pixelsChecked","firstPixel","observation","command","rules","candidate","change","firstStraight"
+"0","action","1","3","3","0","start","route_1","0/0>1/0","-1"
+"1","observation","1","171","171","1626","keep","keep","1/0>0/0","-1"
+"2","observation","1","540","636","1056","keep","keep","2/0>1/0","-1"
+"3","action","1","3","3","0","start","route_1","0/0>1/0","-1"
