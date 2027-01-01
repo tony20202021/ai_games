@@ -181,19 +181,23 @@ public partial class Digger {
         return string.Join("-",cells);
     }
     void ResetApproaches(){
-        lastSet=null;unchanged=0;recovered.Clear();
+        previousSingle=-1;lastSet=null;unchanged=0;recovered.Clear();
         Array.Clear(routeAttempts,0,routeAttempts.Length);
         Array.Clear(singleUsed,0,singleUsed.Length);
     }
     public static bool AvoidRepeat;
     public static bool LastGemFirst;
-    public static bool RetryProgress;
+    public static bool RetryProgress,RetryColumn;
+    int previousSingle=-1;
     int routeGems;
     void ArmFinish(int now){
         routeStarted=-1000;
         if(remaining>FinishLimit)ResetApproaches();
         if(remaining<1 || remaining>FinishLimit || Math.Abs(x-160)>8 || Math.Abs(y-187)>8)return;
         bool stalled=false;
+        int single=RetryColumn && remaining==1?Array.IndexOf(gems,true):-1;
+        bool repeatSingle=single>=0 && single==previousSingle;
+        previousSingle=single;
         if(recoveries.Count!=0){
             string current=VisibleTargets();
             unchanged=current==lastSet?unchanged+1:0;
@@ -214,7 +218,11 @@ public partial class Digger {
         int[] route;
         if(target<0){
             // Exact-only plans must never become defaults for a different ending.
-            if(clusterRoutes.Count==0 || !clusterRoutes.TryGetValue(VisibleTargets(),out route))return;
+            if(!clusterRoutes.TryGetValue(VisibleTargets(),out route)){
+                // One alternate approach only after the same lone gem survived a life.
+                if(!repeatSingle || single%15<8 || single/15>6 || finishRoutes.ContainsKey(single))return;
+                route=new int[]{single,single%15,8,183};
+            }
             target=route[0];
             if(routeAttempts[target]!=0)return;
         }else{
@@ -261,7 +269,7 @@ public partial class Digger {
         FinishTarget=target;routeColumn=route[1];exitY=25+18*route[2];openingShot=route[3];
         leg=0;routeStarted=now;
     }
-    public static bool DipFinish,LeadSweep;
+    public static bool DipFinish,LeadSweep,LeadColumn;
     bool sweep;
     int routeColumn;
     int leg,exitY,openingShot,routeStarted;
@@ -274,7 +282,7 @@ public partial class Digger {
         if(leg==0 && (sweep || x>=291))leg=1;
         if(leg==1 && y<=exitY+8)leg=2;
         bool east=sweep && lane>=160;
-        int lead=LeadSweep && sweep?14:9;
+        int lead=(sweep?LeadSweep:LeadColumn)?14:9;
         if(leg==2 && (east?x>=lane-lead:x<=lane+lead))leg=3;
         if(leg==3 && y<=ty+8)leg=4;
         if(DipFinish && sweep && FinishTarget==28 && leg==4 && gems[41] && !bags[26] &&
@@ -507,6 +515,7 @@ public partial class Digger {
         return Math.Min(45,low)+future/4+options*3;
     }
     public static bool EscapeLookahead,TestEscape;
+    public static bool TestTurnShot,WaitForTurn;
     int Clearance(int d,bool forecast){
         int here=Col(x)+Row(y)*15,n=Next(here,d);
         if(n<0 || bags[n] || (n>=15 && bags[n-15]) || FallCost(n)>0)return -1;
@@ -907,6 +916,7 @@ public partial class Digger {
                 }
             }
             if(dir==heading && (!(Guard || (AimLast && remaining<=3)) || moving==dir) && CanShoot() && ClearShot(here,goal)){
+                if(WaitForTurn && moving>=0 && moving%2!=dir%2){reason="wait_turn";return dir;}
                 if(FollowShot>0 && remaining==1 && gems[FinishTarget] && moving==dir){
                     followUntil=now+FollowShot;followDir=dir;
                 }

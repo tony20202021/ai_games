@@ -1,0 +1,8 @@
+frame,x,y,direction,moving,enemyX,enemyY,vx,vy,projected,open,aligned,crossing,fire
+5676,59,171,2,1,39,126,0,6,121,False,False,False,0
+5679,58,168,2,1,39,129,0,6,121,False,False,False,0
+5682,58,162,2,1,39,132,0,6,121,False,False,False,0
+5685,59,159,0,1,39,135,0,6,106,True,False,False,0
+5691,57,153,2,1,39,147,0,12,106,True,True,False,0
+5694,58,153,2,1,43,147,0,0,106,True,True,False,1
+5697,59,151,0,1,43,147,4,0,106,True,False,False,0

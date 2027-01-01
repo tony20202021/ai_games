@@ -461,6 +461,7 @@ public partial class Digger {
                 else if(TestIntercept)Intercept=candidate;
                 else if(TestTwin)TwinGuard=candidate;
                 else if(TestEscape)EscapeLookahead=candidate;
+                else if(TestTurnShot)WaitForTurn=candidate;
                 else if(RiskChallenger!=null)RiskEstimate=candidate?RiskChallenger:savedRisk;
                 else FinishStraight=candidate;
                 FinishTarget=oldTarget;
@@ -479,6 +480,7 @@ public partial class Digger {
         RiskEstimate=savedRisk;
         if(TestTwin)TwinGuard=false;
         if(TestEscape)EscapeLookahead=false;
+        if(TestTurnShot)WaitForTurn=false;
         FinishStraight=oldStraight;FinishTarget=oldTarget;
     }
     public static void Run(string root,string folder,bool watch,int frames,int trials,int seed,string policy,string model,bool layered,int delay){

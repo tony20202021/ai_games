@@ -52,6 +52,7 @@ param(
     [switch]$SafeDescent,
     [switch]$LastGemFirst,
     [switch]$RetryProgress,
+    [switch]$RetryColumn,
     [ValidateRange(1,100)][int]$FinishCases,
     [ValidateRange(1,20)][int]$StraightPairs,
     [ValidateRange(1,20)][int]$RoutePairs,
@@ -64,6 +65,7 @@ param(
     [switch]$FinishStraight,
     [switch]$DetectHobbins,
     [switch]$LeadSweep,
+    [switch]$LeadColumn,
     [switch]$DipFinish,
     [switch]$PairFinish,
     [switch]$ChainGems,
@@ -75,6 +77,7 @@ param(
     [string]$RiskChallenger,
     [switch]$ChallengerFirst,
     [switch]$EscapePair,
+    [switch]$TurnShotPair,
     [ValidateRange(0,1)][double]$RiskThreshold=0.18,
     [switch]$AutoStart,
     [ValidateRange(0,200)][int]$Cases=0,
@@ -111,10 +114,12 @@ Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Digger.
 if($Watch -and $Review){throw "Review is for headless runs"}
 [Digger]::LastGemFirst=[bool]$LastGemFirst
 [Digger]::RetryProgress=[bool]$RetryProgress
+[Digger]::RetryColumn=[bool]$RetryColumn
 [Digger]::FinishStraight=[bool]$FinishStraight
 [Digger]::DetectHobbins=[bool]$DetectHobbins
 [Digger]::BridgeTurn=[bool]$BridgeTurn
 [Digger]::LeadSweep=[bool]$LeadSweep
+[Digger]::LeadColumn=[bool]$LeadColumn
 [Digger]::DipFinish=[bool]$DipFinish
 [Digger]::PairFinish=[bool]$PairFinish
 [Digger]::ChainGems=[bool]$ChainGems
@@ -270,12 +275,15 @@ if($InterceptPairs){
     if((!$RouteFile -and !$CrossFire) -or $StraightPairs -or $RoutePairs -or $BridgePairs){throw "Use InterceptPairs with RouteFile or CrossFire"}
     [Digger]::TestIntercept=$true
 }
-if($EscapePair){
-    if(!$RiskModel -or ![Digger]::MotionRisk -or !$CrowdRisk -or !$HoldAdvice -or $StraightPairs -or $RoutePairs -or $BridgePairs -or $InterceptPairs -or $TwinPairs -or $RetreatTest -or $TimeShot -ge 0 -or $RiskChallenger){throw "Use EscapePair with a motion risk model, CrowdRisk and HoldAdvice"}
-    [Digger]::TestEscape=$true
+if($TurnShotPair -and $EscapePair){throw "Choose one paired test"}
+$testPolicy=$EscapePair -or $TurnShotPair
+if($testPolicy){
+    if(!$RiskModel -or ![Digger]::MotionRisk -or !$CrowdRisk -or !$HoldAdvice -or $StraightPairs -or $RoutePairs -or $BridgePairs -or $InterceptPairs -or $TwinPairs -or $RetreatTest -or $TimeShot -ge 0 -or $RiskChallenger){throw "Use paired tactics with a motion risk model, CrowdRisk and HoldAdvice"}
+    [Digger]::TestEscape=[bool]$EscapePair
+    [Digger]::TestTurnShot=[bool]$TurnShotPair
     [Digger]::ChallengerFirst=[bool]$ChallengerFirst
 }
-if($ChallengerFirst -and !$RiskChallenger -and !$EscapePair){throw "Use ChallengerFirst with RiskChallenger"}
+if($ChallengerFirst -and !$RiskChallenger -and !$testPolicy){throw "Use ChallengerFirst with RiskChallenger"}
 if($RiskChallenger){
     [Digger]::ChallengerFirst=[bool]$ChallengerFirst
     if(!$RiskModel -or $StraightPairs -or $RoutePairs -or $BridgePairs -or $InterceptPairs -or $TwinPairs -or $RetreatTest -or $TimeShot -ge 0){throw "Compare two risk models alone"}
@@ -287,12 +295,12 @@ if($TwinPairs){
     if($StraightPairs -or $RoutePairs -or $BridgePairs -or $InterceptPairs -or $RetreatTest -or $TimeShot -ge 0){throw "Use TwinPairs by itself"}
     [Digger]::TestTwin=$true
 }
-if($StraightPairs -or $RoutePairs -or $BridgePairs -or $InterceptPairs -or $TwinPairs -or $RiskChallenger -or $EscapePair){
+if($StraightPairs -or $RoutePairs -or $BridgePairs -or $InterceptPairs -or $TwinPairs -or $RiskChallenger -or $testPolicy){
     if($Watch -or $Trials -or $LaneTest -or $Cases -or $FinishCases -or $Neural -or $Direct -or ($StraightPairs -and $FinishStraight) -or
        $SaveBoards -or $SaveEndings -or $SaveRetries -or !$Review -or $Frames%3){
         throw 'Use pairs with Review and a multiple of three frames in a headless strategy run'
     }
-    [Digger]::PairedTrials=$StraightPairs+$RoutePairs+$BridgePairs+$InterceptPairs+$TwinPairs+[int][bool]$RiskChallenger+[int]$EscapePair.IsPresent
+    [Digger]::PairedTrials=$StraightPairs+$RoutePairs+$BridgePairs+$InterceptPairs+$TwinPairs+[int][bool]$RiskChallenger+[int]$testPolicy
 }
 if($FinishCases){
     if($Cases -or $FinishStraight -or !$EarlyTurns -or $Watch -or $Direct -or $LaneTest -or $Trials){

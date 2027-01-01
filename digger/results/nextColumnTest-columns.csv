@@ -1,0 +1,3 @@
+"run","frame","goal","lane","priorX","turnX","delta","actualX","errorX","status"
+"2-candidate","429","73","13","291","287","7","279","-1","on"
+"3-candidate","399","25","10","231","223","3","198","-22","off"
