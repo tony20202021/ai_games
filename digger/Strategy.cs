@@ -134,6 +134,7 @@ public partial class Digger {
     static readonly Dictionary<string,string[]> book=new Dictionary<string,string[]>();
     static readonly HashSet<string> directBoards=new HashSet<string>();
     bool routeBoard,boardStraight;
+    static bool HasRoutes {get{return finishRoutes.Count>0 || clusterRoutes.Count>0 || priorityClusters.Count>0;}}
     public static void LoadBook(string path){
         book.Clear();directBoards.Clear();
         foreach(string row in System.IO.File.ReadLines(path)){
@@ -145,7 +146,7 @@ public partial class Digger {
             string key=string.Join(",",counts);
             var lines=System.IO.File.ReadAllLines(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path),parts[1]));
             ParseRoutes(lines);
-            if(finishRoutes.Count==0)throw new System.IO.InvalidDataException("No default routes");
+            if(!HasRoutes)throw new System.IO.InvalidDataException("No usable routes");
             book.Add(key,lines);
             if(parts[2]=="1")directBoards.Add(key);
         }

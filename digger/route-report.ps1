@@ -1,9 +1,10 @@
 param([Parameter(Mandatory)][string]$Folder)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path $Folder).Path
+. "$PSScriptRoot/route-start.ps1"
 $report=foreach($game in Import-Csv "$root\comparison.csv"){
     $name="$($game.start)-$($game.variant)"
-    $first=-1;$last=-1;$active=0;$tries=0;$few=0;$base=-1;$finished=-1;$minimum=150
+    $first=-1;$active=0;$tries=0;$few=0;$base=-1;$finished=-1;$minimum=150
     $origin=-1;$prev=0;$targets=@();$openings=@()
     foreach($line in [IO.File]::ReadLines("$root\$name\play.csv")){
         $a=$line.Split(',')
@@ -15,16 +16,16 @@ $report=foreach($game in Import-Csv "$root\comparison.csv"){
         if($origin -lt 0){$origin=$g}
         if($finished -lt 0 -and $t-$prev -ge 30 -and $g -gt $minimum+8 -and [Math]::Abs([int]$a[1]-160) -le 6 -and [Math]::Abs([int]$a[2]-187) -le 5){$finished=$t}
         if($finished -lt 0 -and $g -gt 0){$minimum=[Math]::Min($minimum,$g)}
-        $prev=$t
+        $previousVisible=$prev;$prev=$t
         if($a[10] -notlike 'route_*'){continue}
-        if($first -lt 0){$first=$t}
-        if($last -lt 0 -or $t-$last -gt 60){
+        if(Test-DiggerRouteStart $a $previousVisible){
+            if($first -lt 0){$first=$t}
             $tries++
             if($g -eq 2){$few++}
             $targets+=$a[5]
             $openings+='RULD'.Substring([int]$a[6],1)
         }
-        $active++;$last=$t
+        $active++
     }
     [pscustomobject]@{run=$name;initial=$origin;startPoints=$base;gain=[int]$game.points-$base;firstRoute=$first;attempts=$tries;twoGems=$few;decisions=$active;nextBoard=$finished;minPositive=$minimum;targets=$targets -join '/';openings=$openings -join '/'}
 }

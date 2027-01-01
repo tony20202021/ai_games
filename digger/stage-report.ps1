@@ -7,6 +7,7 @@ $incidents=@(Import-Csv "$root\incidents.csv")
 $games=@(Import-Csv "$root\comparison.csv")
 $boards=@(Import-Csv "$root\boards.csv")
 if($games.Count -ne $boards.Count){throw 'Regenerate boards.csv for the completed comparison'}
+. "$PSScriptRoot/route-start.ps1"
 $report=for($i=0;$i -lt $games.Count;$i++){
     $game=$games[$i];$board=$boards[$i]
     if($board.delay -ne $game.delay -or $board.variant -ne $game.variant){throw 'Mismatched board report'}
@@ -31,10 +32,11 @@ $report=for($i=0;$i -lt $games.Count;$i++){
         for($t=$begin;$t -lt $end;$t+=3){
             $a=$lines[1+[int]($t/3)].Split(',')
             if([int]$a[0] -ne $t){throw "Missing decision in $name at $t"}
-            if($a[10] -notlike 'route_*'){continue}
+            if([int]$a[1] -lt 0){continue}
+            $previousVisible=$last;$last=$t
+            if($a[10] -notlike "route_*" -or !(Test-DiggerRouteStart $a $previousVisible)){continue}
             if($first -lt 0){$first=$t;$goal=[int]$a[5];$gems=[int]$a[3]}
-            if($t-$last -gt 60){$uses++}
-            $last=$t
+            $uses++
         }
         $here=@($deaths|Where-Object {[int]$_.grave -ge $begin -and [int]$_.grave -lt $end})
         $after=@($here|Where-Object {$first -ge 0 -and [int]$_.grave -ge $first})

@@ -608,6 +608,8 @@ public partial class Digger {
         for(int j=0;j<10;j++)for(int i=0;i<seven[j];i++)seventh.gems[j*15+i]=true;
         Check(seventh.MatchRouteBoard() && seventh.boardStraight && finishRoutes.ContainsKey(27) &&
             finishRoutes.ContainsKey(59) && !finishRoutes.ContainsKey(28),"seventh board routes");
+        Check(columnRoutes[59][1]==14 && reserves[27].Count==2 && clusterRoutes.ContainsKey("12-42")
+              && clusterRoutes.ContainsKey("12"),"seventh board endgames");
         Array.Copy(fifth.gems,seventh.gems,150);
         Check(seventh.MatchRouteBoard() && !seventh.boardStraight && finishRoutes.Count==1 &&
             finishRoutes.ContainsKey(28),"fifth board restores ordinary finishing");
@@ -631,6 +633,16 @@ public partial class Digger {
         Array.Copy(layout.gems,seventh.gems,150);
         Check(!seventh.MatchRouteBoard() && finishRoutes.Count==0 && priorityClusters.Count==0 && reserves.Count==0,"unknown board has no routes");
         book.Clear();directBoards.Clear();
+        ParseRoutes(new[]{"26,9,8,183,1|26"});
+        Check(HasRoutes && finishRoutes.Count==0,"exact-only table");
+        var narrow=new Digger{x=160,y=187,remaining=2};
+        narrow.gems[26]=narrow.gems[27]=true;FinishCluster=true;narrow.ArmFinish(0);
+        Check(narrow.routeStarted<0,"do not apply single route to pair");
+        narrow.remaining=1;narrow.gems[27]=false;narrow.ArmFinish(300);
+        Check(narrow.routeStarted==300 && FinishTarget==26 && narrow.sweep,"exact-only match");
+        narrow.ArmFinish(600);Check(narrow.routeStarted<0,"exact-only attempt limit");
+        FinishCluster=false;ParseRoutes(new string[0]);
+        Check(!HasRoutes,"empty table disables approaches");
         var vision=new Digger();
         for(int j=18;j<=25;j++)for(int i=296;i<301;i++)vision.map[j*320+i]=2;
         for(int j=27;j<=31;j++)for(int i=294;i<304;i++)vision.map[j*320+i]=1;

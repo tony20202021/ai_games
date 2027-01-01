@@ -7,6 +7,13 @@ foreach($scriptFile in Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.ps1' 
 'PowerShell scripts parsed'
 & "$PSScriptRoot/check-menu.ps1" -Log "$PSScriptRoot/results/menu-rescore.csv" -AutoStart -CheckScore|Out-Null
 "Score after restart passed"
+. "$PSScriptRoot/route-start.ps1"
+$spawn="672,156,187,3,0,59,1,0,Emerald,Travel,route_1".Split(",")
+$continued="912,300,143,2,2,59,1,0,Emerald,Travel,route_4".Split(",")
+if(!(Test-DiggerRouteStart $spawn 639) -or (Test-DiggerRouteStart $spawn 642) -or (Test-DiggerRouteStart $continued 672)){
+    throw "Count only genuine route starts"
+}
+"Route start counting passed"
 $shared="$PSScriptRoot\..\shared"
 Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Digger.cs","$PSScriptRoot\Scenes.cs","$PSScriptRoot\Strategy.cs","$PSScriptRoot\Checks.cs","$PSScriptRoot\BagTrace.cs","$PSScriptRoot\RouteCoverage.cs","$PSScriptRoot\Incidents.cs","$PSScriptRoot\Review.cs","$PSScriptRoot\Probe.cs","$PSScriptRoot\GemReview.cs","$PSScriptRoot\ShotReview.cs","$PSScriptRoot\EscapeStudy.cs","$PSScriptRoot\Risk.cs","$shared\ActionValues.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
 [Digger]::Checks($PSScriptRoot)

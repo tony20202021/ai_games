@@ -377,7 +377,7 @@ public partial class Digger {
                     bool ready=fireWait<=0;
                     int axis=heading%2==0?Math.Abs(x-20-Col(x)*20):Math.Abs(y-25-Row(y)*18);
                     if(layered){
-                        if(FinishStraight || SkipAimLast || CrossCases || Forecast || BreakAway || KeepLead || CrossSafe || DodgeDrop || finishRoutes.Count>0 || AimLast || SafeDescent || Guard || EarlyTurns || ShaftOnly || GroupEscape || RiskEstimate!=null)Track(t);
+                        if(FinishStraight || SkipAimLast || CrossCases || Forecast || BreakAway || KeepLead || CrossSafe || DodgeDrop || HasRoutes || AimLast || SafeDescent || Guard || EarlyTurns || ShaftOnly || GroupEscape || RiskEstimate!=null)Track(t);
                         if(FallingPath || DodgeDrop)NoteBag(here,t);
                         Strategy(here,t,ready);
                         if(memory!=null && plan.aim==Aim.Emerald)memory.target=plan.target;
@@ -390,7 +390,7 @@ public partial class Digger {
                         beforeAdvice=heading;
                         if(RiskEstimate!=null && (!EarlyRiskOnly || earlyLayout))heading=Advise(here,t,heading,shoot);
                         if(SafeDescent)heading=CheckDescent(here,t,heading);
-                        if(routeBoard && finishRoutes.Count>0 && (t==0 || absent>=10)){
+                        if(routeBoard && HasRoutes && (t==0 || absent>=10)){
                             if(SaveRetries && lastRoute>=0 && !boardStart && held==0 && remaining>0 &&
                                remaining<=FinishLimit && gems[lastTarget] && Math.Abs(x-160)<=6 && Math.Abs(y-187)<=5){
                                 string file="retry-"+lastTarget+"-"+t+".gz";
@@ -401,10 +401,10 @@ public partial class Digger {
                             ArmFinish(t);
                             lastRoute=routeStarted==t?t:-1;lastTarget=FinishTarget;
                         }
-                        if(routeBoard && finishRoutes.Count>0 && remaining<=FinishLimit && TurnToNeighbor(t)){
+                        if(routeBoard && HasRoutes && remaining<=FinishLimit && TurnToNeighbor(t)){
                             heading=2;shoot=false;reason="route_5";
                             plan.aim=Aim.Emerald;plan.phase=Phase.Travel;goal=plan.target=27;
-                        }else if((RouteSearch || (routeBoard && finishRoutes.Count>0)) && remaining<=FinishLimit && gems[FinishTarget]){
+                        }else if((RouteSearch || (routeBoard && HasRoutes)) && remaining<=FinishLimit && gems[FinishTarget]){
                             if(RouteSearch && absent>=10){leg=0;routeStarted=t;}
                             if(!RouteSearch && (blocked>=6 || FallCost(here)>0))routeStarted=-1000;
                             if(t-routeStarted<270 && blocked<6){
