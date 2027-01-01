@@ -27,6 +27,7 @@ public partial class Digger {
                 if(record.StartsWith("frame,"))continue;
                 var row=record.Split(',');
                 int t=int.Parse(row[0]),cx=int.Parse(row[1]),cy=int.Parse(row[2]),n=int.Parse(row[3]);
+                if(row[8]=="Menu"){initial=previous=-1;last=-99;continue;}
                 if(cx<0 || cy<0)continue;
                 if(t-last>30 && Math.Abs(cx-160)<=6 && Math.Abs(cy-187)<=5){
                     if(initial<0 || (n>=10 && n>previous+8))initial=n;

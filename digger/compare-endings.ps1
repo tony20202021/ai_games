@@ -7,6 +7,7 @@ param(
     [switch]$EmptyBaseline,
     [ValidatePattern('^([0-9]{1,2},){9}[0-9]{1,2}$')][string]$BoardRows,
     [switch]$SharedStart,
+    [switch]$ResumeStall,
     [switch]$FinishStraight,
     [switch]$RetryColumn,
     [switch]$LeadColumn,
@@ -17,6 +18,7 @@ $ErrorActionPreference='Stop'
 if($Frames%3 -or ([int][bool]$Challenger+[int]$RetryColumn.IsPresent+[int]$LeadColumn.IsPresent+[int]$BridgeColumn.IsPresent) -ne 1){
     throw 'Use a multiple of 3 frames and one of Challenger, RetryColumn, LeadColumn, BridgeColumn'
 }
+if($ResumeStall -and (!$SharedStart -or $BoardRows)){throw 'ResumeStall requires paired endings'}
 if($SharedStart -and !$Challenger){throw "SharedStart requires two route files"}
 if($EmptyBaseline -and $Baseline){throw 'Choose either Baseline or EmptyBaseline'}
 if($BoardRows -and !$SharedStart){throw 'BoardRows requires SharedStart'}
@@ -39,7 +41,7 @@ $cases|Set-Content "$root/states.txt" -Encoding ASCII
 for($i=0;$i -lt $cases.Count;$i++){
     $src,$id=$cases[$i].Split('/')
     if($SharedStart){
-        $options=@();if($LocalPlayer){$options+="-LocalPlayer"}
+        $options=@();if($ResumeStall){$options+="-ResumeStall"};if($LocalPlayer){$options+="-LocalPlayer"}
         if($BoardRows){$options+="-RouteRows",$BoardRows}
         if($FinishStraight){$options+="-FinishStraight"}
         if($i%2){$options+="-ChallengerFirst"}

@@ -40,6 +40,7 @@ param(
     [ValidateSet(800,1000,1500)][int]$PracticeCycles=800,
     [switch]$SaveRetries,
     [switch]$SaveStalls,
+    [switch]$ResumeStall,
     [switch]$SaveEndings,
     [switch]$EarlyCorner,
     [switch]$SaveBoards,
@@ -224,6 +225,11 @@ if($SaveRetries -and (!$RouteFile -or $LaneTest -or $Direct)){throw 'Use SaveRet
 [Digger]::SaveEndings=[bool]$SaveEndings
 [Digger]::SaveBoards=[bool]$SaveBoards
 if($LoadBoard){[Digger]::LoadBoard=(Resolve-Path -LiteralPath $LoadBoard).Path}
+if($ResumeStall){
+    if(!$LoadBoard -or !$RouteFile -or !$FinishCluster -or $LaneTest){throw 'Use ResumeStall with an ending snapshot and route table'}
+    . "$PSScriptRoot/route-start.ps1"
+    [Digger]::PriorAttempts=[int[]]@(Get-DiggerPriorAttempts ([Digger]::LoadBoard))
+}
 [Digger]::AimLast=[bool]$AimLast
 [Digger]::FallingPath=[bool]$FallingPath
 [Digger]::HoldAdvice=[bool]$HoldAdvice

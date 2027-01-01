@@ -37,13 +37,14 @@ $records=foreach($split in 'training','validation'){
             $start=[int]$a[1];$index=1+[int]($start/3)
             $v=$log[$index].Split(',')
             if($v[0] -ne $a[1] -or $v[3] -ne $a[4] -or $cells.Count -ne [int]$a[4]){throw "Checkpoint mismatch $name/$key"}
-            $wait=0;$resolved=0;$spawns=0
+            $wait=0;$resolved=0;$spawns=0;$gameOver=0
             # The held-out logs are not scored during selection.
             if($split -eq 'training'){
                 $first=[int]$v[14];$streak=0
                 for($i=$index;$i -lt $log.Length;$i++){
                     $t=$log[$i].Split(',')
                     $wait=[int]$t[0]-$start
+                    if($t[8] -eq 'Menu'){$gameOver=1;break}
                     if($t[1] -eq '-1'){continue}
                     $n=[int]$t[3]
                     if($n -gt $cells.Count+8){$resolved=1;break}
@@ -52,7 +53,7 @@ $records=foreach($split in 'training','validation'){
                     if($streak -ge 3){$resolved=1;break}
                 }
             }
-            [pscustomobject]@{run=$name;split=$split;boardGems=$boardGems;cells=$key;target=$target;start=$start;wait=$wait;respawns=$spawns;progress=$resolved;checkpoint="$name/$($a[6])"}
+            [pscustomobject]@{run=$name;split=$split;boardGems=$boardGems;cells=$key;target=$target;start=$start;wait=$wait;respawns=$spawns;progress=$resolved;gameOver=$gameOver;checkpoint="$name/$($a[6])"}
         }
     }
 }

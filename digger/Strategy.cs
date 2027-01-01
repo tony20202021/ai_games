@@ -225,6 +225,23 @@ public partial class Digger {
     public static bool AvoidRepeat;
     public static bool LastGemFirst;
     public static bool RetryProgress,RetryColumn;
+    // Only the three starts immediately before a SaveStalls snapshot are
+    // replayed. Steering, observations and enemy positions come from play.
+    public static int[] PriorAttempts;
+    void ResumeStall(int[] targets){
+        if(targets.Length!=FirstFallback-1 || remaining<1 || remaining>5)
+            throw new System.IO.InvalidDataException("Expected a fourth start");
+        string cells=VisibleTargets();
+        foreach(int target in targets){
+            fallbackHistory.Observe(cells);
+            if(target==-1)continue;
+            if(target<0 || target>=150 || !gems[target])throw new System.IO.InvalidDataException("Stale route target");
+            routeAttempts[target]++;
+            if(remaining==1 && clusterRoutes.ContainsKey(cells))singleUsed[target]=true;
+        }
+        previousSpawnSet=lastSet=cells;unchanged=targets.Length-1;
+        if(remaining==1)previousSingle=Array.IndexOf(gems,true);
+    }
     int previousSingle=-1;
     int routeGems;
     void ArmFinish(int now){

@@ -699,8 +699,10 @@ public partial class Digger {
         Check(priorityClusters["25-26-28"][6]==11 && priorityClusters["25-26-28-42-43"].Length==6,"group turn leads");
         layout.gems[15]=false;layout.gems[0]=true;
         Check(retryClusters.ContainsKey("26") && retryClusters["26"][1]==12,"sixth board retry");
-        Check(fallbackRoutes.Count==4 && fallbackRoutes["26-28"].Count==3 && fallbackRoutes["25-26-28-41-43"].Count==2 &&
+        Check(fallbackRoutes.Count==7 && fallbackRoutes["26-28"].Count==3 && fallbackRoutes["25-26-28-41-43"].Count==2 &&
               fallbackRoutes["41-43"].Count==3 && fallbackRoutes["28-42-43"].Count==3,"sixth board trained fallbacks");
+        Check(fallbackRoutes["28"].Count==3 && fallbackRoutes["28-43"].Count==3 &&
+              fallbackRoutes["25-26-28"].Count==3,"late gem 28 alternatives");
         int[] eightProfile={0,9,8,7,7,7,7,8,10,0};
         var eighth=new Digger{x=156,y=187};
         for(int j=0;j<10;j++)for(int i=0;i<eightProfile[j];i++)eighth.gems[j*15+i]=true;
@@ -732,6 +734,12 @@ public partial class Digger {
         firstBend.x=248;
         Check(firstBend.FinishRoute(false,out bendFire)==1,"anticipate vertical shaft");
         ParseRoutes(new[]{"26,9,7,183,1|25-26|fallback","26,9,4,183,1|25-26|fallback"});
+        var resumedPair=new Digger{x=156,y=187,remaining=2};
+        resumedPair.gems[25]=resumedPair.gems[26]=true;FinishCluster=true;
+        resumedPair.ResumeStall(new[]{26,25,-1});
+        resumedPair.ArmFinish(0);
+        Check(resumedPair.routeStarted==0 && resumedPair.routeAttempts[26]==2 &&
+              resumedPair.routeAttempts[25]==1 && resumedPair.exitY==151,"resume fourth start from trace");
         var retryPair=new Digger{x=156,y=187,remaining=2};
         retryPair.gems[25]=retryPair.gems[26]=true;FinishCluster=true;
         for(int i=0;i<3;i++){retryPair.ArmFinish(i*300);Check(retryPair.routeStarted<0,"leave first three lives alone");}

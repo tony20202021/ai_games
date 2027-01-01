@@ -423,6 +423,7 @@ public partial class Digger {
                                 File.AppendAllText(Path.Combine(folder,"retries.csv"),
                                     string.Join(",",lastRoute,t,lastTarget,remaining,file)+Environment.NewLine);
                             }
+                            if(t==0 && PriorAttempts!=null)ResumeStall(PriorAttempts);
                             ArmFinish(t);
                             lastRoute=routeStarted==t?t:-1;lastTarget=FinishTarget;
                         }
