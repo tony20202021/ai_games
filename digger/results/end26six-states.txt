@@ -1,0 +1,6 @@
+testEight/26
+testEight/19-26
+fromDuo/26-28-43
+fullSingle42/25-26-28
+testEight/19-26-28-43
+fromDuo/26-28-43-56

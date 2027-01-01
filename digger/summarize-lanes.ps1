@@ -18,7 +18,7 @@ $report=foreach($name in $Runs.Split(',')){
         $trial=[int]$row.trial
         $expected=if($row.initialGems){[int]$row.initialGems}else{1}
         $oneAt=-1;$minimum=$expected;$lastTime=-100;$g1=$g2=$g3=150
-        $start=-1;$next=-1;$respawns=0;$shots=0;$moves=0;$followed=0
+        $start=-1;$next=-1;$respawns=0;$shots=0;$moves=0;$routes=0;$followed=0
         foreach($line in [IO.File]::ReadLines("$folder\trial-$trial.csv")){
             $a=$line.Split(',')
             if($a[0] -eq 'frame' -or $a[1] -eq '-1'){continue}
@@ -39,13 +39,14 @@ $report=foreach($name in $Runs.Split(',')){
                 }else{$g=150}
                 $g3=$g2;$g2=$g1;$g1=$g
             }
+            if($a[10].StartsWith('route_')){$routes++}
             if($a[10] -eq 'finish_lane'){$moves++}
             $respawns=[int]$a[14]
             if($a[10] -eq "follow_shot"){$followed++}
             $shots+=[int]$a[7]
         }
         if($start -lt 0){throw "No observations $name/$trial"}
-        [pscustomobject]@{series=$name;trial=$trial;column=$row.column;bend=if($bent){$row.bend}else{-1};first=$start;next=$next;beforeRespawns=$respawns;shots=$shots;laneDecisions=$moves;target=$row.target;initialGems=$expected;shotY=$row.shotY;sweep=[int]$row.sweep;follow=$row.follow;followDecisions=$followed;points=$row.points;oneAt=$oneAt;removedBeforeRespawn=if($next -gt 0 -and $respawns -eq 0){$expected}else{$expected-$minimum}}
+        [pscustomobject]@{series=$name;trial=$trial;column=$row.column;bend=if($bent){$row.bend}else{-1};first=$start;next=$next;beforeRespawns=$respawns;shots=$shots;laneDecisions=$moves;routeDecisions=$routes;target=$row.target;initialGems=$expected;shotY=$row.shotY;sweep=[int]$row.sweep;follow=$row.follow;followDecisions=$followed;points=$row.points;oneAt=$oneAt;removedBeforeRespawn=if($next -gt 0 -and $respawns -eq 0){$expected}else{$expected-$minimum}}
     }
 }
 $report|Export-Csv $OutputFile -NoTypeInformation -Encoding ASCII

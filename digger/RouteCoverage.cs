@@ -15,7 +15,7 @@ public partial class Digger {
         for(int i=0;i<150;i++)if(b.gems[i])counts[i/15]++;
         return string.Join(",",counts);
     }
-    public static void Coverage(string root,TextWriter output){
+    public static void Coverage(string root,TextWriter output,bool includeEndings=false){
         foreach(var line in File.ReadLines(Path.Combine(root,"comparison.csv"))){
             if(line.StartsWith("start,"))continue;
             var game=line.Split(',');
@@ -30,7 +30,7 @@ public partial class Digger {
                 if(cx<0 || cy<0)continue;
                 if(t-last>30 && Math.Abs(cx-160)<=6 && Math.Abs(cy-187)<=5){
                     if(initial<0 || (n>=10 && n>previous+8))initial=n;
-                    if(n>=1 && n<=5 && initial>5)positions.Add(t,initial);
+                    if(n>=1 && n<=5 && (initial>5 || includeEndings))positions.Add(t,initial);
                 }
                 last=t;previous=n;
             }
