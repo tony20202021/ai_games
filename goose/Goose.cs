@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 
-public static class Goose {
+public static partial class Goose {
     static int[] frame = new int[640*400];
     static int Color(int x,int y){return frame[y*640+x]&0xffffff;}
     // Bright blue hull with a light cyan cockpit immediately above it.
@@ -10,7 +10,9 @@ public static class Goose {
         for(int x=84;x<=556;x+=4){
             int matches=0;
             for(int y=180;y<=316;y+=2){
-                if(Color(x,y)==0x5555ff && Color(x,y-8)==0x55ffff)matches++;
+                if(Color(x,y)==0x5555ff && Color(x,y-8)==0x55ffff &&
+                   (!Manage || (Count(x-10,y-18,22,14,0x55ffff)>=24 &&
+                    Count(x-14,y-6,30,14,0x5555ff)>=12)))matches++;
             }
             int score=matches*20-Math.Abs(x-previous);
             if(matches>=2 && score>best){best=score;center=x;}
@@ -30,40 +32,169 @@ public static class Goose {
             }
         return -1;
     }
+    // Each collected icon is replaced by a dark blue outline.
+    static readonly int[] ink={0xffff55,0xff55ff,0xff5555,0x5555ff,0x55ff55,0x55ffff};
+    static int Collected(){
+        int mask=0;
+        for(int i=0;i<6;i++){
+            int n=0;
+            for(int y=354+16*(i/2);y<366+16*(i/2);y+=2)
+                for(int x=34+48*(i%2);x<60+48*(i%2);x+=2)
+                    if(Color(x,y)==0x0000aa)n++;
+            // The blue gem itself has a dark blue shadow.
+            if(n>=10 && (i!=3 || Count(82,370,26,12,ink[i])<10))mask|=1<<i;
+        }
+        return mask;
+    }
+    static int Count(int x,int y,int w,int h,int color){
+        int n=0;
+        for(int j=y;j<y+h;j+=2)for(int i=x;i<x+w;i+=2)
+            if(Color(i,j)==color)n++;
+        return n;
+    }
+    static int Lives(){
+        int n=0;
+        for(int x=258;x<=354;x+=48)if(Count(x,354,30,26,0xffffff)>5)n++;
+        return n;
+    }
+    static int Gem(int mask,out int kind){
+        kind=-1;
+        for(int y=204;y>=30;y-=4)for(int x=82;x<=558;x+=4){
+            int c=Color(x,y);
+            if(c==0xffffff && Color(x+2,y)==c){
+                for(int k=0;k<6;k++){
+                    if((mask&(1<<k))!=0)continue;
+                    int a=ink[k];
+                    int cx=x;
+                    int n=Count(cx-14,y-10,30,22,a);
+                    if(n<(k==0?62:42))continue;
+                    if((k==3 || k==5) && (Count(cx-22,y-18,46,38,a)-n>28 || Count(cx-20,y-16,42,34,0xffffff)>23))continue;
+                    if(Count(cx-14,y-10,30,22,0xffffff)<5)continue;
+                    kind=k;return cx;
+                }
+            }
+        }
+        return -1;
+    }
+    static int Bits(int mask){int n=0;while(mask>0){n+=mask&1;mask>>=1;}return n;}
+    public static bool Study;
+    static void StudyExit(string dir){
+        using(var file=new StreamWriter(Path.Combine(dir,"branches.csv"))){
+            file.WriteLine("start,direction,speed,missile,mask,lives,x");
+            Core.Press(32,false);Core.Press(273,false);
+            Core.Snapshot();
+            foreach(int start in new[]{0,24,48,66,78})
+            foreach(int direction in new[]{276,0,275})
+            foreach(int speed in new[]{274,0,273})
+            foreach(int missile in new[]{0,109}){
+                Core.Restore();
+                Core.Press(32,true);
+                if(speed!=0)Core.Press(speed,true);
+                Core.Tick(start);
+                if(direction!=0)Core.Press(direction,true);
+                if(missile!=0){Core.Tap(missile,6);Core.Tick(6);Core.Tap(missile,6);Core.Tick(15);}
+                else Core.Tick(33);
+                if(direction!=0)Core.Press(direction,false);
+                Core.Tick(180-start-33);
+                Core.Copy(frame);
+                int m=Collected(),l=Lives();
+                file.WriteLine("{0},{1},{2},{3},{4},{5},{6}",start,direction,speed,missile,m,l,Ship(320));
+                file.Flush();
+                if(l>=3 || Bits(m)>2)Core.Save(Path.Combine(dir,start+"-"+direction+"-"+speed+"-"+missile+".png"));
+            }
+        }
+    }
+    public static string Policy="220,420,220,420,220,420,420,3,80";
+    public static int Delay;
+    public static bool Legacy, Quiet, Supply;
+    public static int Boost, Sprint;
+
     public static void Run(string root,string dir,int frames,bool watch,bool straight){
         Core.Start(root,"GOOSE.EXE",3000);
         try{
-            Core.Tick(150);
+            Core.Tick(150+Delay);
+            int[] p=Array.ConvertAll(Policy.Split(','),int.Parse);
+            if(p.Length!=9)throw new ArgumentException("Expected 9 policy parameters");
+            int mask=0,lives=3,best=0,first=frames,kind=-1,candidate=0,repeat=0;
             Core.Press(32,true);
             using(var window=watch?new FrameWindow("Star Goose - pilot"):null)
+            using(var hud=watch || !Manage?null:new StreamWriter(Path.Combine(dir,"hud.csv")))
             using(var log=watch?null:new StreamWriter(Path.Combine(dir,"pilot.csv"))){
-                if(log!=null)log.WriteLine("frame,x,goal,steer");
+                if(log!=null)log.WriteLine("frame,x,goal,steer,mask,lives,kind");
+                var resource=new Resources(hud);
+                int lostGrid=0,tube=0,exited=0,entries=0;bool rocket=false,gas=false;
                 int prev=320,goal=320,until=0,steer=0;
                 for(int t=0;watch || t<frames;t++){
                     Core.Run();
                     if(watch || t%3==0)Core.Copy(frame);
                     if(watch && !window.Present(frame))break;
                     if(t<120 || t%3!=0)continue;
+                    if(Study && t==1098){StudyExit(dir);return;}
+                    if(Supply || Manage){
+                        bool inside=Count(110,90,420,150,0x000000)>(Manage && tube>=36?6800:12000);
+                        if(Manage){
+                            int lines=Count(64,20,508,200,0x00aa00)+Count(64,20,508,200,0x0000aa)+Count(64,20,508,200,0xaa0000);
+                            inside=lines>450 && Count(64,20,508,200,0x000000)>13000;
+                            lostGrid=inside?0:lostGrid+3;
+                            if(tube>=36 && lostGrid<=18)inside=true;
+                        }
+                        if(inside){
+                            if(tube==45)entries++;
+                            tube+=3;
+                        }else if(tube>0){if(tube>=48)exited=t;tube=0;}
+                        bool shoot=(tube>=150 && tube<162) || (tube>=186 && tube<198);
+                        if(!Manage && rocket!=shoot){Core.Press(110,shoot);rocket=shoot;}
+                        bool fast=(exited>0 && t-exited<Boost && !inside) || (Sprint>0 && t<Sprint);
+                        if(gas!=fast){Core.Press(273,fast);gas=fast;}
+                    }
                     int x=Ship(prev);
                     int delta=x<0?0:Math.Max(-18,Math.Min(18,x-prev));
                     if(x>=0)prev=x;
-                    int yellow=Yellow();
-                    if(!straight && yellow>=0){goal=yellow;until=t+90;}
-                    if(t>=until)goal=320;
+                    int yellow=Legacy?Yellow():-1;
+                    if(t%12==0 && Color(62,14)==0xffffff){
+                        int observed=Collected();
+                        repeat=observed==candidate?repeat+1:1;
+                        candidate=observed;
+                        if(repeat>=3 && Bits(observed)>=Bits(mask)){
+                            if(Bits(observed)>best){best=Bits(observed);first=t;until=0;}
+                            mask=observed;
+                        }
+                        lives=Math.Min(lives,Lives());
+                    }
+                    if(Legacy || straight){
+                        if(!straight && yellow>=0){goal=yellow;until=t+90;}
+                        if(t>=until)goal=320;
+                    }else{
+                        if(t%6==0 && Count(80,40,480,156,0x000000)<16000){
+                            int gem=Gem(mask,out kind);
+                            if(gem>=0){goal=gem;until=t+p[8];}
+                        }
+                        if(t>=until)goal=p[best];
+                    }
                     // Allow for lateral inertia after releasing a direction.
-                    int predicted=x+delta*3;
-                    int key=x<0 || Math.Abs(goal-predicted)<15?0:(goal<predicted?276:275);
+                    if(Supply || Manage){
+                        if(tube>=48 || (best==2 && entries<2))goal=320;
+                        if(exited>0 && t-exited<120 && entries>=2)goal=p[2];
+                        if(tube>=48)until=0;
+                        if(Manage && exited>0 && t-exited<630 && (entries==1 || exited-first<900))goal=320;
+                    }
+                    int predicted=x+delta*(Legacy?3:p[7]);
+                    int key=(Supply && tube>=48) || x<0 || Math.Abs(goal-predicted)<15?0:(goal<predicted?276:275);
+                    if(Manage)resource.Update(t,x,delta,tube,mask,ref goal,ref key);
                     if(key!=steer){
                         if(steer!=0)Core.Press(steer,false);
                         if(key!=0)Core.Press(key,true);
                         steer=key;
                     }
                     if(log!=null){
-                        log.WriteLine("{0},{1},{2},{3}",t,x,goal,key);
-                        if(t%150==0)Core.Save(Path.Combine(dir,"step"+t+".png"));
+                        log.WriteLine("{0},{1},{2},{3},{4},{5},{6}",t,x,goal,key,mask,lives,kind);
+                        if(!Quiet && t%150==0)Core.Save(Path.Combine(dir,"step"+t+".png"));
                     }
                 }
-                if(!watch)Core.Save(Path.Combine(dir,"end.png"));
+                if(!watch){
+                    Core.Save(Path.Combine(dir,"end.png"));
+                    File.WriteAllText(Path.Combine(dir,"result.csv"),"gems,mask,lives,first\n"+best+","+mask+","+lives+","+first+"\n");
+                }
             }
         }finally{Core.Close();}
     }
