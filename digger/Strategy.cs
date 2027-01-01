@@ -357,6 +357,43 @@ public partial class Digger {
     }
     public static bool DodgeDrop,OpenExit;
     int overhead=-1,overheadAt,dodgeUntil,dodgeDir,dodgeX;
+    public static bool ShaftExit,TestShaft,FollowShaft;
+    int sideCell=-1,sideUntilTick;
+    int ContinueDescent(int now){
+        if(!FollowShaft || sideCell<0 || now>=sideUntilTick)return -1;
+        int target=sideCell+15;
+        if(target>=150 || !gems[target] || bags[target] || bags[sideCell] ||
+           bags[sideCell-15] || FallCost(target)>0 || Crowd(target,2)>0 || Danger(target)>12){
+            sideCell=-1;return -1;
+        }
+        int offset=Math.Abs(x-(20+20*(sideCell%15)));
+        if(offset>11 || Math.Abs(x-dodgeX)<9)return -1;
+        dodgeUntil=0;
+        return target;
+    }
+    int DescentExit(int here,int now){
+        if(now<dodgeUntil && Math.Abs(x-dodgeX)<19)return dodgeDir;
+        dodgeUntil=0;
+        int turn=DescentSide(here,now);
+        if(turn>=0){
+            sideCell=Next(here,turn);sideUntilTick=now+45;
+            dodgeDir=turn;dodgeX=20+20*(here%15);dodgeUntil=now+27;
+            overhead=-1;
+        }
+        return turn;
+    }
+    int DescentSide(int here,int now){
+        if(moving!=3 || overhead<0 || now-overheadAt>24 || here!=overhead+30 ||
+           Math.Abs(x-20-20*(here%15))>6 || Crowd(here,2)>0)return -1;
+        for(int d=0;d<=2;d+=2){
+            int side=Next(here,d);
+            if(side<15 || !gems[side] || bags[side] || bags[side-15] ||
+               FallCost(side)>0 || Danger(side)>12)continue;
+
+            return d;
+        }
+        return -1;
+    }
     int Dodge(int here,int now){
         if(now<dodgeUntil && Math.Abs(x-dodgeX)<17)return dodgeDir;
         dodgeUntil=0;
@@ -777,7 +814,7 @@ public partial class Digger {
         return after>=15 && bags[after-15] && moving==dir && heading==dir &&
                Math.Abs(y-25-18*(plan.exit/15))<=4 && distance>=6 && distance<=14;
     }
-    public static bool TwinGuard,TestTwin;
+    public static bool TwinGuard,TestTwin,SafeMine,TestMine;
     bool DropPlan(int here,int now,bool trap){
         // A side approach, an intact supporting tile, a shaft below, and a free exit are required.
         for(int bag=0;bag<120;bag++){
@@ -786,6 +823,14 @@ public partial class Digger {
             if(tunnel[via] || !tunnel[via+15] || here/15!=via/15 || Dist(here,via)!=1)continue;
             int exit=Next(via,here<via?0:2);
             if(exit<0 || bags[exit] || Danger(exit)>16 || bags[exit-15])continue;
+            if(SafeMine && !trap){
+                // Finish the previous turn before committing to a horizontal crossing.
+                int dir=here<via?0:2;
+                int behind=Next(here,dir==0?2:0);
+                if(!tunnel[exit] || FallCost(exit)>0 || bags[here-15] ||
+                   Math.Abs(y-(25+18*(via/15)))>4 ||
+                   (behind>=15 && bags[behind-15] && (x-(20+20*(here%15)))*dx[dir]<0))continue;
+            }
             if(TwinGuard && !trap){
                 // Input lag can carry us across the intended waiting cell.
                 int beyond=Next(exit,exit>via?0:2);
@@ -831,8 +876,13 @@ public partial class Digger {
         reason="keep";
         int enemy=Nearest(here);
         int distance=enemy<0?100:Dist(here,enemy);
-        if(DodgeDrop){
-            int evade=Dodge(here,now);
+        if(DodgeDrop || ShaftExit){
+            int down=ShaftExit?ContinueDescent(now):-1;
+            if(down>=0){
+                Select(Aim.Emerald,down,now,"side_descent",12);
+                return;
+            }
+            int evade=ShaftExit?DescentExit(here,now):Dodge(here,now);
             if(evade>=0){
                 Select(Aim.Escape,here-here%15+(dodgeX-20)/20+(evade==0?1:-1),now,"drop_dodge",21);
                 return;
@@ -938,6 +988,7 @@ public partial class Digger {
             }
         }
         if((Guard || ShaftOnly) && reason=="falling_bag")return escapeDir;
+        if(reason=="side_descent")return 3;
         if(reason=="drop_dodge")return dodgeDir;
         if(reason=="cross_safe" || reason=="keep_lead")return moving;
         if(plan.aim==Aim.Shoot){

@@ -1,0 +1,5 @@
+"start","first","pixelsChecked","firstPixel","observation","command","rules","candidate","change","firstStraight"
+"0","action","1","252","252","234","keep","keep","1/0>2/0","-1"
+"1","action","1","63","63","57","open_shaft","keep","0/0>1/0","-1"
+"2","action","1","336","336","318","keep","keep","1/0>2/0","-1"
+"3","observation","1","114","114","132","gem_gone","keep","2/0>1/0","-1"

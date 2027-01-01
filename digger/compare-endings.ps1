@@ -63,5 +63,5 @@ for($i=0;$i -lt $cases.Count;$i++){
     }
 }
 & "$PSScriptRoot/compare-prefix.ps1" -Folder $root -Pixels
-& powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/review-pairs.ps1" -Folder $root
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/review-pairs.ps1" -Folder $root -TraceBags
 if($LASTEXITCODE){throw 'Ending review failed'}

@@ -14,6 +14,22 @@ if(!(Test-DiggerRouteStart $spawn 639) -or (Test-DiggerRouteStart $spawn 642) -o
     throw "Count only genuine route starts"
 }
 "Route start counting passed"
+# Replay the recorded late bag arrival without loading the game.
+$caseDir=Join-Path $PSScriptRoot "runs/triage-check"
+New-Item -ItemType Directory -Force "$caseDir/0-rules"|Out-Null
+Copy-Item "$PSScriptRoot/results/shaftEarly-rules.csv" "$caseDir/0-rules/play.csv"
+foreach($part in 'stages','incidents','bag-traces'){
+    Import-Csv "$PSScriptRoot/results/shaftEarly-$part.csv"|Where-Object {
+        $_.run -eq '0-rules' -and ($part -eq 'stages' -or $_.grave -eq '252')
+    }|Export-Csv "$caseDir/$part.csv" -NoTypeInformation -Encoding ASCII
+}
+& "$PSScriptRoot/triage.ps1" -Folder $caseDir|Out-Null
+$eventRow=Import-Csv "$caseDir/triage.csv"
+if($eventRow.lateArrival -ne '1' -or $eventRow.bagArrival -ne '201' -or
+   $eventRow.bagEvidence -ne 'player_unseen' -or $eventRow.playerSeenAt -ne '198'){
+    throw 'Do not infer contact from the previous observation'
+}
+'Late bag arrival passed'
 $shared="$PSScriptRoot\..\shared"
 Add-Type -Path "$shared\Core.cs","$shared\FrameWindow.cs","$PSScriptRoot\Digger.cs","$PSScriptRoot\Scenes.cs","$PSScriptRoot\Strategy.cs","$PSScriptRoot\Checks.cs","$PSScriptRoot\BagTrace.cs","$PSScriptRoot\RouteCoverage.cs","$PSScriptRoot\Incidents.cs","$PSScriptRoot\Review.cs","$PSScriptRoot\Probe.cs","$PSScriptRoot\GemReview.cs","$PSScriptRoot\ShotReview.cs","$PSScriptRoot\EscapeStudy.cs","$PSScriptRoot\Risk.cs","$shared\ActionValues.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
 [Digger]::Checks($PSScriptRoot)

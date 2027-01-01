@@ -3,6 +3,7 @@ param(
     [ValidateRange(0,119)][int]$SearchTarget,
     [ValidateRange(1,20)][int]$BridgePairs,
     [ValidateRange(1,20)][int]$TwinPairs,
+    [switch]$DescentCases,
     [switch]$ExitCases,
     [switch]$CrossCases,
     [switch]$CrossFire,
@@ -77,6 +78,9 @@ param(
     [string]$RiskModel,
     [string]$RiskChallenger,
     [switch]$ChallengerFirst,
+    [switch]$FollowShaft,
+    [switch]$ShaftPair,
+    [switch]$MinePair,
     [switch]$EscapePair,
     [switch]$TurnShotPair,
     [ValidateRange(0,1)][double]$RiskThreshold=0.18,
@@ -266,10 +270,11 @@ if($BridgePairs){
     if(!$RouteFile -or $StraightPairs -or $RoutePairs -or $BridgeTurn){throw "Use BridgePairs with RouteFile"}
     [Digger]::TestBridge=$true
 }
-if($ExitCases -and $CrossCases){throw "Choose one case type"}
-if($ExitCases -or $CrossCases){
-    if(!$Cases -or !$ContinueCases -or $CrowdCases -or $AdviceCases -or $DropCases -or $ApproachCases -or $LeadCases){throw "Use CrossCases or ExitCases with Cases and ContinueCases alone"}
+if(($ExitCases -and $CrossCases) -or ($DescentCases -and ($ExitCases -or $CrossCases -or !$FallingPath))){throw "Choose one case type"}
+if($ExitCases -or $CrossCases -or $DescentCases){
+    if(!$Cases -or !$ContinueCases -or $CrowdCases -or $AdviceCases -or $DropCases -or $ApproachCases -or $LeadCases){throw "Use one case type with Cases and ContinueCases"}
     [Digger]::CrossCases=[bool]$CrossCases
+    [Digger]::DescentCases=[bool]$DescentCases
     [Digger]::ExitCases=[bool]$ExitCases
 }
 if($CrossFire -and !$InterceptPairs){throw "Use CrossFire with InterceptPairs"}
@@ -278,10 +283,14 @@ if($InterceptPairs){
     if((!$RouteFile -and !$CrossFire) -or $StraightPairs -or $RoutePairs -or $BridgePairs){throw "Use InterceptPairs with RouteFile or CrossFire"}
     [Digger]::TestIntercept=$true
 }
-if($TurnShotPair -and $EscapePair){throw "Choose one paired test"}
-$testPolicy=$EscapePair -or $TurnShotPair
+if($FollowShaft -and !$ShaftPair){throw "FollowShaft requires ShaftPair"}
+if(([int]$ShaftPair.IsPresent+[int]$MinePair.IsPresent+[int]$EscapePair.IsPresent+[int]$TurnShotPair.IsPresent) -gt 1 -or ($ShaftPair -and (!$FallingPath -or $DodgeDrop))){throw "Choose one paired test"}
+$testPolicy=$EscapePair -or $TurnShotPair -or $MinePair -or $ShaftPair
 if($testPolicy){
     if(!$RiskModel -or ![Digger]::MotionRisk -or !$CrowdRisk -or !$HoldAdvice -or $StraightPairs -or $RoutePairs -or $BridgePairs -or $InterceptPairs -or $TwinPairs -or $RetreatTest -or $TimeShot -ge 0 -or $RiskChallenger){throw "Use paired tactics with a motion risk model, CrowdRisk and HoldAdvice"}
+    [Digger]::FollowShaft=[bool]$FollowShaft
+    [Digger]::TestShaft=[bool]$ShaftPair
+    [Digger]::TestMine=[bool]$MinePair
     [Digger]::TestEscape=[bool]$EscapePair
     [Digger]::TestTurnShot=[bool]$TurnShotPair
     [Digger]::ChallengerFirst=[bool]$ChallengerFirst

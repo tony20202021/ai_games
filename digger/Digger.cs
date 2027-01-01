@@ -378,7 +378,7 @@ public partial class Digger {
                     int axis=heading%2==0?Math.Abs(x-20-Col(x)*20):Math.Abs(y-25-Row(y)*18);
                     if(layered){
                         if(FinishStraight || SkipAimLast || CrossCases || Forecast || BreakAway || KeepLead || CrossSafe || DodgeDrop || HasRoutes || AimLast || SafeDescent || Guard || EarlyTurns || ShaftOnly || GroupEscape || RiskEstimate!=null)Track(t);
-                        if(FallingPath || DodgeDrop)NoteBag(here,t);
+                        if(FallingPath || DodgeDrop || ShaftExit)NoteBag(here,t);
                         Strategy(here,t,ready);
                         if(memory!=null && plan.aim==Aim.Emerald)memory.target=plan.target;
                         int priorDirection=heading;
@@ -467,6 +467,8 @@ public partial class Digger {
                 }else if(TestBridge)BridgeTurn=candidate;
                 else if(TestIntercept)Intercept=candidate;
                 else if(TestTwin)TwinGuard=candidate;
+                else if(TestShaft)ShaftExit=candidate;
+                else if(TestMine)SafeMine=candidate;
                 else if(TestEscape)EscapeLookahead=candidate;
                 else if(TestTurnShot)WaitForTurn=candidate;
                 else if(RiskChallenger!=null)RiskEstimate=candidate?RiskChallenger:savedRisk;
@@ -486,6 +488,8 @@ public partial class Digger {
         if(TestIntercept)Intercept=false;
         RiskEstimate=savedRisk;
         if(TestTwin)TwinGuard=false;
+        if(TestShaft)ShaftExit=false;
+        if(TestMine)SafeMine=false;
         if(TestEscape)EscapeLookahead=false;
         if(TestTurnShot)WaitForTurn=false;
         FinishStraight=oldStraight;FinishTarget=oldTarget;

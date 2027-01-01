@@ -1,0 +1,4 @@
+"run","stage","grave","x","y","flags","repeatCount","target","aim","reason","bagEvidence","bagArrival","arrivalDx","arrivalDy","lateArrival","playerSeenAt","frames"
+"0-rules","1","252","99","97","bag","0","48","Emerald","keep","player_unseen","201","-1","-1","1","198","132,162,183,198,213,252"
+"0-rules","1","831","207","115","turns","0","39","Escape","keep","none","-1","-1","-1","0","-1","711,741,762,777,792,831"
+"0-candidate","1","516","59","88","other","0","2","Escape","keep","none","-1","-1","-1","0","-1","396,426,447,462,477,516"

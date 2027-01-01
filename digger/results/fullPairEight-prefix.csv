@@ -1,0 +1,5 @@
+"start","first","pixelsChecked","firstPixel","observation","command","rules","candidate","change","firstStraight"
+"0","observation","1","2286","2286","3507","threat","early_turn","2/0>3/0","-1"
+"1","observation","1","1071","1071","1083","replan","early_turn","0/0>2/0","-1"
+"2","observation","1","966","1065","1080","keep","gold_visible","2/0>3/0","-1"
+"3","observation","1","3","3","57","early_turn","unseen","2/0>1/0","-1"

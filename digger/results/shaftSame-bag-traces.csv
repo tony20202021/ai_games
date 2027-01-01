@@ -1,0 +1,5 @@
+run,grave,x,y,bagAt,firstY,lastY,travel,lastSeen,arrival,adviceAt,nearEnemy
+0-candidate,2802,31,115,2733,97,97,0,2733,-1,-1,29
+1-rules,252,99,97,171,25,103,78,204,201,-1,121
+1-rules,1278,271,97,1200,43,43,0,1200,-1,-1,53
+2-rules,252,99,97,171,25,103,78,204,201,-1,121

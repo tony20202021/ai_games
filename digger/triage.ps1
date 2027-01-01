@@ -14,7 +14,7 @@ $report=foreach($e in Import-Csv "$root\incidents.csv"){
     if($stage.Count -ne 1){throw "Missing or ambiguous stage at $($e.run) $t"}
     $flags=@()
     if([int]$e.repeatCount -gt 0){$flags+='repeat'}
-    $evidence='none';$arrival=-1;$arrivalDx=-1;$arrivalDy=-1
+    $evidence='none';$arrival=-1;$arrivalDx=-1;$arrivalDy=-1;$late=0;$seenAt=-1
     if([int]$e.bagAt -ge 0){
         $flags+='bag'
         $trace=$tracks["$($e.run)/$t"]
@@ -23,7 +23,7 @@ $report=foreach($e in Import-Csv "$root\incidents.csv"){
             if($trace.bagAt -ne $e.bagAt -or $trace.x -ne $e.x -or $trace.y -ne $e.y){throw "Stale bag trace at $t"}
             $arrival=[int]$trace.arrival
             if($arrival -lt 0){$evidence='no_arrival'}
-            elseif($arrival -gt [int]$e.lastControl){$evidence='after_control'}
+            # lastControl is the end of a reporting window, not the instant of death.
             else{
                 if($cachedRun -ne $e.run){
                     $cachedRun=$e.run
@@ -31,7 +31,13 @@ $report=foreach($e in Import-Csv "$root\incidents.csv"){
                 }
                 $a=$actions[1+[int]($arrival/3)].Split(',')
                 if([int]$a[0] -ne $arrival){throw "Missing arrival at $arrival"}
+                $late=[int]($arrival -gt [int]$e.lastControl)
                 $evidence='player_unseen'
+                # Record occlusions separately. Never treat a previous position as observed contact.
+                for($p=$arrival;$p -ge [Math]::Max([int]$stage[0].start,$arrival-12);$p-=3){
+                    $seen=$actions[1+[int]($p/3)].Split(',')
+                    if([int]$seen[1] -ge 0 -and [int]$seen[2] -ge 0){$seenAt=$p;break}
+                }
                 if([int]$a[1] -ge 0 -and [int]$a[2] -ge 0){
                     # The stripe tracker follows the column nearest the grave.
                     $cx=20*[Math]::Max(1,[Math]::Min(15,[int][Math]::Floor(([int]$e.x+10)/20)))
@@ -48,7 +54,7 @@ $report=foreach($e in Import-Csv "$root\incidents.csv"){
     if($e.reason -like 'route_*'){$flags+='route'}
     if(!$flags.Count){$flags+='other'}
     $sample=@(-120,-90,-69,-54,-39,0|ForEach-Object {$t+$_}|Where-Object {$_ -ge 0})
-    [pscustomobject]@{run=$e.run;stage=$stage[0].stage;grave=$t;x=$e.x;y=$e.y;flags=$flags -join '+';repeatCount=[int]$e.repeatCount;target=$e.target;aim=$e.aim;reason=$e.reason;bagEvidence=$evidence;bagArrival=$arrival;arrivalDx=$arrivalDx;arrivalDy=$arrivalDy;frames=$sample -join ','}
+    [pscustomobject]@{run=$e.run;stage=$stage[0].stage;grave=$t;x=$e.x;y=$e.y;flags=$flags -join '+';repeatCount=[int]$e.repeatCount;target=$e.target;aim=$e.aim;reason=$e.reason;bagEvidence=$evidence;bagArrival=$arrival;arrivalDx=$arrivalDx;arrivalDy=$arrivalDy;lateArrival=$late;playerSeenAt=$seenAt;frames=$sample -join ','}
 }
 $report|Export-Csv "$root\triage.csv" -NoTypeInformation -Encoding ASCII
 if($Examples -gt 0){
