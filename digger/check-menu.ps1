@@ -1,6 +1,12 @@
-param([Parameter(Mandatory)][string]$Folder,[switch]$AutoStart)
+param(
+    [Parameter(Mandatory,ParameterSetName="Run")][string]$Folder,
+    [Parameter(Mandatory,ParameterSetName="Log")][string]$Log,
+    [switch]$AutoStart,
+    [switch]$CheckScore
+)
 $ErrorActionPreference='Stop'
-$rows=Import-Csv -LiteralPath (Join-Path $Folder 'play.csv')
+if($Folder){$Log=Join-Path $Folder "play.csv"}
+$rows=Import-Csv -LiteralPath $Log
 $first=$rows|Where-Object {$_.strategy -eq 'Menu' -and $_.phase -eq 'initials'}|Select-Object -First 1
 if(!$first){throw 'Initials screen not reached'}
 $keys=@()
@@ -34,6 +40,11 @@ foreach($r in $rows){
 if($title -lt 0){throw 'Title not reached'}
 if($AutoStart -and (($keys -join ',') -notin '98,111,116','98,111,116,13' -or $playing -lt 0)){
     throw 'Expected BOT followed by a moving player'
+}
+if($CheckScore){
+    if(!$AutoStart -or [int]$first.points -le 0){throw "CheckScore requires automatic restart after a positive score"}
+    $fresh=$rows|Where-Object {[int]$_.frame -ge $started -and [int]$_.frame -le $started+120 -and [int]$_.points -ge 0}|Select-Object -First 1
+    if(!$fresh -or [int]$fresh.points -ge [int]$first.points){throw "Old score after restart"}
 }
 if(!$AutoStart -and $started -ge 0){throw 'Unexpected restart'}
 [pscustomobject]@{auto=[bool]$AutoStart;initials=$first.frame;keys=$keys -join '-';title=$title;player=$started;moving=$playing}

@@ -290,7 +290,8 @@ public partial class Digger {
         w=weights;goal=-1;heading=0;missing=dead=blocked=0;
         int min=150,first=-1,shots=0,fireWait=0,decisions=0,prev=150,older=150;
         boardStraight=false;routeBoard=RouteRows==null && book.Count==0;
-        int confirmed=-1,lastReading=-1,board=0,previousGems=-1;
+        int confirmed=-1,lastReading=-1,board=0,previousGems=-1,bestCompleted=-1;
+        bool titleSeen=false;
         bool earlyLayout=false;
         var endings=new HashSet<string>();
         int lastRoute=-1,lastTarget=-1;
@@ -318,6 +319,7 @@ public partial class Digger {
                             if(memory!=null)memory=new RouteMemory();
                         }
                         if(view==null && menu!="" && trial<0)Core.Save(Path.Combine(folder,menu+"-"+t+".png"));
+                        if(menu=="title")titleSeen=true;
                         lastMenu=menu;menuStart=t;
                     }
                     if(menu!=""){
@@ -327,6 +329,11 @@ public partial class Digger {
                         if(view==null)log.WriteLine(string.Join(",",t,-1,-1,0,0,-1,-1,0,"Menu",menu,key,0,0,confirmed,0,0,-1));
                         Tick(3);continue;
                     }
+                }
+                if(titleSeen && x>=0 && remaining>=10){
+                    bestCompleted=Math.Max(bestCompleted,confirmed);
+                    confirmed=lastReading=-1;
+                    titleSeen=false;
                 }
                 int reading=Points();
                 if(reading>=0 && reading==lastReading && reading%25==0)confirmed=Math.Max(confirmed,reading);
@@ -431,8 +438,8 @@ public partial class Digger {
         }
         Hold(0);if(view==null)Core.Save(Path.Combine(folder,label+"-end.png"));
         recordedShots=shots;
-        int score=confirmed;
-        if(view==null && frames>=500 && confirmed<0)throw new InvalidDataException("No stable score on screen");
+        int score=Math.Max(bestCompleted,confirmed);
+        if(view==null && frames>=500 && score<0)throw new InvalidDataException("No stable score on screen");
         Console.WriteLine("trial={0} first={1} min={2} lostTrack={3} shots={4} decisions={5} points={6}",trial,first,min,dead,shots,decisions,score);
         return score;
     }
