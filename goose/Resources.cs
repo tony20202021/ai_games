@@ -44,7 +44,7 @@ public static partial class Goose {
         }
         public void Update(int t,int x,int delta,int tube,int mask,ref int goal,ref int key,int stage=1){
             if(t%12==0){
-                int live=Lives();
+                int live=LifeIndex();
                 if(live<lastLives){armed=false;armAt=t+180;}
                 lastLives=live;
                 fuel=Count(130,354,108,12,0xff5555);

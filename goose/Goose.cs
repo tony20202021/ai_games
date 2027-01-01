@@ -52,6 +52,22 @@ public static partial class Goose {
             if(Color(i,j)==color)n++;
         return n;
     }
+    public static bool Unlimited;
+    static int resets;
+    static bool depleted;
+    // The reserve icons never change in practice. Detect a new ship by the simultaneous HUD refill.
+    static void CheckRefill(int t,int stage,int mask,StreamWriter trace){
+        int fuel=Count(130,354,108,12,0xff5555),ammo=Count(130,370,108,12,0x55ff55);
+        int shield=Count(130,386,108,12,0x5555ff);
+        int stock=0;
+        for(int i=0;i<6;i++)if(Count(402+32*i,354,30,24,0xffffff)>15)stock++;
+        if(fuel<80 && (ammo<103 || shield<120 || stock<6))depleted=true;
+        if(depleted && fuel==84 && ammo==106 && shield==131 && stock==6){
+            depleted=false;resets++;
+            trace.WriteLine(string.Join(",",t,stage,mask,resets,Lives()));trace.Flush();
+        }
+    }
+    static int LifeIndex(){return Unlimited?3-resets:Lives();}
     static int Lives(){
         int n=0;
         for(int x=258;x<=354;x+=48)if(Count(x,354,30,26,0xffffff)>5)n++;
@@ -125,9 +141,12 @@ public static partial class Goose {
             }
             Core.Press(32,true);
             using(var window=watch?new FrameWindow("Star Goose - pilot"):null)
+            using(var resetsLog=Unlimited?new StreamWriter(Path.Combine(dir,"respawns.csv")):null)
             using(var hud=watch || !Manage?null:new StreamWriter(Path.Combine(dir,"hud.csv")))
             using(var log=watch?null:new StreamWriter(Path.Combine(dir,"pilot.csv"))){
                 if(log!=null)log.WriteLine("frame,x,goal,steer,mask,lives,kind,stage");
+                resets=0;depleted=false;
+                if(resetsLog!=null)resetsLog.WriteLine("frame,stage,mask,respawns,reserves");
                 var resource=new Resources(hud);
                 var sectionPilot=SectionPlan==null?null:new SectionPilot(SectionPlan);
                 var beyond=BeyondPlan==null?null:new SectionPilot(BeyondPlan);
@@ -182,10 +201,17 @@ public static partial class Goose {
                             mask=observed;
                         }
                         lives=Math.Min(lives,Lives());
+                        if(Unlimited)CheckRefill(t,stage,mask,resetsLog);
                     }
-                    if(chart!=null)chart.Sample(t,stage,lives,tube,x,mask);
+                    if(chart!=null)chart.Sample(t,stage,Unlimited?LifeIndex():lives,tube,x,mask);
                     if(SaveLevels && stage>saved && steer==0 && !gas && resource.Idle){
-                        Core.SavePractice(Path.Combine(dir,"level"+stage+".gz"));
+                        string checkpoint=Path.Combine(dir,"level"+stage+".gz");
+                        Core.SavePractice(checkpoint);
+                        if(Unlimited){
+                            using(var sha=System.Security.Cryptography.SHA256.Create())
+                            using(var stream=File.OpenRead(checkpoint))
+                                File.WriteAllText(checkpoint+".unlimited",BitConverter.ToString(sha.ComputeHash(stream)).Replace("-",""));
+                        }
                         saved=stage;
                     }
                     if(Legacy || straight){
@@ -216,9 +242,9 @@ public static partial class Goose {
                         resource.Update(t,x,delta,tube,mask,ref goal,ref key,stage);
                         route.Steer(t,tube,x,delta,ref goal,ref key,lostGrid);
                         if(chart!=null && Guide!=null)chart.Navigate(x,delta,tube,mask,ref goal,ref key);
-                        if(stage==2 && sectionPilot!=null)sectionPilot.Update(t,lives,mask,x,delta,tube,ref goal,ref key);
-                        if(stage==2 && link!=null)link.Update(t,mask,lives,x,delta,tube,ref goal,ref key);
-                        if(stage==2 && beyond!=null)beyond.Update(t,lives,mask,x,delta,tube,ref goal,ref key);
+                        if(stage==2 && sectionPilot!=null)sectionPilot.Update(t,Unlimited?LifeIndex():lives,mask,x,delta,tube,ref goal,ref key);
+                        if(stage==2 && link!=null)link.Update(t,mask,Unlimited?LifeIndex():lives,x,delta,tube,ref goal,ref key);
+                        if(stage==2 && beyond!=null)beyond.Update(t,Unlimited?LifeIndex():lives,mask,x,delta,tube,ref goal,ref key);
                     }
                     if(key!=steer){
                         if(steer!=0)Core.Press(steer,false);

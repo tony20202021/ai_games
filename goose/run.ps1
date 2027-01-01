@@ -1,7 +1,19 @@
-param([ValidateSet('pair','return','link','beyond')][string]$Section,[string]$SectionPlan,[string]$LinkPlan,[string]$BeyondPlan,[string]$PracticeMap="results/atlas/map.csv",[ValidateRange(1,1000)][int]$Attempts=48,[int]$Seed=47,[string]$Guide,[switch]$Chart,[switch]$Bridge,[switch]$UntilLoss,[string]$Second,[switch]$SaveLevels,[string]$LoadSecond,[int]$Wait=0,[switch]$Survey,[string]$Map,[switch]$Manage,[int]$Swing=54,[int]$Launch=195,[switch]$Study,[int]$Sprint=0,[switch]$Supply,[int]$Boost=0,[string]$Policy,[int]$Delay=0,[switch]$Legacy,[switch]$Quiet,[ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Series,[switch]$Watch,[switch]$Straight,[ValidateRange(150,100000)][int]$Frames=1200)
+param([switch]$Unlimited,[ValidateSet('pair','return','link','beyond')][string]$Section,[string]$SectionPlan,[string]$LinkPlan,[string]$BeyondPlan,[string]$PracticeMap="results/atlas/map.csv",[ValidateRange(1,1000)][int]$Attempts=48,[int]$Seed=47,[string]$Guide,[switch]$Chart,[switch]$Bridge,[switch]$UntilLoss,[string]$Second,[switch]$SaveLevels,[string]$LoadSecond,[int]$Wait=0,[switch]$Survey,[string]$Map,[switch]$Manage,[int]$Swing=54,[int]$Launch=195,[switch]$Study,[int]$Sprint=0,[switch]$Supply,[int]$Boost=0,[string]$Policy,[int]$Delay=0,[switch]$Legacy,[switch]$Quiet,[ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Series,[switch]$Watch,[switch]$Straight,[ValidateRange(150,100000)][int]$Frames=1200)
 $ErrorActionPreference='Stop'
 . "$PSScriptRoot/setup.ps1"
 $dir=if($Straight){"$PSScriptRoot/runs/straight"}else{"$PSScriptRoot/runs/pilot"}
+if($LoadSecond){
+    $tag="$LoadSecond.unlimited"
+    if((Test-Path -LiteralPath $tag) -ne [bool]$Unlimited){throw "Use a checkpoint from the same training mode"}
+    if($Unlimited -and (Get-Content -LiteralPath $tag -Raw).Trim() -ne (Get-FileHash -LiteralPath $LoadSecond).Hash){throw "Training checkpoint changed"}
+}
+if($Unlimited){
+    if($Watch -or $UntilLoss -or $Section -or $Bridge -or $Study -or $Survey -or !$Manage -and !$Map -or !$Series){throw "Unlimited requires a named headless managed training run without standard checkpoints"}
+    . "$PSScriptRoot/unlimited.ps1"
+    $local=Initialize-GooseTraining $local
+    [Goose]::Unlimited=$true
+    $Chart=$true
+}
 if($Policy){[Goose]::Policy=$Policy}
 if($Series){$dir="$PSScriptRoot/runs/$Series"}
 if($Section -or $SectionPlan -or $LinkPlan -or $BeyondPlan){
@@ -45,5 +57,6 @@ if($Map -or $Survey){$Manage=$true}
 [Goose]::Boost=$Boost
 [Goose]::Quiet=[bool]$Quiet
 [Goose]::Delay=$Delay
+if($SaveLevels -and (Test-Path "$dir/level2.gz") -and ((Test-Path "$dir/level2.gz.unlimited") -ne [bool]$Unlimited)){throw "Use a new series for level checkpoints"}
 if(!$Watch){New-Item -ItemType Directory -Force $dir|Out-Null}
 [Goose]::Run($local,$dir,$Frames,[bool]$Watch,[bool]$Straight)

@@ -39,7 +39,7 @@ public static partial class Goose {
         }
     }
     static bool Trigger(string mode,int mask,int lives,int last,int tube){
-        if(tube!=0 || last<0)return false;
+        if(tube!=0 || (last<0 && !Unlimited))return false;
         if(mode=="beyond")return mask==31 && lives==last;
         if(mode=="link")return mask==23 && lives==last;
         return mode=="pair"?mask==5 && lives==last && lives<3:mask==15 && lives<last;

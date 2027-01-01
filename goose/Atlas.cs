@@ -90,7 +90,7 @@ public static partial class Goose {
         public void Sample(int t,int level,int reserve,int tube,int x,int mask){
             if(finished)return;
             if(Color(62,14)!=0xffffff){valid=0;return;}
-            if(lives==0 && Lives()>0 && level==stage){finished=true;return;}
+            if(!Unlimited && lives==0 && Lives()>0 && level==stage){finished=true;return;}
             string ev="";
             if(level!=stage || lives!=reserve){
                 bool loss=level==stage;

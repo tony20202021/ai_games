@@ -43,7 +43,7 @@ public static partial class Goose {
         }
         public string Observe(int t,int tube){
             if(t%12==0){
-                int lives=Lives();
+                int lives=LifeIndex();
                 if(lives<seenLives){passes=0;goGreen=level==2 && (Collected()&7)==7 && (Collected()&16)==0;retry=true;spawn=t;area="start";order="normal";entry=-1;blueAt=-1;complete=-1;inTunnel=false;lastSeen=-1000;}
                 seenLives=lives;
             }
