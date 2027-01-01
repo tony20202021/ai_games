@@ -726,7 +726,7 @@ public partial class Digger {
         Check(priorityClusters["25-26-28"][6]==11 && priorityClusters["25-26-28-42-43"].Length==6,"group turn leads");
         layout.gems[15]=false;layout.gems[0]=true;
         Check(retryClusters.ContainsKey("26") && retryClusters["26"][1]==12,"sixth board retry");
-        Check(fallbackRoutes.Count==8 && fallbackRoutes["43"].Count==3 && fallbackRoutes["26-28"].Count==3 && fallbackRoutes["25-26-28-41-43"].Count==2 &&
+        Check(fallbackRoutes.Count==9 && fallbackRoutes["25-26"].Count==2 && fallbackRoutes["43"].Count==3 && fallbackRoutes["26-28"].Count==3 && fallbackRoutes["25-26-28-41-43"].Count==2 &&
               fallbackRoutes["41-43"].Count==3 && fallbackRoutes["28-42-43"].Count==3,"sixth board trained fallbacks");
         Check(fallbackRoutes["28"].Count==3 && fallbackRoutes["28-43"].Count==3 &&
               fallbackRoutes["25-26-28"].Count==3,"late gem 28 alternatives");

@@ -46,6 +46,17 @@ $learned=@(& "$PSScriptRoot/learn-fallback.ps1" -Data $checks -Cells '29' -Outpu
 if(($learned -join '/') -ne '29,11,4,183,1|29|fallback/29,11,8,183,1|29|fallback'){throw 'Fallback training changed'}
 $group=@(& "$PSScriptRoot/learn-fallback.ps1" -Data "$PSScriptRoot/results/group41Sweep-moves.csv" -Cells '25-26-28-41-43' -OutputFile "$caseDir/group.route")
 if($group.Count -ne 2 -or $group[0] -ne '26,9,4,183,1|25-26-28-41-43|fallback'){throw 'Expected repeatable partial progress'}
+& "$PSScriptRoot/merge-sweeps.ps1" -Manifest "$PSScriptRoot/results/pair-sweeps.csv" -OutputFile "$caseDir/pairs.csv"
+$queue=@(& "$PSScriptRoot/learn-fallback.ps1" -Data "$caseDir/pairs.csv" -Cells '25-26' -Cover -OutputFile "$caseDir/queue.route")
+if(($queue -join '/') -ne '26,9,5,159,1|25-26|fallback/26,9,6,183,1|25-26|fallback'){throw 'Missing alternate path for second snapshot'}
+$failed=$false
+try {
+    & "$PSScriptRoot/learn-fallback.ps1" -Data "$caseDir/pairs.csv" -Cells '25-26' -Cover -Limit 1 -OutputFile "$caseDir/single.route"
+}catch{
+    if($_.Exception.Message -ne 'Insufficient route limit for all snapshots'){throw}
+    $failed=$true
+}
+if(!$failed){throw 'Incomplete coverage accepted'}
 "Fallback training passed"
 Copy-Item "$PSScriptRoot/results/shaftEarly-rules.csv" "$caseDir/0-rules/play.csv"
 foreach($part in 'stages','incidents','bag-traces'){
