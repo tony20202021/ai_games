@@ -129,6 +129,7 @@ public static partial class Goose {
             using(var log=watch?null:new StreamWriter(Path.Combine(dir,"pilot.csv"))){
                 if(log!=null)log.WriteLine("frame,x,goal,steer,mask,lives,kind,stage");
                 var resource=new Resources(hud);
+                var chart=Chart && !watch?new Cartographer():null;
                 int stage=LoadSecond==null?1:2,connector=0,saved=stage;
                 var route=new Route(stage);
                 var surveyed=new System.Collections.Generic.HashSet<string>();
@@ -178,6 +179,7 @@ public static partial class Goose {
                         }
                         lives=Math.Min(lives,Lives());
                     }
+                    if(chart!=null)chart.Sample(t,stage,lives,tube,x,mask);
                     if(SaveLevels && stage>saved && steer==0 && !gas && resource.Idle){
                         Core.SavePractice(Path.Combine(dir,"level"+stage+".gz"));
                         saved=stage;
@@ -209,6 +211,7 @@ public static partial class Goose {
                         }
                         resource.Update(t,x,delta,tube,mask,ref goal,ref key,stage);
                         route.Steer(t,tube,x,delta,ref goal,ref key,lostGrid);
+                        if(chart!=null && Guide!=null)chart.Navigate(x,delta,tube,mask,ref goal,ref key);
                     }
                     if(key!=steer){
                         if(steer!=0)Core.Press(steer,false);
@@ -222,6 +225,10 @@ public static partial class Goose {
                     }
                 }
                 if(!watch){
+                    if(chart!=null){
+                        try{chart.Save(dir);}
+                        catch(IOException err){Console.Error.WriteLine("Map write failed: "+err.Message);}
+                    }
                     Core.Save(Path.Combine(dir,"end.png"));
                     File.WriteAllText(Path.Combine(dir,"result.csv"),"gems,mask,lives,first,stage,total\n"+best+","+mask+","+lives+","+first+","+stage+","+((stage-1)*6+best)+"\n");
                 }

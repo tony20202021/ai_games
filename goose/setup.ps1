@@ -1,6 +1,6 @@
 $shared="$PSScriptRoot/../shared"
 . "$shared/core.ps1"
-Add-Type -Path "$shared/Core.cs","$shared/FrameWindow.cs","$PSScriptRoot/Goose.cs","$PSScriptRoot/Resources.cs","$PSScriptRoot/Route.cs","$PSScriptRoot/Bridge.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
+Add-Type -Path "$shared/Core.cs","$shared/FrameWindow.cs","$PSScriptRoot/Goose.cs","$PSScriptRoot/Resources.cs","$PSScriptRoot/Route.cs","$PSScriptRoot/Bridge.cs","$PSScriptRoot/Atlas.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
 Initialize-GameCore
 $local="$PSScriptRoot/local"
 New-Item -ItemType Directory -Force "$local/game","$PSScriptRoot/runs"|Out-Null

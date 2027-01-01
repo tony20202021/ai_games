@@ -1,0 +1,43 @@
+﻿<!doctype html><html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Star Goose · Карта наблюдений</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:24px;max-width:980px;background:#0a1321;color:#e3edf8;font:15px/1.5 system-ui}h1{font-size:26px;margin:0}header{color:#91abca}nav{display:flex;gap:12px;flex-wrap:wrap;position:sticky;top:0;padding:16px 0;background:#0a1321;z-index:2}select,button{color:inherit;background:#203349;border:1px solid #45617c;padding:8px;border-radius:6px;font:inherit}label{align-self:center}p{color:#acc2d8}#map{display:grid;grid-template-columns:52px repeat(10,minmax(28px,1fr)) 50px;gap:2px;min-width:450px}section{overflow:auto}b,small{display:grid;align-content:center;text-align:center;height:28px;font:13px/1.1 Consolas,monospace}b{background:#1b3c4a;border-radius:2px}small{color:#9eafcb}.hole{background:#010609}.maybe{background:repeating-linear-gradient(45deg,#26394c,#26394c 3px,#122338 3px,#122338 6px)}.path{box-shadow:inset 0 0 0 2px #4bd8ba}.gem{background:#ffd782;color:#0a1321}.dead{background:#8c3347}.danger{color:#ff998b}.portal{color:#9ebcff}#info{min-height:44px;color:#c7e9fd;font-family:monospace}strong{color:#61e5c4}
+</style>
+<h1>Star Goose · Карта наблюдений</h1>
+<header>@@TIME@@ · Запасы для расчёта пути FUEL / AMMO / SHIELD / ракеты — @@LEVELS@@</header>
+<nav><select id="area" aria-label="Участок"></select><label><input id="route" type="checkbox" checked> Расчётный путь</label><label><input id="risk" type="checkbox" checked> Потери</label></nav>
+<p>Движение снизу вверх. Слева расстояние от начала участка, сверху координата X, справа число проходов через участок. Чёрный — провал, штриховка — мало данных. <strong>Зелёный контур</strong> — предложение планировщика. Нажмите на ячейку для деталей.</p>
+<div id="info"></div><section><div id="map"></div></section>
+<p>Золотые метки — подборы по панели. Y жёлтый, P розовый, R красный, B синий, G зелёный, C голубой. ~ означает приблизительную полосу. Строчная g — зелёный объект без подтверждения подбора. M и T — возможная мина и огневая точка. A, H, F — тоннели боеприпасов, щита и топлива. O — вход неизвестного типа, S — станция. × — предполагаемая область потери корабля.</p>
+<script type="text/plain" id="data">@@CSV@@</script>
+<script>
+const el=id=>document.getElementById(id), groups=new Map(), area=el('area'), map=el('map');
+for(const row of el('data').textContent.trim().split(/\r?\n/).slice(1)){
+ const r=row.split(','), k='Уровень '+r[0]+' · '+(r[1]==='main'?'старт':'повтор')+' · тоннелей пройдено '+r[2];
+ if(!groups.has(k)){groups.set(k,[]);area.add(new Option(k,k))}
+ groups.get(k).push(r);
+}
+function cell(tag,text,cls=''){let c=document.createElement(tag);c.textContent=text;c.className=cls;map.append(c);return c}
+function draw(){
+ map.replaceChildren();el('info').textContent='Начало участка внизу ↓';
+ cell('small','↑');for(let i=0;i<10;i++)cell('small',104+48*i);cell('small','N');
+ for(const r of groups.get(area.value).slice().reverse()){
+  cell('small',r[3]);const loss=r[8].split(' ');
+  for(let i=0;i<10;i++){
+   const x=104+48*i, marks=r[6].split(' ').filter(a=>a && Math.floor((parseInt(a.match(/\d+/)[0])-80)/48)===i);
+   const names=marks.map(a=>a.split(':')[0].replace(/[+0-9]/g,'')).join(' ');
+   const dead=el('risk').checked && +loss[i]>0;
+   let cls=r[5][i]==='#'?'hole':r[5][i]==='?'?'maybe':'';
+   if(marks.some(m=>m[0]==='+'))cls+=' gem';else if(/[MT]/.test(names))cls+=' danger';else if(names)cls+=' portal';
+   if(el('route').checked && x===+r[9])cls+=' path';
+   const c=cell('b',names+(dead?' ×'+loss[i]:''),cls+(dead?' dead':''));
+   c.title='X='+x+' · D='+r[3]+' · проходов '+r[4]+' · потерь '+loss[i]+' · метки и число наблюдений '+(marks.join(' ')||'—');
+   c.onclick=()=>el('info').textContent=c.title;
+  }
+  cell('small',r[4]);
+ }
+}
+for(const id of ['area','route','risk'])el(id).onchange=draw;
+draw();
+</script></html>
