@@ -1,0 +1,7 @@
+field,samples,exact,correlation
+reserve,268,268,1.0000
+rockets,268,268,1.0000
+fuel,268,0,0.9810
+ammo,268,0,0.9993
+shield,268,22,0.9979
+mask,268,260,0.9790

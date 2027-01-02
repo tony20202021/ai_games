@@ -1,4 +1,4 @@
-param([switch]$Unlimited,[ValidateSet('pair','return','link','beyond','finish')][string]$Section,[string]$SectionPlan,[string]$LinkPlan,[string]$BeyondPlan,[string]$PracticeMap="results/atlas/map.csv",[ValidateRange(1,1000)][int]$Attempts=48,[int]$Seed=47,[string]$Guide,[switch]$Chart,[switch]$Bridge,[switch]$UntilLoss,[string]$Second,[switch]$SaveLevels,[string]$LoadSecond,[int]$Wait=0,[switch]$Survey,[string]$Map,[switch]$Manage,[int]$Swing=54,[int]$Launch=195,[switch]$Study,[int]$Sprint=0,[switch]$Supply,[int]$Boost=0,[string]$Policy,[int]$Delay=0,[switch]$Legacy,[switch]$Quiet,[ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Series,[switch]$Watch,[switch]$Straight,[ValidateRange(150,100000)][int]$Frames=1200)
+param([switch]$ScanLabels,[switch]$FreezeFuel,[switch]$FreezeShield,[switch]$Labels,[switch]$Unlimited,[ValidateSet('pair','return','link','beyond','finish')][string]$Section,[string]$SectionPlan,[string]$LinkPlan,[string]$BeyondPlan,[string]$PracticeMap="results/atlas/map.csv",[ValidateRange(1,1000)][int]$Attempts=48,[int]$Seed=47,[string]$Guide,[switch]$Chart,[switch]$Bridge,[switch]$UntilLoss,[string]$Second,[switch]$SaveLevels,[string]$LoadSecond,[int]$Wait=0,[switch]$Survey,[string]$Map,[switch]$Manage,[int]$Swing=54,[int]$Launch=195,[switch]$Study,[int]$Sprint=0,[switch]$Supply,[int]$Boost=0,[string]$Policy,[int]$Delay=0,[switch]$Legacy,[switch]$Quiet,[ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Series,[switch]$Watch,[switch]$Straight,[ValidateRange(150,100000)][int]$Frames=1200)
 $ErrorActionPreference='Stop'
 . "$PSScriptRoot/setup.ps1"
 $dir=if($Straight){"$PSScriptRoot/runs/straight"}else{"$PSScriptRoot/runs/pilot"}
@@ -7,11 +7,16 @@ if($LoadSecond){
     if((Test-Path -LiteralPath $tag) -ne [bool]$Unlimited){throw "Use a checkpoint from the same training mode"}
     if($Unlimited -and (Get-Content -LiteralPath $tag -Raw).Trim() -ne (Get-FileHash -LiteralPath $LoadSecond).Hash){throw "Training checkpoint changed"}
 }
-if($Unlimited){
+if($ScanLabels){$Labels=$true;[Goose]::ScanLabels=$true}
+if($Labels -and ($Watch -or !$Series)){throw "Label collection needs a named headless run"}
+[Goose]::Labels=[bool]$Labels
+[Goose]::FreezeFuel=[bool]$FreezeFuel
+if(($FreezeFuel -or $FreezeShield) -and ($Watch -or $LoadSecond -or $SaveLevels -or !$Series)){throw "Use a named resource experiment from the title screen"}
+if($Unlimited -or $FreezeFuel -or $FreezeShield){
     if($UntilLoss -or $Section -or $Bridge -or $Study -or $Survey -or (!$Manage -and !$Map) -or (!$Watch -and !$Series)){throw "Unlimited requires managed viewing or a named training run"}
     . "$PSScriptRoot/unlimited.ps1"
-    $local=Initialize-GooseTraining $local
-    [Goose]::Unlimited=$true
+    $local=Initialize-GooseTraining $local -FreezeFuel:$FreezeFuel -FreezeShield:$FreezeShield -NormalLives:(!$Unlimited)
+    [Goose]::Unlimited=[bool]$Unlimited
     $Chart=$true
 }
 if($Policy){[Goose]::Policy=$Policy}

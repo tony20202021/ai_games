@@ -69,7 +69,7 @@ public static partial class Goose {
         }
         return false;
     }
-    public static bool Unlimited;
+    public static bool Unlimited,FreezeFuel;
     static int resets;
     static bool depleted;
     // The reserve icons never change in practice. Detect a new ship by the simultaneous HUD refill.
@@ -78,7 +78,7 @@ public static partial class Goose {
         int shield=Count(130,386,108,12,0x5555ff);
         int stock=0;
         for(int i=0;i<6;i++)if(Count(402+32*i,354,30,24,0xffffff)>15)stock++;
-        if(fuel<80 && (ammo<103 || shield<120 || stock<6))depleted=true;
+        if((fuel<80 || FreezeFuel) && (ammo<103 || shield<120 || stock<6))depleted=true;
         if(depleted && fuel==84 && ammo==106 && shield==131 && stock==6){
             depleted=false;resets++;
             if(trace!=null){trace.WriteLine(string.Join(",",t,stage,mask,resets,Lives()));trace.Flush();}
@@ -158,6 +158,7 @@ public static partial class Goose {
             }
             Core.Press(32,true);
             using(var window=watch?new FrameWindow("Star Goose - pilot"):null)
+            using(var teacher=Labels && !watch?new Teacher(dir):null)
             using(var resetsLog=Unlimited && !watch?new StreamWriter(Path.Combine(dir,"respawns.csv")):null)
             using(var hud=watch || !Manage?null:new StreamWriter(Path.Combine(dir,"hud.csv")))
             using(var log=watch?null:new StreamWriter(Path.Combine(dir,"pilot.csv"))){
@@ -230,6 +231,7 @@ public static partial class Goose {
                         lives=Math.Min(lives,Lives());
                         if(Unlimited)CheckRefill(t,stage,mask,resetsLog);
                     }
+                    if(teacher!=null && t%36==0)teacher.Sample(t,stage,mask,x,tube);
                     if(chart!=null)chart.Sample(t,stage,Unlimited?LifeIndex():lives,tube,x,mask);
                     if(SaveLevels && stage>saved && steer==0 && !gas && resource.Idle){
                         string checkpoint=Path.Combine(dir,"level"+stage+".gz");

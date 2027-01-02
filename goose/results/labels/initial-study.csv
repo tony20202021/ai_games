@@ -1,0 +1,5 @@
+"series","mode","delay","stage","gems","reserve","samples","paired","minFuel","minShield","maskMatches","levelMatches"
+"labelStudy-control-0","control","0","2","4","0","270","263","10","0","255","260"
+"labelStudy-fuel-0","fuel","0","2","3","0","278","271","44","0","264","268"
+"labelStudy-shield-0","shield","0","2","4","0","306","299","5","0","292","296"
+"labelStudy-both-0","both","0","2","4","0","286","275","44","56","269","272"
