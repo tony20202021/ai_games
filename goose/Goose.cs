@@ -139,6 +139,7 @@ public static partial class Goose {
     }
     public static string Policy="220,420,220,420,220,420,420,3,80";
     public static int Delay;
+    public static int TraceAt;
     public static bool SaveLevels,UntilLoss;
     public static string LoadSecond;
     public static bool Legacy, Quiet, Supply;
@@ -231,7 +232,12 @@ public static partial class Goose {
                         lives=Math.Min(lives,Lives());
                         if(Unlimited)CheckRefill(t,stage,mask,resetsLog);
                     }
-                    if(teacher!=null && t%36==0)teacher.Sample(t,stage,mask,x,tube);
+                    if(teacher!=null){
+                        if(teacher.recorder!=null && t%6==0)teacher.recorder.Capture();
+                        bool trace=TraceAt>0 && t>=TraceAt-120 && t<=TraceAt+60;
+                        if(trace || t%(TraceLoss?6:36)==0)teacher.Sample(t,stage,mask,x,tube);
+                        if(trace)Diagnostic(Path.Combine(dir,"trace"+t+".png"));
+                    }
                     if(chart!=null)chart.Sample(t,stage,Unlimited?LifeIndex():lives,tube,x,mask);
                     if(SaveLevels && stage>saved && steer==0 && !gas && resource.Idle){
                         string checkpoint=Path.Combine(dir,"level"+stage+".gz");

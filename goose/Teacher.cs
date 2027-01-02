@@ -2,17 +2,45 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 public static partial class Goose {
-    public static bool Labels,ScanLabels;
+    public static bool Labels,ScanLabels,TraceLoss;
+    sealed class LossRecorder {
+        readonly int[][] ring=new int[51][];
+        readonly string dir;
+        int next, size, lastReserve=-1, lastShield=-1;
+        public LossRecorder(string path){dir=path;}
+        public void Capture(){
+            if(ring[next]==null)ring[next]=new int[frame.Length];
+            Array.Copy(frame,ring[next],frame.Length);
+            next=(next+1)%ring.Length;
+            size=Math.Min(size+1,ring.Length);
+        }
+        public void Check(int t,int reserve,int shield){
+            if(reserve<lastReserve || (shield==0 && lastShield>0)){
+                string path=Directory.CreateDirectory(Path.Combine(dir,"loss"+t)).FullName;
+                using(var bmp=new System.Drawing.Bitmap(640,400,System.Drawing.Imaging.PixelFormat.Format32bppRgb)){
+                    for(int i=size-1;i>=0;i--){
+                        var data=bmp.LockBits(new System.Drawing.Rectangle(0,0,640,400),System.Drawing.Imaging.ImageLockMode.WriteOnly,bmp.PixelFormat);
+                        try{Marshal.Copy(ring[(next+ring.Length-1-i)%ring.Length],0,data.Scan0,frame.Length);}
+                        finally{bmp.UnlockBits(data);}
+                        bmp.Save(Path.Combine(path,(t-i*6)+".png"),System.Drawing.Imaging.ImageFormat.Png);
+                    }
+                }
+            }
+            lastReserve=reserve;lastShield=shield;
+        }
+    }
     // Read-only samples of the core's serialized state, never policy inputs.
     sealed class Teacher : IDisposable {
         [DllImport("dosbox_pure_libretro.dll")] static extern long retro_serialize_size();
         [DllImport("dosbox_pure_libretro.dll")] static extern byte retro_serialize(IntPtr p,long size);
         readonly StreamWriter log;
         readonly BinaryWriter scan;
+        public readonly LossRecorder recorder;
         IntPtr memory;
         long capacity;
         byte[] bytes=new byte[262144];
         public Teacher(string dir){
+            if(TraceLoss)recorder=new LossRecorder(dir);
             log=new StreamWriter(Path.Combine(dir,"labels.csv"));
             log.WriteLine("frame,stage,mask,x,tube,reserveHud,stockHud,fuelHud,ammoHud,shieldHud,offset,reserve,stock,fuel,ammo,shield,rawMask,rawLevel,xByte,xEstimate");
             if(ScanLabels)scan=new BinaryWriter(File.Create(Path.Combine(dir,"scan.local")));
@@ -53,6 +81,7 @@ public static partial class Goose {
             string fields=string.Join(",",t,stage,mask,x,tube,reserve,stock,Count(130,354,108,12,0xff5555),
                 Count(130,370,108,12,0x55ff55),Count(130,386,108,12,0x5555ff),p);
             if(p>=0){
+                if(recorder!=null && t%6==0)recorder.Check(t,Word(p),Word(p+14));
                 int raw=bytes[p-6]+4*bytes[p-5]+16*bytes[p-4]+2*bytes[p-3]+8*bytes[p-2]+32*bytes[p-1];
                 log.WriteLine(fields+","+string.Join(",",Word(p),Word(p+2),Word(p+6),Word(p+10),Word(p+14),raw,bytes[p-54],bytes[p-251],2*bytes[p-251]+60));
                 if(scan!=null){scan.Write(t);scan.Write(bytes,p-8192,8704);}
